@@ -15,6 +15,7 @@ function save(room){
   if(stopping||rooms.get(room.id)!==room)return
   try{saves.save(room)}catch(e){console.error('Save failed',room.id,e.message)}
 }
+const frameLog=process.env.PERF_LOG==='1'?(await import('./perf.js')).performanceLog(directory):null
 const host = process.env.HOST || '127.0.0.1'
 const rate = process.env.NODE_ENV === 'test' ? Number(process.env.TEST_RATE || 1) : 1
 if (!Number.isFinite(rate) || rate < 1 || rate > 100) throw new Error('Invalid test rate')
@@ -27,6 +28,7 @@ const maps = Object.fromEntries(
 )
 const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8')
   .replace('__BUILD_ID__',version)
+  .replace('/* FRAME_PROBE */',()=>frameLog?readFileSync(new URL('./public/perf.js',import.meta.url),'utf8'):'')
   .replace('"__GUIDE__"',()=>JSON.stringify(guideData))
   .replace('"__MAPS__"', () => JSON.stringify(maps))
   .replace('/* PLAY_STYLE */', () => readFileSync(new URL('./public/play.css', import.meta.url), 'utf8'))
@@ -163,10 +165,10 @@ function tally(room) {
   room.game.close()
   room.game = null
 }
-// Median full-game minutes, including human decisions and showdown.
+// Estimated full-game minutes, including human decisions and showdown.
 const estimates = {
-  fast: [[31,44,58],[32,46,59],[32,48,62],[32,50,62],[32,53,66],[34,52,65],[33,54,67]],
-  std: [[25,44,67],[36,73,112],[50,92,135],[56,88,110,125],[56,94,128],[56,95,130],[60,98,130]],
+  fast: [[15,27,39],[32,43,56],[31,45,59],[32,46,61],[38,49,63],[43,52,64],[49,59,71]],
+  std: [[33,54,79],[45,83,120],[56,97,128],[64,98,111,137],[65,102,127],[66,104,131],[72,108,123]],
 }
 function roundOptions(mode,count,manual) {
   const n=Math.max(2,count), rounds=choices(mode,n)
@@ -442,6 +444,7 @@ function depart(ws,explicit=false) {
 }
 function handle(ws, msg) {
   if(stopping)return
+  if(msg.type==='frames'){if(ws.room || ws.watch)frameLog?.(ws,msg);return}
   if(msg.type==='peek' && msg.version && msg.version!==version)return send(ws,{type:'upgrade',version})
   if(msg.type==='ping'){
     send(ws,{type:'pong',time:msg.time,now:Date.now()})

@@ -186,7 +186,10 @@ if (process.argv.includes('econ')) {
       for (let j = 0; j < runs; j++) {
         const g = new Game(name === 'std' ? 'std' : 'fast', [...'ABCDEFGH'].slice(0,count),
           {online:()=>true,publish(){}})
-        if (plan) g.m = {...g.m, salary:plan[0], steps:g.m.steps.map(([r,k],i)=>[plan[2]?1+Math.round(i*Math.min(4,plan[2]/count)):1+4*i,k,plan[1][i]])}
+        if (plan) Object.defineProperty(g,'bonus',{get(){
+          const interval=plan[2]?Math.min(4,plan[2]/count):4
+          return plan[0]*plan[1][Math.min(plan[1].length-1,Math.floor((g.round-1)/interval))]
+        }})
         let ms = 0, first, leader, trailing, capped
         const row = {mid:0,high:0,lead:0,cards:0,bought:0,rents:0,survived:0,large:0,largeSurv:0}
         Object.defineProperty(g,'expired',{get(){
@@ -207,7 +210,7 @@ if (process.argv.includes('econ')) {
           if(h.drawn)row.cards+=h.drawn
           if(h.scene==='rent'){
             const paid=Math.abs(h.amt)
-            const stage = g.std ? g.mult : g.tier[0]
+            const stage = g.std ? g.mult : g.round
             const bin = stages[stage]??={amounts:[],ok:0}
             bin.amounts.push(h.due)
             row.rents++

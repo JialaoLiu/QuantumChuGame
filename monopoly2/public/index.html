@@ -1334,7 +1334,7 @@ body.cinema #btns:empty {min-height:0}
       }
       // Keep a padded SVG at the last painted camera. During motion transform
       // that layer, re-anchoring only before a viewport edge can enter the frame.
-      let painted,settleView
+      let painted,settleView,framesProbe
       function view(sharp=false) {
         const bd=$('board'),W=innerWidth,H=innerHeight
         const z=W/cam.w,pad=Math.min(360,Math.round(W*.26))
@@ -1348,7 +1348,7 @@ body.cinema #btns:empty {min-height:0}
           const b=pad/z
           const rect=[cam.x-cam.w/2-b,cam.y-cam.h/2-b,cam.w+2*b,cam.h+2*b].join(' ')
           bd.style.setProperty('--bleed',pad+'px')
-          if(bd.getAttribute('viewBox')!==rect)bd.setAttribute('viewBox',rect)
+          if(bd.getAttribute('viewBox')!==rect){framesProbe?.redraw(sharp);bd.setAttribute('viewBox',rect)}
           bd.style.transform=''
           painted={...cam,W,H}
         }else if(dx || dy || scale!==1){
@@ -1915,6 +1915,7 @@ body.cinema #btns:empty {min-height:0}
           (e) => {
             e.preventDefault()
             if(remoteMap)return
+            framesProbe?.wheel()
             zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -180, 180) * 0.0016))
           },
           { passive: false },
@@ -1936,15 +1937,17 @@ body.cinema #btns:empty {min-height:0}
           const [a, b, d] = mid()
           pts.set(e.pointerId, [e.clientX, e.clientY])
           const [x, y, r] = mid()
+          framesProbe?.move(pts.size>1)
           zoom(x, y, d && r ? r / d : 1, x - a, y - b)
         })
         const up = (e) => {
           pts.delete(e.pointerId)
-          if (!pts.size) bd.classList.remove('drag')
+          if (!pts.size){framesProbe?.up();bd.classList.remove('drag')}
         }
         addEventListener('pointerup', up)
         addEventListener('pointercancel', up)
         addEventListener('blur', () => {
+          framesProbe?.up()
           pts.clear()
           bd.classList.remove('drag')
         })
@@ -2150,11 +2153,9 @@ body.cinema #btns:empty {min-height:0}
         field.onchange=()=>send({type:'opening',value:+field.value})
 
         const count=roster.length
-        const late=rules.growth===1.75?'之后每天涨 75%':rules.rentInterval===2?'之后每两天涨五成':rules.rentInterval?'之后每天涨五成':'之后不涨'
-        $('duelRule').textContent=(mode==='fast'?'开局 '+money(count>=7?12000:10000)+'。':'')+
-          (!duelRound?'不限天数，不进入决战。':mode==='std'?
-            '每四天免费长一层 · 房租首日 ×7.5，之后 ×10 · 欠租出局，地归房东。仅剩两人时 ×20 起，每天再加 10。':
-            '每 '+rules.growthEvery+' 天免费长一层，最高酒店。第八天租金达五倍，'+late+'。剩两人每天另加开战前的 '+rules.pairStep+' 倍，不封顶。欠租出局，地归房东。')
+        const warmup=mode==='fast'&&count<=3?'1.05、1.10、1.15':'1.25、1.5、1.75'
+        $('duelRule').textContent=(mode==='fast'?'开局 $10,000，过起点领 $2,000。':'')+'物价固定。'+
+          (!duelRound?'不限天数，不进入决战。':'决战前三天房租 ×'+warmup+'，第四天起在 1.75 倍上每天加 '+rules.rentStep+' 倍，若只剩两人每天再加 '+rules.pairStep+' 倍。每 '+rules.growthEvery+' 天长一层，欠租出局地归房东。')
         $('limits').replaceChildren()
         for(const [r,estimate] of roundOptions){
           const b=document.createElement('button')
@@ -2637,7 +2638,7 @@ body.cinema #btns:empty {min-height:0}
               b.setAttribute('aria-label',label+' '+detail)
             }else if(start && value!=='roll')b.prepend(miniCard(label).firstChild)
             if(h.coup && value)b.setAttribute('aria-label','政变，'+detail)
-            const hint=detail || (start?({ally:'三天免租',remote:'自选步数',equal:'平分现金',monster:'夷平建筑',frame:'坐牢两天',block:'前方设障',slow:'限行两天',steal:'抽对手卡',reverse:'掉头走',free:'落地免租'})[value]:'')
+            const hint=detail || (start?({ally:'各免三次',remote:'自选步数',equal:'平分现金',monster:'夷平建筑',frame:'坐牢两天',block:'前方设障',slow:'限行两天',steal:'抽对手卡',reverse:'掉头走',free:'落地免租'})[value]:'')
             if(hint){
               const small=document.createElement('small')
               small.textContent=hint
@@ -2882,6 +2883,7 @@ body.cinema #btns:empty {min-height:0}
         clearSel()
         if (overview) follow()
       })
+      /* FRAME_PROBE */
       connect()
     </script>
   </body>

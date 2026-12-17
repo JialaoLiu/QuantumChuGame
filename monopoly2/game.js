@@ -113,7 +113,7 @@ export const guideData={
   cards:Object.fromEntries(deck.map(k=>[items[k],[priceOf(k),weights[k]]])),
   hotel:[.5,.8,1.9,3.6,6,9],mall:[.5,.5,1.25,2.5,4.25,6.5],
   street:[.5,1,1.75,3,5,8],quick:[.3,.9,1.8,3,4.5],
-  step:.5,cap:5,lateCap:80,freeShanghai:1500,stock:4,fine:750,slow:2,guard:2,remote:12,
+  freeShanghai:1500,stock:4,fine:750,slow:2,guard:2,remote:12,
   stay:2,alliance:3,interest:1500,fee:500,maxRent:9000000
 }
 export const bag = deck.flatMap((k) => Array(weights[k]).fill(k))
@@ -129,17 +129,16 @@ const ownable = ['prop', 'big', 'rail', 'util']
 // The transport may only identify a seat and submit one of the offered values.
 export const funds = [20000,40000,60000]
 const presets = {
-  std:[[40,75,120],[35,80,135],[35,75,115],[30,55,69,84],[25,48,69],[20,40,58],[18,35,50]],
-  fast:[[57,96,132],[36,62,84],[32,45,62],[24,35,48],[20,29,40],[17,24,33],[14,21,29]],
+  std:[[40,75,120],[35,80,125],[35,75,105],[30,55,65,84],[25,48,63],[20,40,54],[18,35,42]],
+  fast:[[28,60,100],[45,64,90],[30,46,66],[24,37,53],[23,33,43],[23,30,39],[23,30,38]],
 }
 export const choices = (mode,n) => [...presets[mode][Math.max(2,n)-2],0]
 export const defaultLimit = (mode,n) => choices(mode,n)[mode==='std'?2:0]
 export const limits = Object.fromEntries(Object.entries(presets).map(([k,v])=>[k,[0,...v.flat()]]))
 
 export function showdownRules(mode,count,day) {
-  if (mode==='std') return {growthEvery:4,maxLevel:5,pairStep:10}
-  const longer=day>defaultLimit(mode,count)
-  return { growthEvery:16,maxLevel:4,pairStep:.75,rentInterval:longer?1:2, lateCap:longer?300:guideData.lateCap, growth:longer?1.75:1.5 }
+  if (mode==='std') return {growthEvery:4,maxLevel:5,pairStep:8,rentStep:1}
+  return {growthEvery:16,maxLevel:4,pairStep:1,rentStep:count===2?2:count===3?5:count<=5?8:12}
 }
 
 export class Game {
@@ -147,13 +146,7 @@ export class Game {
     this.mode = mode
     this.io = io
     this.duelRound = limits[mode].includes(io.duelRound) ? io.duelRound : defaultLimit(mode, names.length)
-    const base = MODES[mode]
-    const stretch = mode==='fast' && this.duelRound && (this.duelRound>defaultLimit(mode,names.length)||names.length<=3)
-    const step=stretch?this.duelRound/8:Math.min(4,14/names.length)
-    const m = this.m = mode === 'fast' ? {
-      ...base,
-      steps: base.steps.map(([,rent,income],i) => [1 + Math.round(i * step),stretch ? Math.round(income * (1+i*(names.length===2 ? .015:.04))) : rent,income]),
-    } : base
+    const m = this.m = MODES[mode]
     this.std = mode === 'std'
     Object.assign(this,showdownRules(mode,names.length,this.duelRound))
     if (this.std) {
@@ -162,10 +155,9 @@ export class Game {
       this.recentRent = new Set()
     }
     this.treaties = new Map()
-    this.every = m.every
     this.round = m.round
     this.turnOrder = names.map((_,i)=>i)
-    this.turn = this.final = this.boom = 0
+    this.turn = this.final = 0
     this.seq = this.matchId = randomInt(1, 2 ** 40)
 
     this.log = []
@@ -184,7 +176,7 @@ export class Game {
       from: this.std ? 10 : 39,
 
       slow: 0, slowGuard: 0,
-      cash: this.std && funds.includes(io.opening) ? io.opening : !this.std && names.length>=7 ? 12000 : m.cash,
+      cash: this.std && funds.includes(io.opening) ? io.opening : m.cash,
       debt: 0, borrowed: 0,
       items: [],
       out: false,
@@ -205,81 +197,44 @@ export class Game {
   get alive() {
     return this.players.filter((p) => !p.out)
   }
-  get tier() {
-    return this.m.steps.findLast(([start]) => start <= this.round)
-  }
-  get market() {
-    return this.std ? 1 : this.tier[2] + 24 * Math.max(0, Math.floor((this.round - this.m.steps.at(-1)[0]) / this.every))
-  }
+  get market() { return 1 }
   cardPrice(k) {
     if(this.std && k==='free')return guideData.freeShanghai
-    return priceOf(k) * (this.std ? 1 : Math.ceil(Math.sqrt(this.market)))
+    return priceOf(k)
   }
   get duel() {
     return this.final ? this.round - this.final + 1 : 0
   }
   get creditLimit() { return this.players.length >= 7 ? 40000 : this.players.length <= 4 ? 150000 : 100000 }
   factorAt(day) {
-    const extra=this.pairDay ? (day-this.pairDay+1)*this.pairStep : 0
-    if(this.std)return (day===1 && !this.pairDay ? 7.5 : 10)+extra
-    const raises=Math.floor((day-8)/this.rentInterval)
-    const base=day<=8 ? 1+guideData.step*day : Math.min(this.lateCap,guideData.cap*this.growth**raises)
-    return base+extra
+    if(day<=3)return 1+day*(!this.std && this.players.length<=3 ? 0.05 : 0.25)
+    const extra=this.pairDay ? Math.min(day-3,day-this.pairDay+1)*this.pairStep : 0
+    return 1.75+(day-3)*this.rentStep+extra
   }
   get showdownFactor() { return this.factorAt(this.duel) }
   duelRent(day) {
-    return Math.round((this.std?1:this.baseRent)*this.factorAt(day)*100)/100
+    return Math.round(this.factorAt(day)*100)/100
   }
   get mult() {
-    return this.duel ? this.duelRent(this.duel) : this.regularRent
-  }
-  get regularRent() {
-    return this.rentAt(this.round)
-  }
-  rentAt(day) {
-    if (this.std) return 1 + Math.floor((day - 1) / this.every)
-    const last = this.m.steps.at(-1)[0]
-    const tier = this.m.steps.findLast(([start]) => start <= day)
-    const n = tier[1] * 2 ** Math.max(0, Math.floor((day-last) / this.every))
-    return Math.min(300, day <= this.boom ? n * 2 : n)
+    return this.duel ? this.duelRent(this.duel) : 1
   }
   get raise() {
-    if (this.final) {
-      if(this.pairDay)return 1
-      if(this.std)return this.duel===1 ? 1 : null
-      if(this.duel<8)return 1
-      if(!this.rentInterval || this.showdownFactor>=this.lateCap)return null
-      return this.rentInterval-(this.duel-8)%this.rentInterval
-    }
-    const until = this.duelRound > this.round ? this.duelRound - this.round : null
-    if (this.std) return Math.min(until ?? Infinity, this.every - ((this.round - 1) % this.every))
-    const now = this.mult
-    if (now === 300) return until
-    const last = this.m.steps.at(-1)[0]
-    const next = this.m.steps.find(([day,r]) => day > this.round && r*(day<=this.boom?2:1)>now)
-    if (next) return Math.min(until ?? Infinity, next[0]-this.round)
-    let day = last + this.every * Math.max(1,Math.floor((this.round-last)/this.every)+1)
-    while (this.rentAt(day) <= now) day += this.every
-    return Math.min(until ?? Infinity, day-this.round)
+    return this.duel ? 1 : null
   }
-  get cashTile() {
-    return (!this.std && this.market >= 14 ? 4000 : 5000) * this.index
-  }
-  get bonus() {
-    return this.std ? 0 : this.m.salary * this.market
-  }
+  get cashTile() { return 5000 * this.index }
+  get bonus() { return this.std ? 0 : this.m.salary }
   lot(i) {
     return this.lots[this.m.root?.[i] ?? i]
   }
   price(t) {
-    return this.std ? Math.round(t.price * (1 + 0.2 * (this.index - 1))) : t.price
+    return t.price
   }
   cost(t,level=t.level) {
     if (!this.std) return this.price(t) / 2
     const base = (t.type === 'big' ? [2000, 3000, 7000, 18000, 40000] : [1000, 1500, 6000, 15000, 35000])[
       level
     ]
-    return Math.round((base || 0) * (1 + 0.2 * (this.index - 1)))
+    return base || 0
   }
   coupPrice(t) {
     let replacement=this.price(t)
@@ -347,15 +302,15 @@ export class Game {
       turn: this.turn,
       turnOrder: this.turnOrder,
       mult: this.mult,
-      duel: this.duel, rentInterval:this.rentInterval,lateCap:this.lateCap,growth:this.growth,
+      duel: this.duel, rentStep:this.rentStep,
       creditLimit:this.creditLimit,highRent:this.highRent,bonus: this.bonus, bankAward:this.bankAward, cashTile: this.cashTile,
       index: this.index,
-      shopScale: this.std ? 1 : Math.ceil(Math.sqrt(this.market)),
+      shopScale: 1,
 
       players: this.players.map((p) => ({
         ...p,
         allies: this.alive.filter((q) => this.allied(p, q)).map((q) => q.name),
-        treaties: this.alive.filter(q=>this.allied(p,q)).map(q=>q.name+' 还剩'+(this.treaties.get(this.pair(p,q))-this.round+1)+'天'),
+        treaties: this.alive.filter(q=>this.allied(p,q)).map(q=>q.name+' 还剩'+this.treatyLeft(p,q)+'次'),
         worth: this.worth(p),
         goods: p.items.map((k) => items[k]),
       })),
@@ -489,14 +444,26 @@ export class Game {
   pair(p, q) {
     return [p.i, q.i].sort().join('/')
   }
-  allied(p, q) {
-    return this.treaties.get(this.pair(p, q)) >= this.round
+  treatyLeft(p,q) {
+    const value=this.treaties.get(this.pair(p,q))
+    if(typeof value==='number')return Math.max(0,value-this.round+1)
+    return value?.[p.i]??0
+  }
+  allied(p,q) {
+    return !p.out && !q.out && this.treatyLeft(p,q)>0
+  }
+  finishTreaties(p) {
+    for(const [key,left] of this.treaties){
+      if(typeof left==='number')continue
+      if(left[p.i])left[p.i]--
+      if(Object.keys(left).some(i=>this.players[i].out)||!Object.values(left).some(Boolean))this.treaties.delete(key)
+    }
   }
   get index() {
-    return this.std ? this.regularRent : this.market
+    return 1
   }
   get highRent() {
-    return this.std ? 10000 : 5000 * Math.ceil(Math.sqrt(this.market))
+    return this.std ? 10000 : 5000
   }
   spend(p,k) {
     const slot=p.items.indexOf(k)
@@ -1030,7 +997,7 @@ export class Game {
           p.cash += n
           q.cash -= n
         }
-        if (k === 'ally') this.treaties.set(this.pair(p, q), this.round + guideData.alliance-1)
+        if (k === 'ally') this.treaties.set(this.pair(p,q),{[p.i]:guideData.alliance,[q.i]:guideData.alliance})
         if (k === 'frame') {
           if(q!==p)this.treaties.delete(this.pair(p,q))
           await this.penalty(q,p)
@@ -1419,12 +1386,6 @@ export class Game {
     const [text, apply] = sample(
       [
         [
-          '楼市大涨，今天和明天租金翻倍',
-          () => {
-            this.boom = this.round + 1
-          },
-        ],
-        [
           '全城发红包，每人领 ' + cash(1000 * this.index),
           () => {
             this.alive.forEach((x) => (x.cash += 1000 * this.index))
@@ -1439,7 +1400,7 @@ export class Game {
             return this.show('result', q.name + ' 已补税 ' + cash(n), 1100)
           },
         ],
-      ].slice(this.std ? 1 : 0),
+      ],
     )
     await this.show('news', text, 1450)
     await apply()
@@ -1556,7 +1517,12 @@ export class Game {
     await this.show('lineup',this.players[this.turn].name+' 先走',1130,{rolls,attempt})
     return this.run()
   }
+  winners() {
+    const remaining=this.alive
+    return remaining.length===1 ? remaining : null
+  }
   async run() {
+    let winners
     while (!this.closed) {
       const p = this.players[this.turn]
       if (!p.out) {
@@ -1590,30 +1556,20 @@ export class Game {
           }
         }
       }
-      if (this.alive.length === 1) break
+      this.finishTreaties(p)
+      winners=this.winners()
+      if(winners)break
       this.recentRent?.delete(p.i)
       const next=(this.turnOrder.indexOf(this.turn)+1)%this.turnOrder.length
       this.turn=this.turnOrder[next]
       if (next===0) {
         const begin = !this.final && this.expired
-        const old = this.mult,
-          bonus = this.bonus
         this.round++
-        if (begin) {
-          this.final = this.round
-          this.baseRent = old
-        }
+        if (begin) this.final=this.round
         if(this.final)await this.showdownDawn(begin)
-        else if (old !== this.mult || bonus !== this.bonus)
-          await this.show(
-            'news',
-            '第 ' + this.round + ' 天 · 租金 ×' + this.mult + (this.std ? ' · 银行 ' + cash(this.bankAward) : ' · 起点 ' + cash(this.bonus)),
-            1300,
-          )
       }
     }
     if (this.closed) return
-    const winners = this.alive
     const [winner] = winners
     this.turn = winner.i
     this.phase = {

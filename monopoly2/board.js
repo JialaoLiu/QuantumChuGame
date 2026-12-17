@@ -105,13 +105,7 @@ const MODES = {
     next: (i, from) => [(i + (from === (i + 1) % 40 ? 39 : 1)) % 40],
     cash: 10000,
     round: 1,
-    // First round, rent multiplier, income multiplier.
-    steps: [
-      [1, 1, 1], [5, 2, 2], [9, 4, 4], [13, 8, 8], [17, 18, 14],
-      [21, 40, 24], [25, 90, 40], [29, 180, 64], [33, 300, 96],
-    ],
-    salary: 10000,
-    every: 5,
+    salary: 2000,
   },
   std: {
     name: '标准',
@@ -124,7 +118,6 @@ const MODES = {
     cash: 60000,
     round: 1,
     pay: 0,
-    every: 18,
   },
 }
 export { MODES }
