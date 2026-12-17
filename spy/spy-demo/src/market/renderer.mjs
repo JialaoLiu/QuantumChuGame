@@ -186,6 +186,9 @@ for(let s of [-1,1])tools.ball(x+s*.119,y+.067,z+.306,.071,.126,.069,black)
 }
 const loop=new T.TorusGeometry(1,.045,6,42)
 const glow=new T.MeshBasicMaterial({side:T.DoubleSide})
+// Task arrows billboard toward the camera; each of the three jobs owns its own fading materials.
+const arrowOutline=[0,1,2].map(()=>new T.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false}))
+const arrowFill=[0,1,2].map(()=>new T.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false}))
 const headMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x133842})
 const shine=new T.MeshBasicMaterial({transparent:true,depthWrite:false})
 const haze=new T.MeshBasicMaterial({transparent:true,opacity:.21,depthWrite:false})
@@ -285,23 +288,35 @@ for(const q of G.shots||[]){
 }
 if(!G.pose&&!G.me.guard&&!G.me.ghost){
  const pulse=.5+.5*Math.sin(t*4)
- for(const id of G.me.available){
-  const q=MAP.st[id],active=id===G.me.jobId,h=q.top||(id===2||id===3?2.42:1.23)
-  const w=q.w*2+.09,d=q.d*2+.09
-  tools.box(q.x,h*.5,q.z,w,h,d,active?0x77ffbe:0xffe568,0,0,0,shine)
-  for(let sign of [-1,1]){
-   const c=active?0x85ffe0:0xffeb85
-   tools.box(q.x,.068,q.z+sign*d/2,w,.058,.062,c,0,0,0,glow)
-   tools.box(q.x+sign*w/2,.068,q.z,.062,.058,d,c,0,0,0,glow)
+ G.me.available.forEach(id=>{
+  const idx=G.me.list.indexOf(id)
+  const q=MAP.st[id],active=id===G.me.jobId,w=q.w*2,d=q.d*2
+  // A white 0.14 m rail with a 0.07 m deep-blue outer rail follows the real footprint on the floor.
+  const rail=(offset,thick,color)=>{
+   const rw=w+offset*2,rd=d+offset*2,y=.044
+   tools.box(q.x,y,q.z+rd/2,rw+thick,.028,thick,color)
+   tools.box(q.x,y,q.z-rd/2,rw+thick,.028,thick,color)
+   tools.box(q.x-rw/2,y,q.z,thick,.028,rd+thick,color)
+   tools.box(q.x+rw/2,y,q.z,thick,.028,rd+thick,color)
   }
-  for(let i=0;i<(active?8:3);i++){
-   const a=i*2.4+t*.5,y=h+.07+.39*((t*.65+i*.23)%1)
-   const x=q.x+q.w*.81*Math.cos(a),z=q.z+q.d*.8*Math.sin(a),r=(.09+.072*Math.sin(i+t*5))*(active?1.42:1)
-   tools.box(x,y,z,r,.024,r,0xfff8af,0,0,0,glow)
-   tools.box(x,y,z,.028,r*1.46,.028,white,0,0,0,glow)
+  if(active){rail(.175,.07,0x2bff88);rail(.07,.14,0x2bff88)}else{rail(.175,.07,0x1b2250);rail(.07,.14,0xffffff)}
+  // Only the three jobs on the player's own list receive a fat rounded down-chevron.
+  const dist=Math.hypot(G.me.x-q.x,G.me.z-q.z),fade=limit((12.5-dist)/2.5,0,1)
+  if(idx>=0&&fade>0){
+   const h=q.top||(id===2||id===3?2.42:1.23),bounce=active?.1*Math.max(0,Math.sin(t*8)):0
+   const cy=h+.5+.15*Math.sin(t*4.2)+bounce,scale=active?(1+.12*Math.max(0,Math.sin(t*8))):1
+   const yaw=Math.atan2(cam.position.x-q.x,cam.position.z-q.z)
+   const m=translate(q.x,cy,q.z).multiply(matrix().makeRotationY(yaw))
+   const o=arrowOutline[idx],f=arrowFill[idx];o.opacity=fade;f.opacity=fade
+   tools.base(m)
+   const stroke=(mat,z,color,extra)=>{
+    for(const sign of [-1,1])tools.ball(sign*.105, .045,.0+(z), .19+extra,.44+extra,.1+extra,color,0,0,-sign*.57,mat)
+    tools.ball(0,.205,z,.19+extra,.25+extra,.1+extra,color,0,0,0,mat)
+   }
+   stroke(o,0,0xffffff,.075);stroke(f,.018,active?0x2bff88:0xff2d87,0)
+   tools.base(world)
   }
- }
- shine.opacity=.086+.105*pulse
+ })
  if(G.me.done.length>=G.me.goal)for(const door of MAP.doors){
   const side=Math.abs(door.x)>MAP.halfX-.1
   tools.base(translate(door.x,0,door.z).multiply(matrix().makeRotationY(side?Math.PI/2:Math.PI)))

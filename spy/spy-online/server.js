@@ -1,6 +1,6 @@
 const http = require('node:http')
-const { readFileSync, writeFileSync, renameSync } = require('node:fs')
-const { randomBytes, randomInt } = require('node:crypto')
+const { readFileSync, writeFileSync, renameSync, statSync } = require('node:fs')
+const { randomBytes, randomInt, createHash } = require('node:crypto')
 const { WebSocketServer } = require('ws')
 const { series, match } = require('./rules')
 const layouts = require('./layouts')
@@ -38,6 +38,17 @@ function createTable({
       .replace('</style>', () => read('online.css') + '</style>')
       .replace('</script>', () => '\n' + read('wire.js') + '\n' + read('client.js') + '\n</script>')
   const pages = new Map()
+  const musicVersion = () => {
+    const hash = createHash('sha256')
+    for (const name of ['beach', 'classroom', 'zoo', 'bistro', 'wedding']) {
+      try {
+        const file = __dirname + '/music/' + name + '.mp3', st = statSync(file)
+        hash.update(name + ':' + st.size + ':' + st.mtimeMs + ':')
+        hash.update(readFileSync(file))
+      } catch { hash.update(name + ':missing') }
+    }
+    return hash.digest('hex').slice(0, 12)
+  }
   function serve(req, res, type, asset) {
     const compressed = /\bgzip\b/.test(req.headers['accept-encoding'] || '')
     res.setHeader('Content-Type', type + ';charset=utf-8')
@@ -47,6 +58,39 @@ function createTable({
   }
   const server = http.createServer((req, res) => {
     const path = req.url.split('?')[0]
+    const thumb = path.match(/^\/(?:[\w-]+\/)*thumbs\/(market|classroom|beach|zoo|bistro|wedding)\.webp$/)
+    if (thumb) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end() }
+      let body
+      try { body = readFileSync(__dirname + '/thumbs/' + thumb[1] + '.webp') } catch { res.writeHead(404); return res.end() }
+      res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=86400', 'Content-Length': body.length })
+      return res.end(req.method === 'HEAD' ? undefined : body)
+    }
+    if (/^\/(?:[\w-]+\/)*music\/CREDITS\.md$/.test(path)) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end() }
+      let text
+      try { text = readFileSync(__dirname + '/music/CREDITS.md') } catch { res.writeHead(404); return res.end() }
+      res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': text.length, 'X-Content-Type-Options': 'nosniff' })
+      return res.end(req.method === 'HEAD' ? undefined : text)
+    }
+    const music = path.match(/^\/(?:[\w-]+\/)*music\/(beach|classroom|zoo|bistro|wedding)\.mp3$/)
+    if (music) {
+      let body
+      try { body = readFileSync(__dirname + '/music/' + music[1] + '.mp3') } catch { res.writeHead(404); return res.end() }
+      const size = body.length, range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/)
+      const headers = { 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable' }
+      let start = 0, end = size - 1
+      if (range && (range[1] || range[2])) {
+        if (range[1]) { start = Number(range[1]); end = range[2] ? Math.min(size - 1, Number(range[2])) : size - 1 }
+        else { start = Math.max(0, size - Number(range[2])); }
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size || end < start) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); return res.end() }
+        res.writeHead(206, { ...headers, 'Content-Range': 'bytes ' + start + '-' + end + '/' + size, 'Content-Length': end - start + 1 })
+        return res.end(req.method === 'HEAD' ? undefined : body.subarray(start, end + 1))
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end() }
+      res.writeHead(200, { ...headers, 'Content-Length': size })
+      return res.end(req.method === 'HEAD' ? undefined : body)
+    }
     if (path.endsWith('/rooms')) {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       return res.end(JSON.stringify([...rooms.values()].map((r) => r.info()).filter((r) => r.count)))
@@ -73,16 +117,17 @@ function createTable({
         'spySeat=' + key() + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000',
       )
     const current = catalog[0].layout
-    if (!pages.has(current.key)) {
+    const version = musicVersion(), cacheKey = current.key + '@' + version
+    if (!pages.has(cacheKey)) {
       const raw = Buffer.from(
         html().replace(
           '/*BOOT*/',
           JSON.stringify(current.key) + ',choices=' + JSON.stringify(catalog.map((c) => c.layout.key)),
-        ),
+        ).replace("const MUSIC_VERSION='20261217a'", "const MUSIC_VERSION='" + version + "'"),
       )
-      pages.set(current.key, { raw, gz: gzipSync(raw) })
+      pages.set(cacheKey, { raw, gz: gzipSync(raw) })
     }
-    serve(req, res, 'text/html', pages.get(current.key))
+    serve(req, res, 'text/html', pages.get(cacheKey))
   })
   const hub = new WebSocketServer({ noServer: true, maxPayload: 512, perMessageDeflate: false })
   function makeRoom(code) {

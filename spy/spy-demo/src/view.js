@@ -5,7 +5,6 @@ function loadMap(i=0){
  if(typeof scenes!=='undefined'&&MAP!==MAPS[i]){
   display?.dispose()
   display=scenes[i].create(cv,mobile);project=display.project
-  if(track!==scenes[i].track){track=scenes[i].track;beat=nextB=0}
   size()
  }
  MAP=typeof scenes==='undefined'?MAPS[0]:MAPS[i]

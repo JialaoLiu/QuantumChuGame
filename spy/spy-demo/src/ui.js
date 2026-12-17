@@ -123,7 +123,7 @@ function choose(){
  const guards=coop?1+(n>=6):n>=6?2:1
  $('panel').innerHTML='<button class="b q" id="back" style="left:28px;top:20px;height:40px;padding:0 20px;font-size:15px">返回</button><h1 style="left:126px;top:20px">今天怎么闹？</h1><button id="how" class="b q" style="right:32px;top:16px;height:43px">玩法说明</button>'+
  cards().map((url,i)=>'<button class="card '+(i===+coop?'on':'')+'" style="left:'+(28+i*248)+'px"><img src="'+url+'"><h2>'+(i?'一起捣蛋':'抓人')+'</h2><p>'+(i?'电脑当保安，各做三件再溜':'轮流当保安，捣蛋各做三件')+'</p></button>').join('')+
- '<div id="maps">'+['超市','教室','海滩','动物园','西餐厅','婚礼'].slice(0,thumbs.length).map((m,i)=>'<button class="map '+(i===mapI?'on':'')+'" style="background-image:url(data:image/webp;base64,'+(thumbs[i]||thumbs[0])+')"><b>'+m+'</b></button>').join('')+'</div>'+
+ '<div id="maps">'+['超市','教室','海滩','动物园','西餐厅','婚礼'].slice(0,thumbs.length).map((m,i)=>'<button class="map '+(i===mapI?'on':'')+'" style="background-image:url('+(thumbs[i]||thumbs[0])+')"><b>'+m+'</b></button>').join('')+'</div>'+
  '<section style="left:28px;bottom:34px"><button class="b q" id="less" style="width:48px;height:48px;padding:0;font-size:26px">−</button><span style="font:400 38px/1 var(--sm)">'+n+' 人</span><button id="more" class="b q" style="width:48px;height:48px;padding:0;font-size:26px">+</button><span>'+guards+' 个'+(coop?'电脑':'')+'保安，'+(coop?n:n-guards)+' 个捣蛋</span></section>'+
  '<button id="rand" class="b q" style="left:540px;bottom:32px;padding:0 20px;font-size:16px">' + (mapI<0?'自动轮换':'恢复轮换') + '</button><button class="b" id="begin" style="left:668px;bottom:32px;width:148px">开始</button>'
  $('back').onclick=()=>menu('home')

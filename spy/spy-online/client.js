@@ -8,8 +8,6 @@
     display?.dispose()
     MAPS[0] = scene.layout
     loadMap()
-    track = scene.track
-    beat = nextB = 0
     thumbs[choices.indexOf(key)] = scene.preview
     previews = null
     display = scene.create(cv, mobile)
@@ -97,6 +95,7 @@
     nick.splice(0, 8, ...localNames)
     state = latest = null
     epoch = -1
+    setMusic('waltz')
     message('')
     reconnecting(false)
     resetChatSession()
@@ -300,12 +299,14 @@
         await activate(m.scene, socket)
         if (ws !== socket) return
       }
-      if (m.next) fetchScene(m.next).catch(() => {})
+      if (m.next) { fetchScene(m.next).catch(() => {}); prefetchMusic(m.next) }
 
       message('')
       reconnecting(false)
       attempt = 0
       state = m
+      if (m.phase === 'play' && m.seat >= 0) setMusic(m.scene)
+      else setMusic('waltz', m.next || m.chosen || m.scene)
       queueMicrotask(updateChatUI)
       viewer = m.seat
       coop = m.coop
@@ -540,6 +541,7 @@
           '</option>',
       )
       .join('')
+    setMusic('waltz', s.next || s.chosen || s.scene)
     if (s.results && resultKey !== s.room + '-' + s.epoch) {
       resultKey = s.room + '-' + s.epoch
       resultAt = performance.now() + 4800

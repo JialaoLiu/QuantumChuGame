@@ -66,6 +66,52 @@ html,body{position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:no
 .badge.left:after,.badge.right:after{top:5px}
 .badge.left:after{right:100%;border-right-color:var(--marker)}
 .badge.right:after{left:100%;border-left-color:var(--marker)}
+
+/* Music attribution and playback link in menus */
+#musicLink{position:fixed;z-index:70;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom,0px));appearance:none;border:0;background:transparent;color:#fff;font:500 12px/1.25 Noto,sans-serif;letter-spacing:.08em;opacity:.82;text-shadow:0 1px 4px #08133b;cursor:pointer;padding:4px 10px}
+#musicLink:hover,#musicLink:focus-visible{opacity:1;text-decoration:underline;outline:none}
+#hud:not([hidden])~#musicLink{display:none}
+#musicDialog{width:min(640px,calc(100vw - 28px));max-height:min(86dvh,720px);overflow:auto;padding:24px 26px;border:0;border-radius:22px;background:#fffaf0;color:#253457;box-shadow:0 24px 70px #07132d88;font:500 14px/1.55 Noto,sans-serif;text-align:left}
+#musicDialog::backdrop{background:#07132dcc;backdrop-filter:blur(3px)}
+#musicDialog h2{margin:0 0 4px;font-size:22px;color:#17265f}
+#musicDialog .creditNote{margin:0 0 14px;color:#4e5d7e;font-size:13px}
+#musicDialog ul{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:8px}
+#musicDialog li{padding:9px 12px;border-radius:12px;background:#eef4ff}
+#musicDialog li small{display:block;color:#52658d;font-size:11px;margin-bottom:1px}
+#musicDialog li b{color:#17265f}
+#musicDialog a{color:#245bd6;text-decoration:underline;overflow-wrap:anywhere}
+#musicDialog form{text-align:right}
+#musicDialog .b{width:auto;min-width:96px}
+
+
+/* Responsive single-player map chooser: gameplay cards left, six illustrated maps right. */
+#menu.choose{background:radial-gradient(1100px 620px at 78% 28%,#35559a66,transparent 68%),repeating-linear-gradient(132deg,#111b48 0,#111b48 74px,#182858 74px,#182858 148px,#12214e 148px,#12214e 222px);overflow:hidden}
+#menu.choose #panel{position:fixed;inset:0!important;left:0!important;top:0!important;width:100vw!important;height:100dvh!important;transform:none!important;--padx:clamp(14px,2.2vw,32px);--top:clamp(50px,11vh,82px);--bot:clamp(54px,10vh,76px);--gap:clamp(8px,1.5vh,14px);--foot:clamp(10px,2.2vh,16px)}
+#menu.choose #back{position:absolute!important;left:var(--padx)!important;top:clamp(8px,2vh,18px)!important;height:40px!important;padding:0 18px!important;font-size:15px!important;border-radius:13px;z-index:3}
+#menu.choose #panel>h1{position:absolute!important;left:calc(var(--padx) + 104px)!important;top:clamp(8px,2vh,18px)!important;margin:0;height:40px;line-height:40px;font:400 clamp(25px,2.5vw,34px)/40px var(--sm)!important;color:#fff;white-space:nowrap;text-shadow:0 2px 8px #0a133d}
+#menu.choose #how{display:none}
+#menu.choose #panel>.card{position:absolute!important;left:var(--padx)!important;top:var(--top)!important;width:calc(36vw - var(--padx)*2)!important;height:calc((100dvh - var(--top) - var(--bot) - var(--gap))/2)!important;margin:0;border:0;border-radius:20px;overflow:hidden;background:#223b75!important;color:#f4f7ff!important;opacity:1!important;display:flex;flex-direction:column;text-align:left;box-shadow:0 8px 22px #070f3366;outline:4px solid transparent;outline-offset:-4px;transition:transform .08s ease}
+#menu.choose #panel>.card:nth-child(5){top:calc(var(--top) + (100dvh - var(--top) - var(--bot) - var(--gap))/2 + var(--gap))!important}
+#menu.choose #panel>.card img{width:100%;height:auto;flex:1 1 auto;min-height:0;object-fit:cover}
+#menu.choose #panel>.card h2{font:400 clamp(20px,2.2vw,29px)/1.05 var(--sm)!important;padding:clamp(6px,1.2vh,12px) 14px 4px!important;color:inherit}
+#menu.choose #panel>.card p{padding:0 14px clamp(6px,1.2vh,12px)!important;font-size:clamp(11px,1.05vw,13px)!important;line-height:1.3;color:inherit;opacity:.95}
+#menu.choose #panel>.card.on{background:#ffffff!important;color:#17265f!important;outline-color:#ffd93b;box-shadow:0 8px 24px #070f3370}
+#menu.choose #maps{position:absolute!important;left:calc(36% + var(--padx))!important;right:var(--padx)!important;top:var(--top)!important;width:auto!important;height:auto!important;bottom:calc(var(--bot) + var(--foot) + 8px)!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;gap:clamp(8px,1.4vw,16px)!important}
+#menu.choose #maps .map{position:relative!important;width:100%!important;height:100%!important;min-width:0;min-height:0;border:0;padding:0;margin:0;border-radius:18px!important;overflow:hidden;opacity:1!important;outline:none!important;background-size:cover!important;background-position:center!important;display:flex!important;align-items:flex-end!important;box-shadow:0 7px 18px #070f3355;transition:transform .08s ease,box-shadow .08s ease}
+#menu.choose #maps .map:active,#menu.choose #panel>.card:active{transform:scale(.97)}
+#menu.choose #maps .map b{display:block;width:100%;padding:clamp(28px,8vh,54px) 14px clamp(9px,1.6vh,14px)!important;background:linear-gradient(transparent,#080f2b 88%)!important;color:#fff!important;font:400 clamp(21px,2.2vw,30px)/1.05 var(--sm)!important;text-align:left!important;text-shadow:0 1px 4px #000a}
+#menu.choose #maps .map.on{outline:4px solid #ffd93b!important;outline-offset:-4px!important;box-shadow:0 0 0 2px #faeeae88,0 8px 22px #070f3377!important}
+#menu.choose #maps .map.on:after{content:'✓';position:absolute;right:10px;top:10px;width:28px;height:28px;border-radius:50%;background:#ffd93b;color:#162552;font:900 20px/28px Noto,sans-serif;text-align:center;box-shadow:0 2px 8px #0005}
+#menu.choose #panel>section{position:absolute!important;left:var(--padx)!important;bottom:var(--foot)!important;display:flex!important;align-items:center!important;gap:8px!important;height:clamp(46px,8vh,56px)!important;margin:0;color:#fff!important}
+#menu.choose #panel>section>#less,#menu.choose #panel>section>#more{width:46px!important;height:46px!important;min-width:46px;min-height:46px;padding:0!important;border-radius:14px;font-size:26px!important;line-height:1!important;background:#223b78!important;color:#fff!important;border:1px solid #8fa9df88}
+#menu.choose #panel>section>span{font:400 clamp(22px,2.3vw,30px)/1 Noto,sans-serif!important;min-width:2.5em;text-align:center;color:#fff}
+#menu.choose #panel>section>span:last-child{display:none}
+#menu.choose #rand{position:absolute!important;left:50%!important;bottom:var(--foot)!important;transform:translateX(-50%);width:auto!important;min-width:clamp(120px,15vw,178px);height:clamp(46px,8vh,56px)!important;padding:0 20px!important;border-radius:16px;font:500 16px/1 Noto,sans-serif!important;background:#243e7b!important;color:#fff!important;border:1px solid #a9beeeb0;box-shadow:0 4px 12px #070f3344}
+#menu.choose #begin{position:absolute!important;left:auto!important;right:var(--padx)!important;bottom:var(--foot)!important;width:clamp(152px,20vw,236px)!important;height:clamp(52px,8.2vh,64px)!important;min-height:52px;padding:0 20px!important;border-radius:18px!important;background:#ffd93b!important;color:#17265f!important;font:900 clamp(24px,2.5vw,32px)/1 var(--sm),Noto,sans-serif!important;box-shadow:0 6px 0 #bd8f12,0 12px 20px #070f3355!important}
+#menu.choose #rand:active,#menu.choose #begin:active,#menu.choose #less:active,#menu.choose #more:active,#menu.choose #back:active{transform:translateX(-50%) scale(.97)}
+#menu.choose #begin:active,#menu.choose #less:active,#menu.choose #more:active,#menu.choose #back:active{transform:scale(.97)}
+#menu.choose~#musicLink{top:clamp(10px,2vh,18px);bottom:auto;height:36px;line-height:36px;padding:0 10px}
+
 </style>
 <dialog id="guide"><p><b>移动</b>　左手走，右半屏拖动转向。电脑用 WASD 和鼠标，E 动手、敲或丢番茄，F 放屁。</p>
 <p><b>捣蛋</b>　各做三件，按住动手 2.5 秒，救人按住 3 秒。做完去绿门溜走，一起捣蛋要大家都溜走才赢。</p>
@@ -84,6 +130,20 @@ html,body{position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:no
 <div id="stick"><i></i></div><div id="right"><i></i></div>
 <button id="gas" class="b act">放屁</button><button id="use" class="b act"></button><div id="dot"></div></div></div>
 <div id="menu"><div id="panel"></div></div><button id="mute" class="ic"></button><div id="notice" hidden></div>
+
+<button id="musicLink" type="button" aria-label="查看游戏音乐署名">音乐</button>
+<dialog id="musicDialog" aria-labelledby="musicTitle">
+ <h2 id="musicTitle">音乐</h2>
+ <p class="creditNote">菜单、联机大厅和超市使用游戏自带的圆舞曲。以下场景由整首录音播放：<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 4.0 International（CC BY 4.0）</a>。文件曲做过响度调整（约 -18 LUFS，真峰值不超过 -1.5 dBTP）和循环剪辑（裁去首尾静音，首尾约 50 毫秒等功率交叉淡化）；成品为 44.1 kHz 立体声 128 kb/s MP3。改动不代表原作者认可本游戏。</p>
+ <ul id="musicCreditList">
+  <li><small>沙滩</small><b>Chee Zee Beach</b> — Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100686" target="_blank" rel="noopener noreferrer">原曲</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></li>
+  <li><small>教室</small><b>Marty Gots a Plan</b> — Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500015" target="_blank" rel="noopener noreferrer">原曲</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></li>
+  <li><small>动物园</small><b>Royal Banana</b> — Kevin MacLeod · <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100091" target="_blank" rel="noopener noreferrer">原曲</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></li>
+  <li><small>西餐厅</small><b>La Pompe Du Trompe</b> — Shane Ivers · <a href="https://freemusicarchive.org/music/shane-ivers/single/la-pompe-du-trompe/" target="_blank" rel="noopener noreferrer">原曲</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></li>
+  <li><small>婚礼</small><b>Life is Good</b> — JMHBM（Johnathon M. Horner / Beat Mekanik）· <a href="https://freemusicarchive.org/music/beat-mekanik/single/life-is-good/" target="_blank" rel="noopener noreferrer">原曲</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></li>
+ </ul>
+ <form method="dialog"><button class="b">知道了</button></form>
+</dialog>
 <div id="rotate">请把手机转到横屏</div><script>
 'use strict';
 const $=id=>document.getElementById(id),pick=a=>a[Math.floor(Math.random()*a.length)];
