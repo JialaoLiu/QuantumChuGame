@@ -1,0 +1,814 @@
+{
+ "note": "Traced from the Shanghai map picture. Screen: x=(c-r), y=(c+r). c+1 = one step down-right, r-1 = one step up-right. Neighbouring tiles are joined. 83 tiles, 52 lot tiles = 40 small + 6 large x 2.",
+ "junctions": [
+  [
+   1,
+   -2
+  ],
+  [
+   0,
+   -9
+  ],
+  [
+   6,
+   -4
+  ],
+  [
+   7,
+   -9
+  ],
+  [
+   7,
+   -13
+  ],
+  [
+   7,
+   -19
+  ]
+ ],
+ "deadEnds": {
+  "jail": [
+   0,
+   0
+  ],
+  "hospital": [
+   10,
+   -19
+  ]
+ },
+ "tileTypes": {
+  "path": "does nothing",
+  "cash5000": "gives 5000 x price index",
+  "cash10000": "gives 10000 x price index",
+  "card1": "passing draws 1 card",
+  "card2": "passing draws 2 cards",
+  "bank": "passing lets you deposit or withdraw",
+  "shop": "buy up to 3 cards",
+  "magic": "magic house, choose a fate",
+  "news": "news event",
+  "minigame": "mini game",
+  "quiz": "question-mark tile, exact effect not checked"
+ },
+ "tiles": [
+  {
+   "c": 0,
+   "r": 0,
+   "type": "jail"
+  },
+  {
+   "c": 1,
+   "r": 0,
+   "type": "path"
+  },
+  {
+   "c": 1,
+   "r": -1,
+   "type": "cash5000"
+  },
+  {
+   "c": 1,
+   "r": -2,
+   "type": "lot"
+  },
+  {
+   "c": 1,
+   "r": -3,
+   "type": "lot"
+  },
+  {
+   "c": 1,
+   "r": -4,
+   "type": "news"
+  },
+  {
+   "c": 0,
+   "r": -4,
+   "type": "lot"
+  },
+  {
+   "c": 0,
+   "r": -5,
+   "type": "lot"
+  },
+  {
+   "c": 0,
+   "r": -6,
+   "type": "lot"
+  },
+  {
+   "c": 0,
+   "r": -7,
+   "type": "path"
+  },
+  {
+   "c": 0,
+   "r": -8,
+   "type": "path"
+  },
+  {
+   "c": 0,
+   "r": -9,
+   "type": "bank"
+  },
+  {
+   "c": 2,
+   "r": -2,
+   "type": "lot"
+  },
+  {
+   "c": 3,
+   "r": -2,
+   "type": "lot"
+  },
+  {
+   "c": 4,
+   "r": -2,
+   "type": "lot"
+  },
+  {
+   "c": 5,
+   "r": -2,
+   "type": "minigame"
+  },
+  {
+   "c": 5,
+   "r": -3,
+   "type": "cash5000"
+  },
+  {
+   "c": 5,
+   "r": -4,
+   "type": "magic"
+  },
+  {
+   "c": 6,
+   "r": -4,
+   "type": "card1"
+  },
+  {
+   "c": 6,
+   "r": -5,
+   "type": "lot"
+  },
+  {
+   "c": 6,
+   "r": -6,
+   "type": "lot"
+  },
+  {
+   "c": 6,
+   "r": -7,
+   "type": "lot"
+  },
+  {
+   "c": 6,
+   "r": -8,
+   "type": "lot"
+  },
+  {
+   "c": 7,
+   "r": -8,
+   "type": "news"
+  },
+  {
+   "c": 7,
+   "r": -9,
+   "type": "bank"
+  },
+  {
+   "c": 7,
+   "r": -10,
+   "type": "path"
+  },
+  {
+   "c": 7,
+   "r": -11,
+   "type": "minigame"
+  },
+  {
+   "c": 7,
+   "r": -12,
+   "type": "path"
+  },
+  {
+   "c": 7,
+   "r": -13,
+   "type": "quiz"
+  },
+  {
+   "c": 8,
+   "r": -9,
+   "type": "lot"
+  },
+  {
+   "c": 9,
+   "r": -9,
+   "type": "lot"
+  },
+  {
+   "c": 10,
+   "r": -9,
+   "type": "lot"
+  },
+  {
+   "c": 10,
+   "r": -8,
+   "type": "lot"
+  },
+  {
+   "c": 10,
+   "r": -7,
+   "type": "lot"
+  },
+  {
+   "c": 11,
+   "r": -7,
+   "type": "magic"
+  },
+  {
+   "c": 11,
+   "r": -6,
+   "type": "lot"
+  },
+  {
+   "c": 11,
+   "r": -5,
+   "type": "lot"
+  },
+  {
+   "c": 11,
+   "r": -4,
+   "type": "shop"
+  },
+  {
+   "c": 10,
+   "r": -4,
+   "type": "news"
+  },
+  {
+   "c": 9,
+   "r": -4,
+   "type": "lot"
+  },
+  {
+   "c": 8,
+   "r": -4,
+   "type": "lot"
+  },
+  {
+   "c": 7,
+   "r": -4,
+   "type": "lot"
+  },
+  {
+   "c": 6,
+   "r": -13,
+   "type": "card1"
+  },
+  {
+   "c": 5,
+   "r": -13,
+   "type": "lot"
+  },
+  {
+   "c": 4,
+   "r": -13,
+   "type": "lot"
+  },
+  {
+   "c": 3,
+   "r": -13,
+   "type": "lot"
+  },
+  {
+   "c": 3,
+   "r": -12,
+   "type": "lot"
+  },
+  {
+   "c": 3,
+   "r": -11,
+   "type": "magic"
+  },
+  {
+   "c": 2,
+   "r": -11,
+   "type": "lot"
+  },
+  {
+   "c": 2,
+   "r": -10,
+   "type": "lot"
+  },
+  {
+   "c": 2,
+   "r": -9,
+   "type": "cash10000"
+  },
+  {
+   "c": 1,
+   "r": -9,
+   "type": "shop"
+  },
+  {
+   "c": 7,
+   "r": -14,
+   "type": "lot"
+  },
+  {
+   "c": 7,
+   "r": -15,
+   "type": "lot"
+  },
+  {
+   "c": 7,
+   "r": -16,
+   "type": "lot"
+  },
+  {
+   "c": 7,
+   "r": -17,
+   "type": "lot"
+  },
+  {
+   "c": 7,
+   "r": -18,
+   "type": "lot"
+  },
+  {
+   "c": 7,
+   "r": -19,
+   "type": "lot"
+  },
+  {
+   "c": 8,
+   "r": -19,
+   "type": "cash5000"
+  },
+  {
+   "c": 9,
+   "r": -19,
+   "type": "path"
+  },
+  {
+   "c": 10,
+   "r": -19,
+   "type": "hospital"
+  },
+  {
+   "c": 6,
+   "r": -19,
+   "type": "lot"
+  },
+  {
+   "c": 5,
+   "r": -19,
+   "type": "lot"
+  },
+  {
+   "c": 4,
+   "r": -19,
+   "type": "lot"
+  },
+  {
+   "c": 4,
+   "r": -18,
+   "type": "shop"
+  },
+  {
+   "c": 3,
+   "r": -18,
+   "type": "lot"
+  },
+  {
+   "c": 2,
+   "r": -18,
+   "type": "lot"
+  },
+  {
+   "c": 1,
+   "r": -18,
+   "type": "lot"
+  },
+  {
+   "c": 1,
+   "r": -17,
+   "type": "card2"
+  },
+  {
+   "c": 0,
+   "r": -17,
+   "type": "lot"
+  },
+  {
+   "c": -1,
+   "r": -17,
+   "type": "lot"
+  },
+  {
+   "c": -2,
+   "r": -17,
+   "type": "lot"
+  },
+  {
+   "c": -3,
+   "r": -17,
+   "type": "lot"
+  },
+  {
+   "c": -3,
+   "r": -16,
+   "type": "lot"
+  },
+  {
+   "c": -3,
+   "r": -15,
+   "type": "lot"
+  },
+  {
+   "c": -3,
+   "r": -14,
+   "type": "lot"
+  },
+  {
+   "c": -2,
+   "r": -14,
+   "type": "news"
+  },
+  {
+   "c": -2,
+   "r": -13,
+   "type": "lot"
+  },
+  {
+   "c": -2,
+   "r": -12,
+   "type": "lot"
+  },
+  {
+   "c": -2,
+   "r": -11,
+   "type": "lot"
+  },
+  {
+   "c": -1,
+   "r": -11,
+   "type": "minigame"
+  },
+  {
+   "c": -1,
+   "r": -10,
+   "type": "lot"
+  },
+  {
+   "c": -1,
+   "r": -9,
+   "type": "lot"
+  }
+ ],
+ "smallStreets": [
+  {
+   "name": "外滩",
+   "landPrice": 3600,
+   "tiles": [
+    [
+     0,
+     -4
+    ],
+    [
+     0,
+     -5
+    ],
+    [
+     0,
+     -6
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "南京路",
+   "landPrice": 3600,
+   "tiles": [
+    [
+     2,
+     -2
+    ],
+    [
+     3,
+     -2
+    ],
+    [
+     4,
+     -2
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "老西门",
+   "landPrice": 2600,
+   "tiles": [
+    [
+     7,
+     -4
+    ],
+    [
+     8,
+     -4
+    ],
+    [
+     9,
+     -4
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "东昌路",
+   "landPrice": 2400,
+   "tiles": [
+    [
+     1,
+     -18
+    ],
+    [
+     2,
+     -18
+    ],
+    [
+     3,
+     -18
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "世纪大道",
+   "landPrice": 2200,
+   "tiles": [
+    [
+     4,
+     -19
+    ],
+    [
+     5,
+     -19
+    ],
+    [
+     6,
+     -19
+    ],
+    [
+     7,
+     -19
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "昌邑路",
+   "landPrice": 2400,
+   "tiles": [
+    [
+     -3,
+     -17
+    ],
+    [
+     -3,
+     -16
+    ],
+    [
+     -3,
+     -15
+    ],
+    [
+     -3,
+     -14
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "八佰伴",
+   "landPrice": 3400,
+   "tiles": [
+    [
+     7,
+     -14
+    ],
+    [
+     7,
+     -15
+    ],
+    [
+     7,
+     -16
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "陆家嘴",
+   "landPrice": 3800,
+   "tiles": [
+    [
+     -2,
+     -13
+    ],
+    [
+     -2,
+     -12
+    ],
+    [
+     -2,
+     -11
+    ]
+   ],
+   "evidence": "price assumed as half of the large lot"
+  },
+  {
+   "name": "中心公园",
+   "landPrice": 4000,
+   "tiles": [
+    [
+     5,
+     -13
+    ],
+    [
+     4,
+     -13
+    ]
+   ],
+   "evidence": "confirmed price, street probable"
+  },
+  {
+   "name": "豫园",
+   "landPrice": 3000,
+   "tiles": [
+    [
+     11,
+     -6
+    ],
+    [
+     11,
+     -5
+    ]
+   ],
+   "evidence": "probable: 1-level rent 111000 on day 37 = 3000 x 37"
+  },
+  {
+   "name": "人民广场",
+   "landPrice": 2800,
+   "tiles": [
+    [
+     6,
+     -5
+    ],
+    [
+     6,
+     -6
+    ],
+    [
+     6,
+     -7
+    ],
+    [
+     6,
+     -8
+    ]
+   ],
+   "evidence": "confirmed price, position probable"
+  },
+  {
+   "name": "十六铺",
+   "landPrice": 3200,
+   "tiles": [
+    [
+     8,
+     -9
+    ],
+    [
+     9,
+     -9
+    ],
+    [
+     10,
+     -9
+    ]
+   ],
+   "evidence": "confirmed price, position probable"
+  },
+  {
+   "name": null,
+   "landPrice": null,
+   "tiles": [
+    [
+     0,
+     -17
+    ],
+    [
+     -1,
+     -17
+    ],
+    [
+     -2,
+     -17
+    ]
+   ],
+   "evidence": "name and price never seen"
+  }
+ ],
+ "largeLots": [
+  {
+   "name": null,
+   "landPrice": null,
+   "tiles": [
+    [
+     1,
+     -2
+    ],
+    [
+     1,
+     -3
+    ]
+   ],
+   "evidence": "name and price never seen; likely 外滩 or 南京路, then 7200"
+  },
+  {
+   "name": "陆家嘴",
+   "landPrice": 7600,
+   "tiles": [
+    [
+     -1,
+     -10
+    ],
+    [
+     -1,
+     -9
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "中心公园",
+   "landPrice": 8000,
+   "tiles": [
+    [
+     2,
+     -10
+    ],
+    [
+     2,
+     -11
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "中心公园?",
+   "landPrice": null,
+   "tiles": [
+    [
+     3,
+     -12
+    ],
+    [
+     3,
+     -13
+    ]
+   ],
+   "evidence": "name and price never seen"
+  },
+  {
+   "name": "八佰伴",
+   "landPrice": 6800,
+   "tiles": [
+    [
+     7,
+     -17
+    ],
+    [
+     7,
+     -18
+    ]
+   ],
+   "evidence": "confirmed"
+  },
+  {
+   "name": "豫园",
+   "landPrice": 6000,
+   "tiles": [
+    [
+     10,
+     -7
+    ],
+    [
+     10,
+     -8
+    ]
+   ],
+   "evidence": "confirmed"
+  }
+ ]
+}
