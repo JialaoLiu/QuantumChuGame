@@ -1,0 +1,41 @@
+let lastPose=0,last = 0,
+  acc = 0,
+  count = 0,
+  elapsed = 0;
+let nextFrame=0
+function loop(t) {
+  if(document.hidden||t<nextFrame-1){requestAnimationFrame(loop);return}
+  nextFrame=Math.max(t-1,nextFrame>t-4?nextFrame:t)+1000/60
+  if(last&&t-last>1200&&!paused)interrupt()
+  const delta = Math.min(0.2, (t - last) / 1000);
+  last = t;
+  music()
+  if(paused&&screenName==='home'&&t-lastPose>30){poseScene('home',t/1000);lastPose=t}
+  if (!paused) {
+    acc += delta;
+    while (acc >= 1 / 30) {
+      update(1 / 30);
+      acc -= 1 / 30;
+    }
+    if(!paused)present(t/1000,delta,acc*30);
+    elapsed += delta;
+    if (++count >= 60) {
+      const old = quality;
+      if (elapsed > 1.4) quality = Math.max(mobile?.76:.7, quality - .08);
+      else if (elapsed < 1.09) quality = Math.min(1, quality + 0.05);
+      if (old !== quality) size();
+      elapsed = count = 0;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+addEventListener('resize', () => {
+  if (paused) {if(screenName==='pause')frame(G.t);else if(screenName==='end')poseScene('end')}
+});
+Promise.allSettled([document.fonts.load('700 14px Noto'),document.fonts.load('40px Smile')]).then(()=>{
+loadMap(0)
+size();
+rounds=series(5,false,Math.random,0);setup();
+menu('home');
+requestAnimationFrame(loop);
+})

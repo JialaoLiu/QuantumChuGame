@@ -5,17 +5,38 @@
 | 文件夹 | 游戏 | 人数 | 状态 |
 | --- | --- | --- | --- |
 | [monopoly2](./monopoly2/) | 环球地产棋（大富翁） | 2 到 8 人联机，可加电脑 | 可部署 |
+| [spy/spy-online](./spy/spy-online/) | 间谍过家家（捉迷藏捣蛋） | 最多 8 人联机，可加电脑 | 可部署 |
 
 ## 给部署的人
 
-以大富翁为例，其他游戏看各自文件夹里的 README。
+需要 Node.js 20 或更高版本。两个游戏各开一个进程，端口不同，互不影响。
 
-1. 需要 Node.js 20 或更高版本。
-2. 在 `monopoly2` 里运行 `npm ci --omit=dev`，再运行 `npm start`。
-3. 用环境变量设置端口和监听地址：`PORT`（默认 8080）、`HOST`（默认 127.0.0.1）。
-4. 反向代理挂到 `/monopoly2/`，保留末尾斜杠和原始 `Host`，放行 WebSocket（地址是 `/monopoly2/socket`）。Nginx 配置示例见 [monopoly2/README.md](./monopoly2/README.md)。
-5. 只启动一个进程。对局存在内存里，重启会丢掉正在打的局，更新前先确认没人在玩。
+| | 大富翁 | 间谍过家家 |
+| --- | --- | --- |
+| 进入目录 | `monopoly2` | `spy/spy-online` |
+| 安装 | `npm ci --omit=dev` | `npm ci --omit=dev` |
+| 启动 | `npm start` | `npm start` |
+| 默认端口 | 8080 | 8818 |
+| 默认监听 | 127.0.0.1 | 0.0.0.0 |
+| 反向代理路径 | `/monopoly2/` | `/spy/` |
 
-所有打开同一网址的人在同一桌。需要接入现有大厅、房间或玩家名字时，从 `monopoly2/server.js` 的入座和消息处理改起，规则在 `game.js`，不用动。
+- 端口和监听地址用环境变量 `PORT`、`HOST` 修改。
+- 反向代理保留末尾斜杠和原始 `Host`，放行 WebSocket。Nginx 配置示例在各自的 README 里。
+- 每个游戏只启动一个进程。
 
-检查：`npm ci && npm test`，应全部通过。
+## 更新
+
+1. 在仓库目录 `git pull`。
+2. 在对应游戏的目录运行 `npm ci --omit=dev`。
+3. 重启这个游戏原来的那一个进程。
+
+**大富翁**：对局会存盘，打到一半也能更新，玩家等几秒会自动回到原座位，当前回合重来。第一次从没有存档的旧版换过来时，正在打的局保不住，请等大家打完。存档默认放在 `monopoly2` 旁边的 `monopoly2-saves`，不要放进网站静态目录。
+
+**间谍过家家**：对局只在内存里，更新前先确认没人在玩。
+
+## 检查
+
+- 大富翁：在 `monopoly2` 运行 `npm ci && npm test`。
+- 间谍过家家：在 `spy/spy-online` 运行 `npm ci && npm test`。
+
+`spy/spy-demo` 是间谍过家家的源码和单机版，直接打开里面的 `index.html` 就能离线玩。部署联机版用不到它。声音和素材来源见 [spy/CREDITS.md](./spy/CREDITS.md)。

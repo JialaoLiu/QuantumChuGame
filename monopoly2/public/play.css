@@ -506,7 +506,7 @@ body.phone #tl .hand {
   left: calc(100% + 5px);
 }
 body.phone #tl .mini {
-  width: clamp(26px, 8vw, 32px);
+  width: clamp(23px, 7.4vw, 29px);
 }
 body.phone #tl .hand .mini + .mini {
   margin-left: -5px;
@@ -738,3 +738,268 @@ body.starting #board{opacity:.31}
 .starter b{background:var(--c);color:#091733;font:700 clamp(12px,3vw,17px)/1.7 var(--disp);border-radius:12px;padding:0 9px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:740px){.starter svg{height:12vh}#lineup:not([hidden]){row-gap:32px}}
 @media(max-height:500px){.starter svg{height:9vh}#lineup:not([hidden]){bottom:84px;row-gap:25px}.starter b{font-size:11px}}
+
+#entryRow{display:flex;gap:10px}
+#entryRow .cta{flex:1;min-width:0}
+#watch{font:700 18px var(--disp);border:2px solid var(--ink);border-radius:14px;padding:0 17px}
+#social{display:flex;align-items:center;gap:5px;pointer-events:auto}
+#watchCount{white-space:nowrap;background:#141d38;color:#bcd4ee;border-radius:10px;padding:0 7px;font:700 12px/32px var(--disp)}
+body:has(.screen.on) #tools #social button{display:grid}
+body #tr:has(#social){z-index:17}
+body #tools #chatToggle{position:relative;display:grid;place-items:center;width:36px;padding:0}
+#chatToggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#tools #leave{align-items:center;white-space:nowrap}
+body.phone #social{gap:3px}
+body.phone #tools #chatToggle{width:29px}
+body.phone #chatToggle svg{width:18px;height:18px}
+body.phone #watchCount{font-size:10px;line-height:29px;padding:0 4px}
+body.phone:not(.lobby) #round{flex-direction:column;gap:0;line-height:14px}
+@media(max-width:430px){
+  body.phone #tools button{padding:0 3px}
+  body.phone #tools .audioKey{width:26px}
+  body.phone #tools:has(.sure) #guide{display:none}
+}
+@media(max-width:380px){
+  body.phone #tools button{font-size:10px;padding:0 2px}
+  body.phone #tools,body.phone #social{gap:2px}
+  body.phone #tools .audioKey,body.phone #tools #chatToggle{width:24px}
+  body.phone #round{padding:0 2px}
+  body.phone #clock{font-size:9px}
+}
+
+#social{position:relative}
+@media(max-width:365px){
+  body.phone:not(.lobby) #watchCount{position:absolute;right:0;top:calc(100% + 2px);line-height:16px;pointer-events:none}
+}
+
+/* Leave the top toolbar clear when the vote would overlap it. */
+@media (max-width: 1450px) {
+  body:not(.phone) #vote { top: calc(59px + var(--st)); z-index: 18; }
+}
+/* Keep eight players and their hands inside short landscape windows. */
+@media (max-height: 720px) {
+  body:not(.phone) #tl .mini { width: 28px; }
+}
+@media (max-height: 450px) {
+  body:not(.phone) #tl {
+    --row: min(41px, (100dvh - 81px - var(--st) - var(--sb)) / 8);
+    gap: 3px;
+    top: calc(50px + var(--st));
+  }
+  body:not(.phone) #tl .card {width:145px;height:var(--row);padding-block:0}
+  body:not(.phone) #tl .card > svg {width:var(--row);height:var(--row)}
+  body:not(.phone) #tl .card .n {font-size:min(12px,3vh)}
+  body:not(.phone) #tl .card .m {font-size:min(16px,4vh)}
+  body:not(.phone) #tl .mini {width:calc(var(--row) * .67)}
+}
+
+/* Table chat */
+#chatToggle.unread:after {
+  content:attr(data-count);position:absolute;right:-5px;top:-5px;min-width:17px;
+  padding:0 4px;box-sizing:border-box;border-radius:14px;color:white;background:#df394c;
+  font:700 11px/17px system-ui;box-shadow:0 0 0 2px #101932
+}
+#chatPanel {
+  position:fixed;z-index:19;right:calc(16px + var(--sr));width:340px;
+  display:flex;flex-direction:column;padding:0 12px 12px;border-radius:20px;
+  background:#16223f;box-shadow:0 14px 40px #050a18a6;color:#fff;
+  text-align:left;transform-origin:85% top;pointer-events:auto
+}
+#chatPanel.portrait{left:10px;right:10px;width:auto}
+#chatPanel.landscape{width:min(300px,55vw);right:calc(10px + var(--sr))}
+#chatPanel svg:not(.chatFace){fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;width:21px;height:21px}
+#chatPanel header{display:flex;align-items:center;gap:10px;padding-left:4px;flex:none;height:44px;font-size:17px}
+#chatCount{color:#8fa0c4;font-size:12px;flex:1}
+#chatClose,#chatForm button{display:grid;place-items:center;flex:none;padding:0;border-radius:50%}
+#chatClose{width:40px;height:40px;background:#ffffff14;margin-right:-6px}
+#chatBody{position:relative;flex:1;min-height:0}
+#chatLog{height:100%;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#425477 transparent;padding:6px 2px 4px;user-select:text;-webkit-user-select:text}
+#chatEmpty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;color:#8fa0c4;font-size:14px;pointer-events:none}
+#chatLog:not(:empty)+#chatEmpty{display:none}
+#chatPanel #chatEmpty svg{width:44px;height:44px;opacity:.58;stroke-width:2.5}
+.chatLine{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.chatLine+.chatLine{margin-top:12px}
+.chatLine+.continued{margin-top:3px}
+.chatLine.mine{align-items:flex-end}
+.chatLine:not(.mine)>:not(.chatAvatar){margin-left:38px}
+.chatLine.continued :is(.chatAvatar,.chatName){display:none}
+.chatAvatar{position:absolute;top:0;left:0;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--sender);color:#c1d3fa}
+.chatFace{width:27px;height:27px}
+.chatName{font-size:12px;line-height:16px;color:var(--sender);font-weight:600}
+.chatLine.viewer .chatAvatar{background:#304570}
+.chatBalloon,.speech{background:#fff4d8;color:#14203b;overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:plaintext}
+.chatBalloon{max-width:76%;font-size:15px;line-height:1.45;border-radius:4px 16px 16px 16px;padding:8px 12px}
+.viewer .chatBalloon,.speech.viewer{background:#2b3b63;color:#dfe8ff}
+.mine .chatBalloon,.speech.mine{background:#2ad4c0;color:#08262b;border-radius:16px 4px 16px 16px}
+#chatNew,#chatNote:not(:empty){position:absolute;right:4px;bottom:4px;padding:6px 12px;display:flex;align-items:center;gap:3px;background:#ffe0a0;color:#14203b;box-shadow:0 3px 12px #080d2480;border-radius:20px;font-size:13px;font-weight:600}
+#chatPanel #chatNew svg{width:15px;height:15px}
+#chatQuick{display:flex;gap:6px;overflow:auto;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;margin:9px 0;flex:none}
+#chatQuick::-webkit-scrollbar{display:none}
+#chatQuick button{flex:none;height:32px;border-radius:20px;background:#ffffff12;font-size:13px;padding:0 12px}
+#chatQuick button:disabled{opacity:.55}
+#chatForm{display:flex;align-items:center;height:44px;background:#0e1830;flex:none;border-radius:22px;padding:4px 4px 4px 15px;gap:6px}
+#chatText{flex:1;min-width:0;user-select:text;-webkit-user-select:text;touch-action:auto;height:100%;border:0;outline:none;background:none;color:white;font-size:16px;padding:0}
+#chatText::placeholder{color:#8fa0c4}
+#chatForm button{height:36px;width:36px;background:#ffe0a0;color:#14203b}
+#chatForm button:disabled{opacity:.38}
+#chatPanel.compact{padding-bottom:6px}
+#chatPanel.compact #chatQuick{margin:4px 0}
+#chatPanel.compact .chatBalloon{padding:4px 10px;font-size:14px}
+#chatPanel.compact .chatLine+.chatLine:not(.continued){margin-top:6px}
+#chatPanel.typing #chatQuick{display:none}
+#chatPanel.typing #chatForm{margin-top:5px}
+.speech{position:absolute;left:calc(100% + 7px);top:50%;transform:translateY(-50%);width:max-content;max-width:195px;z-index:6;
+  padding:6px 10px;border-radius:14px;pointer-events:none;font:600 14px/1.35 var(--disp);box-shadow:0 4px 14px #050a1866}
+.speech>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.speech:before{content:'';position:absolute;background:inherit;left:-3px;top:calc(50% - 4px);width:9px;height:9px;transform:rotate(45deg)}
+body.phone #social .speech{top:calc(var(--top) + 42px)}
+body.phone .speech{max-width:min(21vw,88px);font-size:12px;padding:4px 6px;border-radius:10px;left:calc(100% + 4px)}
+#social .speech{left:auto;right:0;top:calc(100% + 8px);transform:none;max-width:min(240px,55vw)}
+#social .speech:before{left:auto;right:24px;top:-4px}
+body:has(#chatPanel:not([hidden])) .speech{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  #chatPanel:not([hidden]){animation:openTalk 180ms ease-out}
+  .chatLine.fresh .chatBalloon,.speech>span{animation:arriveTalk 160ms ease-out}
+}
+@keyframes openTalk{from{opacity:0;transform:scale(.9)}}
+@keyframes arriveTalk{from{opacity:0;transform:translateY(6px) scale(.97)}70%{transform:translateY(-1px)}}
+#chatPanel.short.typing .chatLine:not(.mine,.continued){flex-direction:row;align-items:center;gap:6px;padding-left:32px}
+#chatPanel.short.typing .chatAvatar{width:26px;height:26px}
+#chatPanel.short.typing .chatFace{width:23px;height:23px}
+#chatPanel.short.typing .chatLine:not(.continued)>:not(.chatAvatar){margin-left:0}
+#chatPanel.short.typing .chatName{flex:none;max-width:30%;overflow-wrap:anywhere}
+#chatPanel.short.typing .chatBalloon{min-width:0;padding:4px 8px;line-height:1.25}
+#chatPanel.short.typing #chatLog{padding-block:0}
+#chatPanel.short.typing .chatBalloon{padding-block:2px}
+@media(max-height:450px) and (orientation:landscape){
+  #tl .speech{font-size:12px;padding:2px 8px;line-height:1.2;max-width:145px}
+}
+#chatPanel.short:not(.typing) #chatLog{padding-block:1px}
+#chatPanel.short:not(.typing) .chatName{line-height:14px}
+#chatPanel.short:not(.typing) .chatBalloon{padding-block:3px;line-height:1.25}
+#chatPanel.short:not(.typing) .chatLine{gap:2px}
+
+/* A disconnected human keeps the same seat, turn number and hand. */
+.chatSystem {margin:10px 0;text-align:center;color:#a8badf;font:12px/1.5 var(--disp)}
+.seatFace,.tok .boardActor {transition:filter .3s,translate .3s}
+.sleepEyes,.signalOff,.trustBadge,.tokenTrust {opacity:0;pointer-events:none;transition:opacity .22s}
+#tl .card.managed {background:color-mix(in srgb,#141d38 74%,color-mix(in srgb,var(--c),#979da9 50%))}
+#tl .card.managed.turn {background:color-mix(in srgb,var(--c),#b6bac6 48%);box-shadow:inset 0 0 0 2px var(--c)}
+#tl .managed .seatFace {filter:grayscale(1) brightness(.55)}
+#tl :is(.managed,.returned) .seatFace {translate:0 -5px}
+#tl .managed :is(.sleepEyes,.signalOff),.tok.managed .tokenTrust {opacity:1}
+#tl .card .signalOff {position:absolute;left:39px;top:1px;width:17px;height:17px;background:#ffbf49;color:#141d38;display:grid;place-items:center;border-radius:50%;box-shadow:0 0 0 1.5px #141d38}
+#tl .card .signalOff svg {width:13px;height:13px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-width:1.9}
+#tl .trustBadge {position:absolute;bottom:0;left:1px;padding:0 4px 0 2px;display:flex;align-items:center;gap:2px;
+  font:800 12px/17px var(--disp);white-space:nowrap;background:#141d38;color:#e9f7ff;
+  border-radius:20px;box-shadow:inset 0 0 0 1.5px #83dafa;isolation:isolate}
+#tl .card .trustBadge svg {width:16px;height:16px}
+#tl :is(.managed,.returned) .trustBadge {opacity:1}
+#tl .returned .trustBadge {box-shadow:inset 0 0 0 1.5px var(--c)}
+#tl .returned .trustBadge svg {display:none}
+#tl .card:is(.managed,.returned)::before {bottom:auto;top:-2px;left:-4px}
+.tok.managed .boardActor {filter:saturate(.38)}
+.tok.managed .pointer {transform:translateY(-21px)}
+.over .tokenTrust text {display:none}
+.over .tokenTrust rect {x:-11px;width:22px}
+.over .tokenTrust .tokenBot {transform:translate(-10px,-10px)}
+body.phone #tl .card .signalOff {left:16px;top:-2px;width:13px;height:13px}
+body.phone #tl .card .signalOff svg {width:11px;height:11px}
+body.phone #tl .trustBadge {font-size:11px;line-height:16px;left:0;bottom:-1px;gap:0;padding:0 3px 0 1px}
+body.phone #tl .card .trustBadge svg {width:15px;height:15px}
+#tl .card:is(.managed,.returned) .k {text-align:right}
+@media(max-width:365px){body.phone #tl .card:is(.managed,.returned) .trustBadge svg {display:none}}
+body.phone #tl .card:is(.managed,.returned) .seatFace {translate:0 -7px}
+body.phone #tl .card:is(.managed,.returned)::before {left:-3px;top:-2px;width:12px;height:12px;line-height:11px;font-size:10px}
+@media(max-height:720px){
+  body:not(.phone) #tl .card .signalOff {left:28px;top:-2px;width:14px;height:14px}
+  body:not(.phone) #tl .card .trustBadge {font-size:11px;line-height:16px;bottom:-1px;gap:0}
+  body:not(.phone) #tl .card .trustBadge svg {width:14px;height:14px}
+  body:not(.phone) #tl .card:is(.managed,.returned) .seatFace {translate:0 -5px;scale:.8}
+  body:not(.phone) #tl .card:is(.managed,.returned)>div {margin-left:10px}
+  body:not(.phone) #tl .card.hasState .k {display:block;position:absolute;right:4px;top:3px;font-size:10px}
+  body:not(.phone) #tl .card.hasState .n {display:block;max-width:44px;overflow:hidden;text-overflow:ellipsis}
+  body:not(.phone) #tl .card:is(.managed,.returned)::before {width:13px;height:13px;line-height:12px;font-size:10px}
+}
+#linkNotice {position:fixed;inset:0;background:#05091855;z-index:22;pointer-events:none;transition:background .3s}
+#linkNotice>div {position:absolute;left:50%;top:61%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:6px;
+  padding:17px 24px;border-radius:22px;background:#16223f;box-shadow:0 14px 40px #050a18a6;white-space:nowrap}
+#linkNotice svg {width:32px;height:28px;stroke:#ffbf49;stroke-width:5;stroke-linecap:round}
+#linkNotice b {font:800 19px var(--disp)}
+#linkNotice small {font:14px var(--disp);color:#c9d8fa}
+#linkNotice.back {background:transparent}
+#linkNotice.back small {display:none}
+#linkNotice.back svg {stroke:#2ad4c0}
+@property --sweep {syntax:'<angle>';initial-value:0deg;inherits:false}
+@media(prefers-reduced-motion:no-preference){
+  #tl .managed .trustBadge {animation:trustUp .32s ease-out}
+  #tl .returned {animation:seatReturn .65s ease-out}
+  #tl .managed.turn .trustBadge:before {content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;padding:1.5px;
+    background:conic-gradient(from var(--sweep),transparent 68%,#fff 85%,transparent 99%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+    animation:trustSweep 2.4s linear infinite}
+  .managed .botEyes {transform-box:fill-box;transform-origin:center;animation:trustBlink 3s infinite}
+  #linkNotice:not(.back) svg path {animation:signalSearch 1.5s infinite}
+  #linkNotice svg path:nth-child(2){animation-delay:.18s}
+  #linkNotice svg path:nth-child(3){animation-delay:.36s}
+  #linkNotice svg path:nth-child(4){animation-delay:.54s}
+}
+@media(prefers-reduced-motion:reduce){
+  #tl .seatFace,.tok .boardActor {transition:filter .3s}
+}
+@keyframes trustUp {from{translate:0 5px;opacity:0}70%{translate:0 -2px}to{translate:0 0}}
+@keyframes trustSweep {to{--sweep:360deg}}
+@keyframes trustBlink {0%,90%,100%{scale:1 1}95%{scale:1 .08}}
+@keyframes seatReturn {from{box-shadow:0 0 0 2px var(--c),0 0 15px var(--c)}to{box-shadow:0 0 0 6px transparent}}
+@keyframes signalSearch {0%,100%{opacity:.22}40%,65%{opacity:1}}
+
+/* Common deck and inline hand exchange. */
+#shoe,#growClock {position:fixed;z-index:6;top:calc(62px + var(--st));right:calc(18px + var(--sr));font:700 14px var(--disp)}
+#growClock {left:calc(235px + var(--sl));right:auto;top:calc(12px + var(--st));color:#a4efd5;background:#102743;padding:9px 12px;border-radius:10px;pointer-events:none}
+body.lobby :is(#shoe,#growClock),body:has(.screen.on) :is(#shoe,#growClock){display:none}
+#deckKey {display:flex;align-items:center;gap:8px;color:#ffe4aa;padding:5px 9px 5px 13px;background:#111d38;box-shadow:0 4px 12px #05081866;border-radius:10px;font:inherit}
+#deckKey i {position:relative;inset:auto;display:block;width:21px;height:29px;border:1.5px solid #ffedce;border-radius:4px;box-shadow:-2px 1px #687da3,-4px 2px #e4c599,-6px 3px #687da3}
+#discardList {position:absolute;right:0;top:calc(100% + 7px);width:242px;background:#16223f;border-radius:17px;padding:14px;box-shadow:0 12px 36px #03081999;grid-template-columns:1fr 1fr;gap:4px 8px;max-height:47dvh;overflow:auto}
+#discardList:not([hidden]){display:grid}
+#discardList strong {grid-column:1/-1;color:#ffe0a0;padding:2px 4px 8px;font-size:16px}
+#discardList span {display:flex;justify-content:space-between;background:#243456;padding:5px 8px;border-radius:6px}
+#discardList .empty {color:#97a6c5}
+#discardList b {color:#79e6d6}
+#round.pairDay{background:#592151;box-shadow:0 0 0 1.5px #ff90c0}
+body #round.pairDay #clock{color:#ffcced}
+body.phone :is(#shoe,#growClock){top:calc(var(--top) + 49px + var(--st));font-size:12px;right:9px}
+body.phone #growClock{left:8px;right:auto;padding:6px 9px}
+body.phone #deckKey{padding:4px 7px 4px 12px}
+body.phone #deckKey i{width:17px;height:23px}
+body.phone #round.pairDay #clock{font-size:9px;letter-spacing:-.4px}
+body:has(#chatPanel:not([hidden])) #shoe, body:has(#rules:not([hidden])) #shoe {visibility:hidden}
+body #btns.swap {display:flex;width:min(100%,445px);margin:9px auto 0;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;padding:10px;border-radius:18px;background:#131f3bf5}
+#btns.swap .newCard {flex:1 0 100%;display:flex;align-items:center;gap:14px;text-align:left;padding:0 6px 7px;color:#ffe0a0;border-bottom:1px solid #ffffff22}
+#btns.swap .newCard b {font:800 17px var(--disp)}
+#btns.swap .newCard small {display:block;font:13px/1.45 var(--disp);color:#d4e1ff;margin-top:3px}
+#btns.swap .newCard .mini{width:48px}
+body #btns.swap button.btn {padding:6px 0;height:auto;min-width:0;max-width:none;flex:0 0 18%;border-radius:10px;font-size:12px;display:grid;justify-items:center;gap:4px}
+body #btns.swap .btn .mini {width:min(12vw,54px)}
+body #btns.swap button.decline {flex-basis:100%;font-size:15px;background:#334665;padding:10px}
+body #btns .skipWave {height:40px;font-size:15px}
+@media(max-height:540px){
+  body #btns.swap {flex-wrap:nowrap;width:100%}
+  #btns.swap .newCard {flex:0 1 140px}
+  #btns.swap .newCard small{display:none}
+  body #btns.swap button.btn{flex:0 0 50px}
+  body #btns.swap .btn .mini{width:36px}
+}
+body.cityWave :is(#gBld,#gLots){opacity:1}
+body.cityWave :is(#gLab,#gTok){opacity:0}
+body.cityWave #stage{background:#13213e}
+@media(min-height:541px){
+  body #btns.swap {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  body #btns.swap:has(:nth-child(6):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+  #btns.swap :is(.newCard,.decline){grid-column:1/-1}
+  body #btns.swap button.btn {width:100%;white-space:nowrap}
+}
+body.phone #btns button.skipWave{flex:0 0 128px;height:39px;font-size:14px}
+#btns.swap .newCard small{max-width:none;white-space:normal;overflow:visible}
+body.phone #tr:has(.pairDay) #tools button {white-space:nowrap;font-size:10px;padding-inline:2px}
+body.phone #tr:has(.pairDay) #watchCount{position:absolute;right:0;top:calc(100% + 2px);line-height:16px;pointer-events:none}
+body.phone #tr:has(.pairDay) #tools{gap:2px}

@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,interactive-widget=resizes-content"><link rel="icon" href="data:,"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="间谍过家家"><meta name="theme-color" content="#26308c"><title>间谍过家家</title>
+<style>
+/*FONTS*/
+:root{--n:#1d2250;--g:rgba(20,24,70,.62);--y:#ffd329;--sm:Smile,Noto,sans-serif}
+*{box-sizing:border-box;touch-action:none;user-select:none;margin:0}
+body{font:500 14px/1.35 Noto,sans-serif;color:white;background:#26308c;overflow:hidden}
+canvas,#hud,#menu,#fog,#pins,#rotate{position:fixed;inset:0;width:100%;height:100%}
+[hidden]{display:none!important}button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}button:active{filter:brightness(.84)}button:hover{box-shadow:0 0 0 2px #ffffff66}
+#menu.home{background:linear-gradient(90deg,rgba(20,24,70,.72),rgba(20,24,70,0) 62%)}
+#menu.end{background:linear-gradient(90deg,rgba(20,24,70,.86) 45%,rgba(20,24,70,0) 78%)}
+#menu.pause{background:#141846b8}#menu.choose{background:#26308c}
+#panel{position:absolute;width:844px;height:390px;top:50%;left:50%;transform:translate(-50%,-50%) scale(var(--s))}
+#panel>*,#pad>*,#mute{position:absolute}
+h1{font:400 40px/1 var(--sm)}.home h1{font-size:84px;left:34px;top:30px}.home p{left:40px;top:124px;font-size:17px}
+.b{height:52px;border-radius:26px;padding:0 30px;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;background:#fff;color:var(--n)}
+.q{background:#fff3;color:white}section{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.card{top:84px;width:232px;height:196px;border-radius:20px;overflow:hidden;background:#ffffff21;text-align:left;display:flex;flex-direction:column}
+.card img{width:100%;height:118px}.card h2{font:400 26px/1 var(--sm);padding:12px 16px 5px}.card p{padding:0 16px;font-size:13px}
+.card.on{background:white;color:var(--n)}
+#maps{left:540px;top:84px;display:grid;grid-template-columns:132px 132px;gap:8px 12px}
+.map{height:62px;border-radius:12px;background-size:cover;background-position:center;display:flex;align-items:flex-end;overflow:hidden;opacity:.92}.map b{width:100%;padding:12px 0 4px 9px;background:linear-gradient(transparent,rgba(20,24,70,.85));font-size:13px;text-align:left}.map.on{opacity:1;outline:3px solid #fff;outline-offset:2px}
+.p,.pin,.ic{background:var(--g);border-radius:14px}
+#hud{pointer-events:none}#hud button{pointer-events:auto}
+#pad{position:absolute;transform-origin:0 0;transform:scale(var(--u))}
+#cards{left:14px;top:12px;width:122px;padding:6px 0}#cards div{display:flex;align-items:center;height:23px;padding:0 11px;font-size:13px}#cards i{width:10px;height:10px;border-radius:50%;margin-right:8px}#cards b{margin-left:auto}.me{font-weight:700;color:var(--y)}
+#top{left:50%;top:10px;transform:translateX(-50%);padding:4px 18px;font:400 28px/34px var(--sm)}
+.ic{right:14px;top:12px;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;gap:5px}.ic u{width:4px;height:14px;border-radius:2px;background:white;pointer-events:none}
+#mute{top:calc(12px * var(--u));right:calc(14px * var(--u));transform-origin:top right;transform:scale(var(--u))}
+#mute.playing{top:calc(60px * var(--u))}#mute svg{pointer-events:none}
+.list{right:66px;top:12px;width:152px;padding:10px 14px}.list p{display:flex;align-items:center;gap:8px;height:24px}.list u{width:14px;height:14px;border-radius:50%;border:2px solid white}.list .ok{opacity:.6}.list .ok u{background:white}
+#stick{left:40px;bottom:26px;width:104px;height:104px;border-radius:50%;background:rgba(20,24,70,.3);display:grid;place-items:center}#stick i{width:46px;height:46px;border-radius:50%;background:#ffffffeb}#right{display:none}
+.act{border-radius:50%;padding:0;font:400 30px/1 var(--sm);right:28px;bottom:24px;width:104px;height:104px}#gas{right:144px;width:70px;height:70px;font-size:21px;background:#a5e04a}
+#notice{left:50%;bottom:22px;transform:translateX(-50%);padding:8px 18px;border-radius:20px;font-size:15px;white-space:nowrap}
+#notice{top:16%;bottom:auto;position:fixed;background:#141846ef;pointer-events:none;font-size:calc(16px * var(--u))}
+.ko{left:50%;top:62px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:6px 14px;border-radius:16px;font-size:13px;white-space:nowrap}.ko i{width:13px;height:13px;border-radius:50%;background:#ffffff4d}.ko i.k{background:#ff4b4b}
+table{border-collapse:collapse;width:100%}td{height:var(--row);font-size:15px;border-bottom:1px solid #ffffff24}td:nth-child(2){font-size:13px;opacity:.8}td:last-child{text-align:right;font:400 min(26px,calc(var(--row)*.81))/1 var(--sm)}tr.me td{font-weight:700;opacity:1}tr:last-child td{border:0}
+.pin{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:calc(11px * var(--u));padding:.2em .55em}
+#dot{top:50%;left:50%;transform:translate(-50%,-50%);border:1px solid white;border-radius:50%;width:8px;height:8px;box-shadow:0 1px 4px #141846}
+#rotate{display:none}@media(pointer:coarse) and (orientation:portrait){#rotate{display:grid;background:#26308c;place-items:center}}
+
+html,body{position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#safe{position:fixed;visibility:hidden;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#pad{left:var(--safe)}#mute{right:calc(var(--safe) + 14px * var(--u))}
+#panel{top:calc(50% - var(--bottom) / 2)}
+.install{left:38px;bottom:8px;font-size:13px;text-shadow:0 1px 4px #141846}
+.speed{top:235px;left:34px;display:flex;gap:16px;align-items:center;font-size:17px}
+.speed input{accent-color:#a5e04a;width:235px;height:36px}
+#top.closing{background:#086d58;font-family:Noto,sans-serif;font-size:20px;font-weight:900}
+#use.spirit{background:#ff6149;color:white}
+#use:disabled,#gas:disabled{background:#cbd1dded;color:#67728a;box-shadow:none;cursor:default}
+.act.progress:after{content:'';position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(#3448ce var(--pct),#92c9eaaa 0);mask:radial-gradient(closest-side,transparent calc(100% - 5px),black calc(100% - 4px));pointer-events:none}
+.list .ok u:after{content:'';display:block;width:4px;height:8px;border:solid #133b49;border-width:0 2px 2px 0;transform:translate(2px,0) rotate(45deg)}
+#guide{margin:auto;color:white;background:#20275a;border:0;width:min(580px,80vw);padding:20px 26px;border-radius:25px;font:500 clamp(13px,3.7vh,18px)/1.62 Noto,sans-serif;max-height:90vh;touch-action:pan-y}
+#guide::backdrop{background:#101539bb}#guide *{touch-action:pan-y}#guide b{color:#89ffe1}#guide p{margin-bottom:7px}#guide button{margin:14px auto 0;height:42px}
+#fog{overflow:hidden;animation:spill 2s both paused;transform-origin:51% 44%}
+#fog svg{width:100%;height:100%}
+@keyframes spill{0%{transform:scale(.32)}6%{transform:scale(1.08)}14%{transform:scale(1)}70%{transform:translateY(7%)}100%{transform:translateY(128%)}}
+.badge{position:absolute;left:0;top:0;border-radius:13px;background:#064c54f0;color:#fff;box-shadow:0 1px 4px #14204752;font:800 13px/22px Noto,sans-serif;white-space:nowrap;padding:0 9px;--marker:#5dffcf;pointer-events:none}
+.badge:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--marker);margin-right:5px}
+.badge.guard{background:#b23138f5;--marker:#ffe299}
+.badge.guard:before{border-radius:2px;transform:rotate(45deg)}
+.badge.help{background:#ffe67a;color:#652646;--marker:#e22854}
+.badge.soul{background:#404994;--marker:#adeaff}
+.badge:after{content:'';position:absolute;border:6px solid transparent}
+.badge.down:after{left:50%;top:100%;margin-left:-6px;border-top-color:var(--marker)}
+.badge.left:after,.badge.right:after{top:5px}
+.badge.left:after{right:100%;border-right-color:var(--marker)}
+.badge.right:after{left:100%;border-left-color:var(--marker)}
+</style>
+<dialog id="guide"><p><b>移动</b>　左手走，右半屏拖动转向。电脑用 WASD 和鼠标，E 动手、敲或丢番茄，F 放屁。</p>
+<p><b>捣蛋</b>　各做三件，按住动手 2.5 秒，救人按住 3 秒。做完去绿门溜走，一起捣蛋要大家都溜走才赢。</p>
+<p><b>抓人</b>　抓人轮流当保安，一起捣蛋由电脑当保安。路人眼珠不动，贴近再敲。</p>
+<p><b>灵魂</b>　对准管理员或路人，亮圈时丢番茄。</p><p><b>机关</b>　靠近红按钮，用动作键触发，不加分。</p><form method="dialog"><button class="b">知道了</button></form></dialog>
+<div id="safe"></div><canvas id="c"></canvas>
+<div id="hud" hidden><div id="pins"></div><div id="fog" hidden><svg viewBox="0 0 960 510" preserveAspectRatio="none">
+<path fill="#bf1f11" d="M91 150Q212 185 175 119T265 71Q357 123 334 42T428 31Q489 80 565 29T662 46Q642 114 789 80T815 154Q741 190 874 219T890 266Q777 271 813 344T750 378Q681 324 675 425C671 527 626 505 622 432Q619 370 550 415T437 398C376 322 421 499 362 500S357 363 299 386Q143 435 170 374T111 315Q2 342 58 283T91 219Q-49 122 91 150Z"/>
+<ellipse cx="480" cy="220" rx="324" ry="182" fill="#e33419"/>
+<path fill="#ff5829" d="M225 235Q188 157 284 119T423 143Q438 177 355 217T225 235M565 130Q607 67 699 155T647 218Q545 192 565 130M402 303Q428 231 571 297T456 358Z"/>
+<g fill="#ffcb68"><ellipse cx="247" cy="194" rx="6" ry="13" transform="rotate(23 247 194)"/><ellipse cx="283" cy="166" rx="6" ry="13" transform="rotate(47 283 166)"/><ellipse cx="321" cy="147" rx="6" ry="13" transform="rotate(65 321 147)"/><ellipse cx="383" cy="159" rx="6" ry="13" transform="rotate(42 383 159)"/><ellipse cx="612" cy="155" rx="6" ry="13" transform="rotate(-41 612 155)"/><ellipse cx="654" cy="169" rx="6" ry="13" transform="rotate(-17 654 169)"/><ellipse cx="668" cy="201" rx="6" ry="13" transform="rotate(-72 668 201)"/><ellipse cx="454" cy="307" rx="6" ry="13" transform="rotate(-15 454 307)"/><ellipse cx="491" cy="331" rx="6" ry="13" transform="rotate(-40 491 331)"/><ellipse cx="551" cy="331" rx="6" ry="13" transform="rotate(-9 551 331)"/></g>
+<g fill="#df2616"><circle cx="71" cy="71" r="29"/><circle cx="71" cy="403" r="17"/><circle cx="924" cy="146" r="26"/><circle cx="880" cy="440" r="32"/><circle cx="142" cy="461" r="11"/></g>
+<path fill="#609836" d="M448 197L382 114 479 184 525 62 519 198 662 255 511 240 430 309 447 234 302 248Z"/></svg></div><div id="pad">
+<div id="cards" class="p"></div><div id="top" class="p"></div><div id="status" class="p"></div>
+<button id="stop" class="ic" aria-label="暂停"><u></u><u></u></button>
+<div id="stick"><i></i></div><div id="right"><i></i></div>
+<button id="gas" class="b act">放屁</button><button id="use" class="b act"></button><div id="dot"></div></div></div>
+<div id="menu"><div id="panel"></div></div><button id="mute" class="ic"></button><div id="notice" hidden></div>
+<div id="rotate">请把手机转到横屏</div><script>
+'use strict';
+const $=id=>document.getElementById(id),pick=a=>a[Math.floor(Math.random()*a.length)];
+/*SRC*/
+</script></html>

@@ -371,18 +371,18 @@ test('shop and tile use the same hundred tickets', async () => {
     }, {}),
     {
       monster: 2,
-      equal: 2,
+      equal: 3,
       ally: 2,
       redirect: 4,
       revenge: 4,
-      frame: 4,
-      coup: 4,
-      block: 14,
-      remote: 14,
-      steal: 11,
+      frame: 8,
+      coup: 5,
+      block: 11,
+      remote: 8,
+      steal: 12,
       free: 11,
       pardon: 11,
-      reverse: 9,
+      reverse: 11,
       slow: 8,
     },
   )
@@ -410,7 +410,7 @@ test('shop and tile use the same hundred tickets', async () => {
 test('finish the round before showdown, no asset win even on empty maps', async () => {
   for(const mode of ['std','fast']){
     const g=game(mode,5),turns=[]
-    for(const p of g.players)p.items=Array(30).fill('free')
+    for(const p of g.players)p.items=Array(4).fill('free')
     g.roll=async p=>{turns.push([p.i,g.duel,g.mult]);if(!g.final)g.duelRound=2;return [1,2]}
     g.show=async()=>{}
     g.move=async p=>{
@@ -420,14 +420,14 @@ test('finish the round before showdown, no asset win even on empty maps', async 
     }
     await g.run()
     assert.deepEqual(turns.slice(0,5).map(x=>x[1]),[0,0,0,0,0])
-    assert.deepEqual(turns[5],[0,1,1.5])
-    assert.deepEqual(turns[10],[0,2,2])
+    assert.deepEqual(turns[5],[0,1,g.std?7.5:1.5])
+    assert.deepEqual(turns[10],[0,2,g.std?10:2])
     assert.equal(g.alive.length,1)
     assert.ok(g.duel<24 && g.phase.showdown)
     assert.equal(g.final,2)
     assert.equal(g.snapshot().duel,g.duel)
     assert.equal(g.phase.order[0],g.alive[0].i)
-    assert.ok(g.players.every(p=>p.items.length===30))
+    assert.ok(g.players.every(p=>p.items.length===(p.out?0:4)))
   }
 })
 
@@ -565,7 +565,7 @@ test('no transfer or second decision during liquidation, even after the owner di
   assert.equal(q.cash, g.m.cash+2300)
 })
 
-test('out of game and self are not legal frame targets', async () => {
+test('self is last and eliminated seats are not legal frame targets', async () => {
   const g = game('std', 3),
     [p, q, r] = g.players
   g.io.rate = 100
@@ -575,14 +575,15 @@ test('out of game and self are not legal frame targets', async () => {
   const roll = g.roll(p)
   assert.ok(g.answer(0, g.phase.id, 'frame'))
   await new Promise((resolve) => setImmediate(resolve))
-  for (const index of [0, 2, 3, -2, '1']) assert.equal(g.answer(0, g.phase.id, index), false)
+  assert.deepEqual(g.phase.options.slice(-2),[['自己',0],['取消',-1]])
+  for (const index of [2, 3, -2, '1']) assert.equal(g.answer(0, g.phase.id, index), false)
   assert.ok(g.answer(0, g.phase.id, 1))
   await roll
   assert.equal(q.skip, 2)
 })
 
 for (const mode of ['fast', 'std']) {
-  test(mode + ' accepts an unlimited hand, buys only offered stock and pays once per copy', async () => {
+  test(mode + ' caps hands at five, buys only offered stock and pays once per copy', async () => {
     const g = game(mode, 8),
       p = g.players[0]
     assert.ok(g.snapshot().players.every((q) => !q.goods.length && !q.items.length))
@@ -594,7 +595,7 @@ for (const mode of ['fast', 'std']) {
       g.paths = () => [[tile.i]]
       await g.move(p, [1, 0])
     }
-    const gained = 20 * (g.std ? 2 : 3)
+    const gained = 5
     assert.equal(p.items.length, gained)
     p.pos = g.lots.find((t) => t.type === 'shop').i
     p.cash = 50000
@@ -602,6 +603,7 @@ for (const mode of ['fast', 'std']) {
     let total = 0
     g.show = async (kind, text, ms, data, d) => {
       if (!d) return
+      if(data.swap)return 0
       assert.equal(data.stock.length, 4 - bought.length)
       const [, id, price] = d.options[0]
       total += Number(price.slice(1).replaceAll(',', ''))
@@ -610,8 +612,8 @@ for (const mode of ['fast', 'std']) {
     }
     await g.land(p, 1)
     assert.equal(p.cash, 50000 - total)
-    assert.equal(g.snapshot().players[0].goods.length, gained + 4)
-    assert.deepEqual(p.items.slice(gained), bought)
+    assert.equal(g.snapshot().players[0].goods.length, gained)
+    assert.deepEqual(p.items.slice(1), bought)
     p.cash = 0
     g.show = async (kind, text, ms, data, d) => {
       if (!d) return
@@ -622,14 +624,14 @@ for (const mode of ['fast', 'std']) {
       return 0
     }
     await g.land(p, 1)
-    assert.equal(p.items.length, gained+4)
+    assert.equal(p.items.length, gained)
   })
 }
 test('repeat cards offer one action and theft transfers exactly one even outside the preview', async () => {
   const g = game(),
     [a, b] = g.players
-  a.items = Array(12).fill('steal')
-  b.items = Array(25).fill('free')
+  a.items = Array(4).fill('steal')
+  b.items = Array(5).fill('free')
   g.show = async (kind, text, ms, data, d) => {
     if (!d) return
     if (d.options.some((o) => o[1] === 'roll')) {
@@ -642,9 +644,9 @@ test('repeat cards offer one action and theft transfers exactly one even outside
     return b.i
   }
   await g.roll(a)
-  assert.equal(a.items.length, 12)
+  assert.equal(a.items.length, 4)
   assert.equal(a.items.at(-1), 'free')
-  assert.equal(b.items.length, 24)
+  assert.equal(b.items.length, 4)
 })
 test('only the Shanghai draw event adds a card on a chance tile', async () => {
   for (const mode of ['fast', 'std']) {
@@ -673,7 +675,7 @@ test('shop checks stock, money, seat and question on every purchase, including r
   const g = game(),
     [p] = g.players
   p.pos = g.lots.find((t) => t.type === 'shop').i
-  p.items = Array(30).fill('free')
+  p.items = Array(4).fill('free')
   const landed = g.land(p, 1)
   const { id, stock } = g.phase
   const [, value, price] = stock[0]
@@ -687,7 +689,7 @@ test('shop checks stock, money, seat and question on every purchase, including r
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(g.submit(0, msg), false)
   assert.equal(g.phase.stock.length, 3)
-  assert.equal(p.items.length, 31)
+  assert.equal(p.items.length, 5)
   assert.equal(p.cash, g.m.cash - Number(price.slice(1).replaceAll(',', '')))
   g.io.rate = 1000
   assert.equal(g.answer(0, g.phase.id, 0), true)
@@ -934,8 +936,8 @@ for (const mode of ['std', 'fast']) {
     const g = game(mode,2), [p,q] = g.players
     p.items = ['steal','ally','monster','equal','slow','block']
     g.treaties.set(g.pair(p,q),3)
-    q.slow=2
-    q.block=1
+    q.slow=p.slow=2
+    q.block=p.block=1
     g.show = async (kind,text,ms,h,d)=>{
       assert.deepEqual(d.options.map(o=>o[1]),['roll'])
       return 'roll'
@@ -1124,14 +1126,7 @@ test('random ledger reconciles each charge, investment, issue, transfer and card
   for(const mode of ['std','fast']) for(let j=0;j<Number(process.env.AUDIT||2);j++){
     const g=game(mode,2+j%7)
     const total=()=>g.players.reduce((a,p)=>a+p.cash,0)
-    let balance=total(),cards=0,stock=0,uses=0,owners=g.lots.map(t=>t.owner),depth=g.lots.map(()=>0)
-    for(const p of g.players){
-      Object.defineProperty(p.items,'splice',{value:function(i,n){
-        assert.ok(i>=0&&i<this.length&&n===1)
-        uses++
-        return Array.prototype.splice.call(this,i,n)
-      }})
-    }
+    let balance=total(),stock=0,owners=g.lots.map(t=>t.owner),depth=g.lots.map(()=>0)
     g.show=async(kind,text,t,h={},d)=>{
       assert.ok(g.round<600)
       if(h.bankAt!=null)balance+=g.std?3000*g.index:g.bonus
@@ -1142,14 +1137,13 @@ test('random ledger reconciles each charge, investment, issue, transfer and card
       if(text.includes(' · 领取 '))balance+=g.lot(g.players[g.turn].pos).type==='cash5000'?g.cashTile:10000*g.index
       if(text.includes('红包到账'))balance+=1000*g.index*g.alive.length
       if(text.includes(' 已补税 '))balance-=Number(text.split('$').at(-1).replaceAll(',',''))
-      if(stock){balance-=g.cardPrice(stock);cards++;stock=0}
-      cards+=(h.drawn||0)-uses+(h.transferCard?1:0)
-      uses=0
+      if(stock&&!h.swap){balance-=g.cardPrice(stock);stock=0}
+      checkCards(g)
       for(const x of g.lots){
         const k=x.i, count=x.costs.length
         if(x.owner!==owners[k]){
           if(x.owner<0)assert.equal(h.scene,'sell')
-          else if(owners[k]>=0)assert.equal(h.scene,'coup')
+          else if(owners[k]>=0)assert.ok(['coup','inherit'].includes(h.scene))
           owners[k]=x.owner
         }
         if(count>depth[k]){assert.equal(count,depth[k]+1);balance-=x.costs.at(-1)}
@@ -1162,11 +1156,12 @@ test('random ledger reconciles each charge, investment, issue, transfer and card
         if(p.out)assert.equal(p.cash+g.mine(p).length,0)
       }
       assert.equal(total(),balance,text)
-      assert.equal(g.players.reduce((a,p)=>a+p.items.length,0),cards,text)
+
       if(!d)return
       const x=Math.random(),v=x<.12?d.auto:x<.4?d.options[Math.floor(Math.random()*d.options.length)][1]:d.bot
       assert.ok(d.options.some(o=>o[1]===v),text)
       if(h.shop)stock=v
+      if(h.swap && v<0)stock=0
       return v
     }
     await g.run()
@@ -1185,12 +1180,13 @@ test('showdown survives pause and a fresh state, a stale decision cannot advance
   assert.equal(g.snapshot().duel,1)
   g.resume()
   assert.equal(g.snapshot().duelRound,19)
-  assert.equal(g.snapshot().mult,1.5)
+  g.pairDay=1
+  assert.equal(g.snapshot().mult,20)
   assert.ok(!g.answer(0,prior,1))
   assert.ok(g.answer(0,g.phase.id,1))
   await answer
   g.round+=3
-  assert.equal(g.mult,3)
+  assert.equal(g.mult,50)
   assert.equal(g.index,2)
   g.round+=2
 })
@@ -1285,12 +1281,12 @@ test('showdown changes rent, and revenge uses the common card price in every roo
     assert.equal(g.players[0].cash,mode==='std'?60000:n>=7?12000:10000)
     assert.equal(g.cardPrice('free'),mode==='std'?1500:800)
     g.final=1;g.round=8;g.baseRent=1
-    assert.equal(g.mult,5)
+    assert.equal(g.mult,g.std?10:5)
     assert.equal(g.cardPrice('revenge'),g.cardPrice('block'))
     g.round=9
-    assert.equal(g.mult,mode==='fast'?5:[5,7.5,7.5,7.5,5,5,8.75][n-2])
+    assert.equal(g.mult,mode==='fast'?5:10)
     g.round=10
-    assert.equal(g.mult,mode==='fast'?7.5:[5,11.25,11.25,11.25,7.5,7.5,15.31][n-2])
+    assert.equal(g.mult,mode==='fast'?7.5:10)
     if(mode==='fast'){
       const longer=new Game(mode,g.players.map(p=>p.name),{duelRound:choices(mode,n)[1]})
       longer.round=9;longer.final=1;longer.baseRent=1
@@ -1494,10 +1490,10 @@ test('special hospital lines use actual receipts and can each appear only once p
   assert.equal(g.recentRent.size,0)
 })
 
-test('Shanghai eight-seat rents accelerate after the eighth showdown day',()=>{
+test('Shanghai rents stay capped with eight survivors',()=>{
   const g=game('std',8)
   g.final=10;g.baseRent=1
-  for(const [day,factor] of [[8,5],[9,8.75],[16,300]]){
+  for(const [day,factor] of [[1,7.5],[8,10],[9,10],[16,10]]){
     g.round=g.final+day-1
     assert.equal(g.showdownFactor,factor)
   }
@@ -1552,4 +1548,437 @@ test('one opening roll per seat, with a server fallback and the same dice on rec
   assert.deepEqual(g.snapshot().turnOrder,[0,2,1])
   assert.deepEqual(g.phase.rolls[1].dice,[1,2])
   assert.equal(g.submit(1,msg),false)
+})
+
+for(const mode of ['fast','std']){
+  test(mode+' self turtle moves one immediately, expires, and respects cooldown even as the only target',async()=>{
+    const g=game(mode,2),[p,q]=g.players
+    q.slowGuard=2
+    Object.assign(p,{items:['slow','slow'],pos:g.std?19:15,from:g.std?18:14})
+    const first=p.pos
+    script(g,'slow',p.i)
+    await g.move(p,await g.roll(p))
+    assert.deepEqual([p.pos,p.slow,p.slowGuard],[first+1,1,0])
+    for(const days of [1,2,1]){
+      g.show=async(k,text,ms,h,d)=>{
+        if(!d)return
+        assert.ok(!d.options.some(o=>o[1]==='slow'))
+        return d.auto
+      }
+      assert.equal(p.slow||p.slowGuard,days)
+      const dice=await g.roll(p)
+      if(p.slow)await g.move(p,dice)
+      else g.tickTurtle(p)
+    }
+    assert.deepEqual([p.pos,p.slow,p.slowGuard],[first+2,0,0])
+    script(g,'slow',p.i)
+    await g.roll(p)
+    assert.equal(p.slow,2)
+  })
+  test(mode+' self roadblock commits the selected exit and resolves the landing once',async()=>{
+    const g=game(mode,2),[p,q]=g.players
+    q.block=1
+    p.items=['block']
+    const before=p.cash
+    if(g.std){
+      script(g,'block',0,-1,-1,'roll')
+      await g.roll(p)
+      assert.deepEqual(p.items,['block'])
+      assert.equal(p.block,undefined)
+      script(g,'block',0,51)
+    }else{
+      Object.assign(p,{pos:16,from:15})
+      script(g,'block',0)
+    }
+    const dice=await g.roll(p)
+    assert.deepEqual(g.paths(p,12),[[g.std?51:17]])
+    let shops=0
+    g.show=async(k,text,ms,h,d)=>{
+      assert.ok(!h?.fork)
+      if(h?.shop)shops++
+      return d?.auto
+    }
+    await g.move(p,dice)
+    assert.equal(shops,g.std?1:0)
+    assert.equal(p.pos,g.std?51:17)
+    assert.equal(p.cash,before+(g.std?0:g.cashTile))
+    assert.equal(p.block,undefined)
+    assert.deepEqual(p.items,[])
+  })
+  test(mode+' self frame ends the turn, skips two more, preserves defenses and alliance',async()=>{
+    const g=game(mode,2),[p,q]=g.players
+    p.items=['frame','pardon','revenge','redirect']
+    g.treaties.set(g.pair(p,q),9)
+    q.skip=5
+    const answers=['frame',0],jailDays=[]
+    let arrest=0
+    g.show=async(kind,text,ms,h={},d)=>{
+      assert.notEqual(kind,'dice')
+      assert.ok(!h.defense && !h.portraits?.includes('redirect'))
+      if(h.scene==='arrest'){
+        assert.match(text,/把自己送进监狱/)
+        assert.equal(h.target,0)
+        arrest++
+      }
+      if(text.includes('服刑一天'))jailDays.push(g.round)
+      if(d){
+        if(answers.length)return answers.shift()
+        assert.equal(g.round,4)
+        assert.ok(d.options.some(o=>o[1]==='roll'))
+        g.closed=true
+        throw stop
+      }
+    }
+    const stop=new Error('released')
+    g.move=()=>assert.fail('unexpected movement')
+    const roll=g.roll.bind(g)
+    g.roll=async player=>{
+      if(g.round===4)assert.deepEqual([player.jailed,player.skip],[0,0])
+      const dice=await roll(player)
+      assert.deepEqual([dice,p.pos,p.skip,p.jailed],[null,g.std?0:10,2,2])
+      assert.ok(g.allied(p,q))
+      return dice
+    }
+    await assert.rejects(g.run(),e=>e===stop)
+    assert.deepEqual(jailDays,[2,3])
+    assert.equal(arrest,1)
+    assert.deepEqual(p.items,['pardon','revenge','redirect'])
+  })
+  test(mode+' bots and defaults never pick self',async()=>{
+    for(const key of ['frame','block','slow']){
+      const g=game(mode,2),[p,q]=g.players
+      p.items=[key]
+      let picked=false
+      g.show=async(kind,text,ms,h,d)=>{
+        if(!d)return
+        if(h.portraits){
+          assert.deepEqual([d.auto,d.bot],[-1,q.i])
+          return d.auto
+        }
+        return picked?d.auto:(picked=true,key)
+      }
+      await g.roll(p)
+      assert.deepEqual(p.items,[key])
+      g.io.online=()=>false
+      g.io.bot=()=>true
+      g.show=async()=>{}
+      await g.roll(p)
+      assert.ok(q.skip || q.block!=null || q.slow)
+      assert.ok(!p.skip && !p.slow && p.block==null)
+    }
+  })
+}
+
+for (const mode of ['std','fast']) {
+  test(mode+' disconnected humans keep every card over successive days and leave shops empty-handed',async()=>{
+    const g=game(mode,3),[p,q]=g.players
+    g.io.online=()=>false
+    g.show=async()=>{}
+    const hand=['remote','frame','block','slow','reverse','monster','equal','ally','steal','free','coup','pardon','revenge','redirect']
+    p.items=hand.slice(0,5)
+    q.cash=p.cash+4000
+    q.items=['remote']
+    Object.assign(g.lots.find(t=>t.type==='prop'),{owner:1,level:2})
+    for(let i=0;i<10;i++){
+      const dice=await g.roll(p)
+      assert.deepEqual(p.items,hand.slice(0,5))
+      assert.ok(dice.every(x=>x>=1 && x<=6))
+      g.round++
+    }
+    const shop=g.lots.find(t=>t.type==='shop')
+    const money=p.cash
+    p.pos=shop.i
+    await g.land(p,1)
+    assert.equal(p.cash,money)
+    p.items=hand.slice(-4)
+    await g.penalty(p,q)
+    assert.equal(p.jailed,2)
+    assert.deepEqual(p.items,hand.slice(-4))
+    const tile=g.lots.find(t=>t.type.startsWith('card'))
+    p.pos=tile.i
+    await g.land(p,1)
+    assert.equal(p.items.length,5)
+    assert.deepEqual(p.items.slice(0,4),hand.slice(-4))
+  })
+  test(mode+' rent waiver only when liquidation and credit cannot cover rent',async()=>{
+    for(const gap of [0,1]){
+      const g=game(mode,3),[p]=g.players,lines=[]
+      g.io.online=()=>false
+      g.io.notice=text=>lines.push(text)
+      g.show=async()=>{}
+      const [home,away]=g.lots.filter(t=>t.type==='prop')
+      Object.assign(home,{owner:0,costs:[1000,500],level:1})
+      away.owner=1
+      p.items=['free','free','redirect']
+      p.cash=100
+      const due=p.cash+(g.std?750+g.creditLimit:(g.price(home)+g.cost(home))/2)+gap
+      g.rent=()=>due
+      await g.property(p,away,1)
+      assert.deepEqual(p.items,gap?['free','redirect']:['free','free','redirect'])
+      assert.deepEqual(lines,gap?['A 托管中，用免租保命']:[])
+      assert.equal(home.owner,gap?0:-1)
+      assert.equal(p.cash,gap?100:0)
+      assert.ok(!p.out)
+    }
+  })
+  test(mode+' disconnect while choosing a target or defense keeps cards, reconnect restores input',async()=>{
+    const g=game(mode),[p,q]=g.players
+    g.io.rate=100
+    p.items=['frame','pardon','revenge','redirect']
+    const hand=[...p.items]
+    const rolling=g.roll(p)
+    assert.ok(g.answer(0,g.phase.id,'frame'))
+    await new Promise(r=>setImmediate(r))
+    assert.equal(g.phase.portraits,'frame')
+    g.io.online=()=>false
+    await rolling
+    assert.deepEqual(p.items,hand)
+    assert.ok(!q.jailed)
+    g.io.online=()=>true
+    g.io.publish=()=>{if(g.phase.kind==='ask')g.io.online=()=>false}
+    await g.penalty(p,q)
+    assert.deepEqual(p.items,hand)
+    assert.equal(p.jailed,2)
+    g.io.online=()=>true
+    const defense=g.penalty(p)
+    assert.ok(!g.io.online(0))
+    g.io.online=()=>true
+    assert.ok(g.answer(0,g.phase.id,'pardon'))
+    await defense
+    assert.ok(!p.items.includes('pardon'))
+  })
+}
+
+test('a trustee refuses a profitable coup and preserves waivers on affordable redirected rent',async()=>{
+  for(const mode of ['std','fast']){
+    const g=game(mode,3),[p,q,r]=g.players,lines=[]
+    const t=g.lots.find(t=>t.type==='prop')
+    Object.assign(t,{owner:q.i,costs:[t.price]})
+    g.io.online=()=>false
+    g.io.notice=text=>lines.push(text)
+    g.rent=()=>20000
+    g.show=async(kind)=>kind==='ask'?r.i:undefined
+    p.cash=100000
+    p.items=['coup','free','redirect']
+    await g.property(p,t,1)
+    assert.equal(t.owner,q.i)
+    assert.equal(p.cash,80000)
+    assert.deepEqual(p.items,['coup','free','redirect'])
+    g.io.online=i=>i===p.i
+    r.items=['free']
+    r.borrowed=g.creditLimit
+    r.cash=20000
+    for(let i=0;i<2;i++){
+      p.items=['redirect']
+      await g.property(p,t,1)
+      assert.equal(r.cash,0)
+      assert.equal(r.items.length,1-i)
+      assert.ok(!r.out)
+    }
+    assert.deepEqual(lines,['C 托管中，用免租保命'])
+  }
+})
+
+function checkCards(g) {
+  const all=[...g.pile,...g.discard,...g.stock,...g.players.flatMap(p=>p.items)]
+  assert.deepEqual(all.sort(),[...bag].sort())
+  assert.ok(g.players.every(p=>p.items.length<=5 && (!p.out || !p.items.length)))
+}
+
+function give(g,p,...keys) {
+  for(const k of keys){
+    const at=g.pile.indexOf(k)
+    assert.notEqual(at,-1)
+    p.items.push(...g.pile.splice(at,1))
+  }
+}
+
+test('shared deck hides the draw order, recycles only discards and never duplicates an offer',async()=>{
+  for(const mode of ['std','fast']){
+    const g=game(mode),p=g.players[0]
+    give(g,p,'block')
+    g.spend(p,'block')
+    const view=g.snapshot()
+    assert.equal(view.remaining,99)
+    assert.deepEqual(view.discards,['路障'])
+    for(const key of ['pile','stock','deck','discard'])assert.ok(!(key in view))
+    g.deal(99)
+    assert.equal(g.shuffles,0)
+    g.deal(4)
+    assert.equal(g.stock.at(-1),'block')
+    assert.equal(g.shuffles,1)
+    checkCards(g)
+    g.discard.push(...g.stock.splice(0))
+    g.deal(1)
+    assert.equal(g.shuffles,2)
+    checkCards(g)
+    const empty=game(mode)
+    empty.pile=[]
+    empty.show=async(k,text)=>text
+    assert.equal(await empty.drawCards(empty.players[0],1,'test'),'没牌了')
+    assert.equal(await empty.shop(empty.players[0]),'没牌了')
+  }
+})
+
+test('full shop reservation survives pause, cancel, disconnect and expiry without charging',async()=>{
+  for(const mode of ['std','fast']){
+    const g=game(mode),p=g.players[0],balance=p.cash
+    give(g,p,'frame','pardon','remote','slow','steal')
+    const hand=[...p.items]
+    const visit=g.shop(p)
+    const k=g.stock[0]
+    assert.ok(g.answer(0,g.phase.id,k))
+    await new Promise(r=>setImmediate(r))
+    assert.ok(g.phase.swap)
+    checkCards(g)
+    g.pause()
+    const prior=g.phase.id
+    assert.ok(!g.answer(0,prior,0))
+    g.resume()
+    assert.ok(!g.answer(0,prior,0))
+    assert.ok(g.answer(0,g.phase.id,-1))
+    await new Promise(r=>setImmediate(r))
+    assert.deepEqual(p.items,hand)
+    assert.equal(g.stock.length,4)
+    assert.ok(g.answer(0,g.phase.id,k))
+    await new Promise(r=>setImmediate(r))
+    g.io.online=()=>false
+    g.io.rate=1000
+    g.pending.done(g.pending.decision.auto)
+    await visit
+    assert.equal(p.cash,balance)
+    assert.deepEqual(p.items,hand)
+    assert.equal(g.discard.length,4)
+    checkCards(g)
+  }
+})
+
+test('full theft spends the theft card, then replaces one or discards the incoming card',async()=>{
+  for(const drop of [0,-1]){
+    const g=game(),[p,q]=g.players
+    give(g,p,'steal','ally','reverse','free','slow')
+    give(g,q,'remote')
+    const picks=['steal',1,drop]
+    g.show=async(kind,text,ms,h,d)=>{
+      checkCards(g)
+      if(h?.swap)assert.equal(h.swap,'遥控骰子')
+      if(d)return picks.shift()
+    }
+    await g.roll(p)
+    assert.ok(!picks.length)
+    assert.deepEqual(g.discard,['steal',drop<0?'remote':'ally'])
+    assert.equal(p.items.includes('remote'),drop===0)
+    assert.ok(!q.items.length)
+    checkCards(g)
+  }
+})
+
+test('bot retains higher values, tied new cards lose, trustee never swaps',async()=>{
+  for(const bot of [false,true]){
+    const g=game(),p=g.players[0]
+    g.io.online=()=>false
+    g.io.bot=()=>bot
+    give(g,p,'slow','steal','revenge','remote','pardon')
+    g.show=async()=>checkCards(g)
+    for(const key of ['pardon','free']){
+      g.pile.push(...g.pile.splice(g.pile.indexOf(key),1))
+      await g.drawCards(p,1,'test')
+      checkCards(g)
+    }
+    assert.deepEqual(g.discard,['pardon',bot?'pardon':'free'])
+    assert.equal(p.items.includes('free'),bot)
+  }
+})
+
+test('Shanghai dawn grows each title once, free layers are worth zero and growth can be skipped',async()=>{
+  assert.deepEqual([2,3,4,5,6,7,8].map(n=>game('std',n).duelRound),[120,135,115,69,69,58,50])
+  const g=game(),p=g.players[0],lot=g.lot(3)
+  assert.equal(lot,g.lot(4))
+  Object.assign(lot,{owner:0,costs:[8000],rubble:true})
+  g.final=1
+  for(const day of [1,2,3,4,5,8,12,16,20,24]){
+    g.round=day
+    const dawn=g.cityDawn(day===1)
+    if(day%4===0 && day<=20){
+      assert.deepEqual(g.phase.roots,[lot.i])
+      assert.ok(g.phase.end-g.phase.start<=2500)
+      assert.ok(g.submit(0,{type:'skipGrowth',id:g.phase.id}))
+      assert.ok(!g.submit(0,{type:'skipGrowth',id:g.phase.id}))
+    }else g.pending.done()
+    await dawn
+    assert.equal(lot.level,Math.min(5,Math.floor(day/4)))
+    assert.equal(g.recovery(p),4000)
+    assert.equal(g.mult,day===1?7.5:10)
+    if(day===4)assert.ok(['大饭店','商业中心'].includes(lot.building))
+  }
+  assert.deepEqual(lot.costs,[8000,0,0,0,0,0])
+  const type=lot.building
+  g.show=async()=>{}
+  await g.demolish(lot)
+  g.round=28
+  await g.cityDawn(false)
+  assert.equal(lot.building,type)
+  while(lot.level)await g.demolish(lot)
+  g.round=32
+  await g.cityDawn(false)
+  assert.ok(lot.level===1&&!lot.rubble)
+  p.cash=0
+  await g.charge(p,4000,g.players[1])
+  assert.equal(lot.owner,-1)
+  assert.ok(!p.out)
+})
+
+test('Shanghai rent insolvency bypasses sales, transfers titles, cancels debt, and triggers uncapped pair rent',async()=>{
+  for(const bank of [false,true]){
+    const g=game('std',3),[p,q]=g.players,lot=g.lot(3),scenes=[]
+    g.final=2;g.round=5
+    Object.assign(p,{cash:300,debt:7500,borrowed:7500})
+    give(g,p,'coup','slow')
+    Object.assign(lot,{owner:0,level:2,building:'大饭店',costs:[8000,2000,0]})
+    g.show=async(k,t,d,h)=>{checkCards(g);scenes.push(h?.scene)}
+    const before=q.cash
+    await g.charge(p,5301,bank?null:q)
+    assert.ok(p.out)
+    assert.equal(g.discard.length,2)
+    assert.equal(scenes.includes('sell'),bank)
+    assert.equal(scenes.includes('inherit'),!bank)
+    assert.equal(lot.owner,bank?-1:1)
+    if(!bank){
+      assert.deepEqual(lot.costs,[8000,2000,0])
+      assert.equal(lot.building,'大饭店')
+      assert.deepEqual([p.debt,q.debt,q.cash],[0,0,before+300])
+    }
+    assert.equal(g.mult,20)
+    g.round++
+    assert.equal(g.mult,30)
+    g.round+=50
+    assert.equal(g.mult,530)
+  }
+  const g=game('std',2)
+  g.final=g.round=69
+  g.show=async()=>{}
+  await g.cityDawn(true)
+  assert.equal(g.mult,20)
+})
+
+test('Shanghai showdown stops bank awards, interest, cash tiles and news gifts but keeps draws',async()=>{
+  const g=game(),p=g.players[0]
+  g.round=g.final=69
+  const bank=g.lots.find(t=>t.type==='bank')
+  assert.equal(g.bankAward,0)
+  assert.equal(g.routeFunds(p,[bank.i]).interest,0)
+  g.show=async()=>{}
+  for(const t of g.lots.filter(t=>t.type.startsWith('cash')||t.type==='bank')){
+    p.pos=t.i
+    const cash=p.cash
+    await g.land(p,1)
+    assert.equal(p.cash,cash)
+  }
+  for(let i=0;i<30;i++){
+    const total=()=>g.players.reduce((sum,x)=>sum+x.cash,0),before=total()
+    await g.news()
+    assert.ok(total()<=before)
+  }
+  await g.drawCards(p,1,'机会')
+  checkCards(g)
 })

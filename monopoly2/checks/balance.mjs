@@ -391,6 +391,7 @@ if (process.argv.includes('compare')) {
       g.show=async(kind,text,t=1050,h={},d)=>{
         if(h.facility==='hospital')hospital++
         if(h.facility==='jail')jail+=h.transport.length
+        if(!g.std && h.approach!=null && ['arrest','redirect','revenge'].includes(h.scene))jail+=h.scene==='revenge'?2:1
         if(kind==='card')chance++
         if(g.duel>500 || g.round>1000)throw Error('Game stalled')
         if(h.showdown){

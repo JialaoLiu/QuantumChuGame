@@ -151,6 +151,17 @@ const seated = (p) => p.waitForFunction(() => snapshot?.phase && !document.body.
   await second.click('#paused button')
   await host.waitForFunction((id) => snapshot.phase.id > id, frozen)
   console.log('paused and resumed')
+  for (const p of pages) assert.ok(await p.evaluate(() => {
+    const row = [...pl].sort((a, b) => a.card.style.order - b.card.style.order)
+    const expected = snapshot.turnOrder.map(i=>pl[i]).sort((a,b)=>{
+      if (!!a.out !== !!b.out) return a.out ? 1 : -1
+      return b.cash - a.cash
+    })
+    const h = snapshot.phase
+    if (h.actor === my && ['slow','block','frame'].includes(h.portraits))
+      expected.push(...expected.splice(expected.indexOf(pl[my]),1))
+    return row.every((q,k)=>q===expected[k] && +q.card.dataset.seat===snapshot.turnOrder.indexOf(q.i)+1)
+  }), 'cards are sorted by cash')
   // restart: one "no" too many keeps the game, a majority sends everyone to the room
   await host.click('#tAgain')
   await host.click('#tAgain')

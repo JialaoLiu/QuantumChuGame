@@ -3,19 +3,19 @@ const shortCash=n=>Math.abs(n)>=1000000?'$'+(n/10000).toFixed(1)+'万':money(n)
 let opening=60000, roundOptions = [], duelRound = 0,
   warned = false
 const help = {
-  路障: '在对手前方设障，遇到就停',
-  乌龟: '目标两天各走一步，随后两天免疫乌龟',
+  路障: '可选自己，本次停在前方相邻格。对手遇到路障就停',
+  乌龟: '可选自己，当次起两天各走一步，再冷却两天',
   转向: '沿来路掉头',
   抢夺: '随机拿走对手一张手牌',
-  免租: '落地付租时可免租和住宿。现金不够时超时自动用，否则付钱',
-  免罪: '挡陷害、嫁祸入狱和进监狱格，超时自动用，不能免罚款',
+  免租: '落地付租时可免租和住宿。在线超时且现金不足时自动用。托管只在付租会破产时用',
+  免罪: '挡他人陷害、嫁祸入狱和进监狱格，在线超时自动用，托管不用，不能免罚款',
   遥控骰子: '自己选 1 到 12 步',
   嫁祸: '转嫁入狱、罚款或大额租金',
   复仇: '陷害者一起入狱',
   同盟: '含当天，三天互免租金',
   均贫: '和一人平分现金',
   政变: '按地和楼的当日现价两倍强购',
-  陷害: '让对手坐牢两天',
+  陷害: '可选自己，立即结束本回合，再坐牢两天，不能解救',
   怪兽: '夷平一块地上的建筑',
 }
 const symbols = {
@@ -129,7 +129,7 @@ function explain(p) {
   }
   if (M === MODES.std) {
     const track = document.createElement('div')
-    track.textContent = '钱 '+money(p.cash)+' · 待还 '+money(p.debt)+ ' · 经过银行领 ' + money(snapshot.bankAward)
+    track.textContent = '钱 '+money(p.cash)+' · 待还 '+money(p.debt)+ (snapshot.duel?' · 银行决战停发':' · 经过银行领 ' + money(snapshot.bankAward))
     strip.append(track)
   }
   for (const name of new Set(p.goods)) {
@@ -218,9 +218,14 @@ function hands(prev, h) {
     if (steal && steal.from === p.i) continue
     if (steal && steal.to === p.i) {
       const idx = prev.players[p.i].items.indexOf('steal')
-      handFlight('抢夺', origin(p.i, idx), src)
+      if(idx>=0)handFlight('抢夺', origin(p.i, idx), src)
       animateIn(after.length - 1, origin(steal.from, steal.slot), 210)
       drawn = used = true
+    } else if (after.length===before.length && after.some((k,i)=>k!==before[i])) {
+      const idx=before.findIndex((s,i)=>s!==after[i])
+      handFlight(before[idx],origin(p.i,idx),src)
+      animateIn(after.length-1,src,160)
+      drawn=true
     } else if (after.length > before.length) {
       const count = after.length - before.length
       for (let j = 0; j < count; j++) {
@@ -241,11 +246,17 @@ function updateClock() {
   if (!snapshot?.phase || !playing || !$('clock')) return
   const m=snapshot, remaining=m.duelRound?m.duelRound-m.round:Infinity
   $('clock').textContent=m.duel?'决战 · 房租 ×'+m.mult+(m.raise==null?' 已封顶':''):m.duelRound?'离决战 '+remaining+' 天':'不限'
+  const city=m.duel && m.mode==='std'
+  $('round').classList.toggle('pairDay',!!m.pairDay)
+  if(city){
+    $('round').firstChild.textContent='第 '+m.round+' 天'
+    $('clock').textContent='房租 ×'+m.mult+(m.pairDay?' 明天 ×'+(m.mult+10):'')
+  }
   $('clock').classList.toggle('urgent', remaining<=3)
   if (!warned && remaining<=3 && remaining>0 && m.phase.kind!=='end') {
     warned = true
     store('night-city/warn/' + tableId, String(m.matchId))
-    statusText('还有 '+remaining+' 天决战，前八天每天加开战前房租的一半。', 3600)
+    statusText('还有 '+remaining+(' 天决战，'+(m.mode==='std'?'每四天免费长一层。':'前八天每天加开战前房租的一半。')), 3600)
     sfx('warn')
   }
 }
@@ -273,7 +284,7 @@ function arrangeLabels() {
   })
   const occupied = pl
     .filter((p) => !p.out && P[p.pos])
-    .map((p) => ({ x: P[p.pos].x - 27, y: P[p.pos].y - 113, w: 54, h: 115 }))
+    .map((p) => ({ x: P[p.pos].x - 27, y: P[p.pos].y - (roster[p.i]?.managed?130:113), w: 54, h: roster[p.i]?.managed?132:115 }))
   const hit = (a, b) =>
     a.x < b.x + b.w + 2 && a.x + a.w + 2 > b.x && a.y < b.y + b.h + 2 && a.y + a.h + 2 > b.y
   const bank=i=>L[i]?.type==='bank'
@@ -318,8 +329,10 @@ function arrangeLabels() {
     o.n.style.visibility=best?'':'hidden'
   }
 }
-const rentTiming=s=>s.raise==null?'已封顶':'涨租还剩 '+s.raise+' 天'
+const suspended=t=>snapshot?.mode==='std' && snapshot.duel && (t.type==='bank'||t.type.startsWith('cash'))
+const rentTiming=s=>s.mode==='std'&&s.duel?'还有 '+(4-s.duel%4)+' 天长楼':s.raise==null?'已封顶':'涨租还剩 '+s.raise+' 天'
 function routeInfo(t, path, funds) {
+  if(suspended(t))return t.name+' · 决战停发'
   if(t.type==='bank')return '银行 +'+money(funds.reward)+'，利息 '+money(funds.interest)
   if(t.type.startsWith('cash'))return '现金 +'+money(t.type==='cash5000'?snapshot.cashTile:10000*indexValue())
   if (!t.price) return t.name
@@ -643,44 +656,49 @@ function sketch(key,level){
   return root
 }
 function guideCards(){
-  const brief=['前方设障，遇到就停','每天只走一格','沿原路掉头','拿走对方一张牌','免租也免住宿','挡住一次入狱','自己选步数','让别人替你承担','拉陷害者一起坐牢','结盟后互不收租','两人现金平分','强购脚下地产','送对手进监狱','踩平一块地的楼']
+  const brief=['前方设障，遇到就停','每天只走一格','沿原路掉头','拿走对方一张牌','免租也免住宿','挡住一次入狱','自己选步数','让别人替你承担','拉陷害者一起坐牢','结盟后互不收租','两人现金平分','强购脚下地产','送目标进监狱','踩平一块地的楼']
   const detail={
-    乌龟:'持续'+G.slow+'天，再冷却'+G.guard+'天，所有人都不能追加。',
+    乌龟:'可选自己，当次生效。持续 '+G.slow+' 天，再冷却 '+G.guard+' 天，期间不能追加。',
     遥控骰子:'任选 1 至 '+G.remote+' 步，当天不受乌龟限制。',
     嫁祸:'入狱、罚款满 '+money(G.fine)+' 或租金满 '+money(snapshot.highRent)+' 可转。转给房东实付零。',
     同盟:'含当天共 '+G.alliance+' 天。陷害盟友立即解盟。',
-    陷害:'坐牢 '+G.stay+' 天，可免罪、嫁祸或复仇。',
+    陷害:'坐牢 '+G.stay+' 天。对手可免罪、嫁祸或复仇。选自己立即结束回合，不可解救，同盟保留。',
     政变:'付当天地价和各层重建费合计的两倍，免本次租金，现金不足不能用。'
   }
-  return Object.entries(G.cards).map(([name,[price,weight]],i)=>[name,brief[i],(detail[name]||help[name])+'　'+weight+'% · '+money(name==='免租' && snapshot.mode==='std'?G.freeShanghai:price*snapshot.shopScale)])
+  return Object.entries(G.cards).map(([name,[price,weight]],i)=>[name,brief[i],(detail[name]||help[name])+'　全桌 '+weight+' 张 · '+money(name==='免租' && snapshot.mode==='std'?G.freeShanghai:price*snapshot.shopScale)])
 }
 function guidePages(){
   const std=M===MODES.std,s=snapshot
   const tiles={bank:['银行','经过领 '+money(s.bankAward),'停下另加现金一成，最多 '+money(G.interest*s.index)+'。出生、换位不领。'],
     start:['起点','经过领 '+money(s.bonus),'停下也领，出生不发。'],
     minigame:['机会','当场翻牌结算',std?Object.entries(G.shanghaiEvents).map(([name,pct])=>name+' '+pct+'%').join('，')+'。抽卡可留一张道具卡。':'可能得钱、付罚款、拆楼或补贴末位。'],
-    news:['新闻','全城一起看结果','可能发红包或让首富补税。'],
+    news:['新闻','全城一起看结果',std && s.duel?'决战停发红包，首富补税照常。':'可能发红包或让首富补税。'],
     jail:['监狱','停在这里是探监','探监不罚停。'+(std?'服刑结束自动回路口。':'')],
     gotojail:['进监狱','送到监狱停一天','免罪可挡，也可嫁祸。'],
     hospital:['医院','休息一天','付 '+money(s.index*G.fee)+'，期满自动回路口。住院和坐牢照收租。'],
     cash5000:['现金','领取 '+money(s.cashTile),'停下才领，金额随物价变动。'],
     cash10000:['现金','领取 '+money(s.index*10000),'停下才领，金额随物价变动。'],
-    shop:['商店','随机上架 '+G.stock+' 张','与抽卡概率相同，可重复。点卡看图，确认才买。'],
+    shop:['商店','随机上架 '+G.stock+' 张','从共用牌堆上架，未售进弃牌堆。满手先选要换的牌，取消不扣钱。'],
     magic:['魔法屋','随机换位','互换位置，不触发经过奖励。'],
     rail:['铁路','多买多收','每多一条铁路，租金翻倍。'],
     util:['公用事业','按骰子点数计租','两家都买下会提高租金。'],
     tax:['税格','按格子金额交税','两处税额不同，按当前倍率计算。']}
+  if(std && s.duel)for(const k of ['cash5000','cash10000','bank'])tiles[k]=[k==='bank'?'银行':'现金','决战停发','经过、停留和利息均停发。']
   tiles.chance=tiles.minigame
-  for(const n of [2,3])tiles['card'+n]=['抽卡','抽 '+n+' 张留着用','只有停下才抽。开局空手，手牌不限。']
+  for(const n of [2,3])tiles['card'+n]=['抽卡','抽 '+n+' 张留着用','停下才抽。全桌共用 100 张，每人最多 5 张。牌堆空了才洗回弃牌。']
   const floors=std?G.street:G.quick
   const buildings=std?[['商业中心','转盘决定租金','各级底租倍数 '+G.mall.slice(1).join('、')+'，转盘再乘 1～3。'],['大饭店','固定租金，停一天','各级倍数 '+G.hotel.slice(1).join('、')+'。只收一次。']]:[]
   return [
-    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是每日行动顺序，换位不换顺序。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'上海没有起点，经过银行领钱。':'经过起点领钱。')],['买地','踩到空地可以买','放弃就留空，不拍卖。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'同主同街相邻的地合收。':'凑齐同组，租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
-    [...guideCards(),['拆迁队','拆掉一层楼','这是机会事件，当场拆除租金最高的楼的一层。']],
+    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线托管时，电脑先帮你走，牌给你留着。照常买地盖楼，免费抽卡，不买卡。只有付租会破产时用一张免租。重连自动回座。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'上海没有起点，经过银行领钱。':'经过起点领钱。')],['买地','踩到空地可以买','放弃就留空，不拍卖。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'同主同街相邻的地合收。':'凑齐同组，租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
+    [['抽卡','共用 100 张，手牌最多 5 张','用掉、换掉、没买的和出局者的牌都进弃牌堆。牌堆空了洗回。满手抢牌也要选，超时或托管放弃新牌。点牌堆看弃牌。'],...guideCards(),['拆迁队','拆掉一层楼','这是机会事件，当场拆除租金最高的楼的一层。']],
     Object.entries(tiles).filter(([k])=>L.some(t=>t.type===k)).map(([k,row])=>[...row,'tile:'+k]),
     [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),'基础租金 ×'+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'当前价格')+'退一半。超时尽量少损失本金。']],
     [['决战',s.duelRound?'第 '+s.duelRound+' 天开始':'本局不限','每人走一次算一天。进入决战后房租逐步上涨。'],
-      ['涨租','前八天每天加开战前的一半','首日 1.5 倍，第八天 5 倍。'+(s.rentInterval?'之后每'+(s.rentInterval===1?'天':'两天')+'涨 '+Math.round((s.growth-1)*100)+'%，上限 '+s.lateCap+' 倍。':'之后不再涨租。')],
+      ...(std?[
+        ['长楼','每四天免费长一层','有主的地最高五层，免费层变卖不退钱。大地首层随机建饭店或商场。','楼',3],
+        ['涨租','首日 ×7.5，之后最高 ×10','只剩两人时当天改为 ×20，之后每天再加 10，不封顶。'],
+        ['过户','欠租出局，地归房东','卖光还不够就直接交出现金和地产，贷款不转移。银行、现金格和新闻红包停发。','收租']
+      ]:[['涨租','前八天每天加开战前的一半','首日 1.5 倍，第八天 5 倍。'+(s.rentInterval?'之后每'+(s.rentInterval===1?'天':'两天')+'涨 '+Math.round((s.growth-1)*100)+'%，上限 '+s.lateCap+' 倍。':'之后不再涨租。')]]),
       ['变卖','不够就卖楼卖地','可挑先卖哪处，付不起就出局。'],
       ...(std?[['贷款','决战前可救急','累计上限 '+money(s.creditLimit)+'，每次收租拿四分之一还。']]:[]),
       ['获胜','剩一人获胜','其他人按出局先后倒排。']]
@@ -791,4 +809,359 @@ function drawLineup(h){
     if(busy)lineupFrame=requestAnimationFrame(frame)
   }
   frame()
+}
+
+// Connection identity is per tab. Explicit exits never request automatic seating.
+function forgetSeat(){
+  try{sessionStorage.removeItem(sessionKey);sessionStorage.removeItem('view/'+sessionKey)}catch{}
+}
+function rememberSeat(){
+  forgetSeat()
+  try{sessionStorage.setItem((viewing?'view/':'')+sessionKey,viewing?viewName:resumeName)}catch{}
+}
+let leaveTimer
+function armLeave(){
+  const button=$('leave')
+  button.textContent='确定离开'
+  button.classList.add('sure')
+  clearTimeout(leaveTimer)
+  leaveTimer=setTimeout(()=>{button.textContent='离开';button.classList.remove('sure')},4200)
+}
+$('leave').onclick=()=>{
+  if(leaving)return
+  const confirmed=$('leave').classList.contains('sure')
+  if(!viewing && playing && snapshot?.phase?.kind!=='end' && !confirmed)return armLeave()
+  leaving=true
+  forgetSeat()
+  if(socket?.readyState!==1)return location.reload()
+  send({type:'leave',confirmed})
+  setTimeout(()=>{if(leaving)location.reload()},2000)
+}
+
+const chatPhrases=['快点快点','别来我这','谢谢老板','算你狠','结盟吗','等我一下','这也行','我要翻盘']
+let chatLines=[],chatHintTimer,chatName='',chatUnread=0
+const chatPanel=$('chatPanel'),chatLog=$('chatLog'),chatText=$('chatText')
+const chatButton=$('chatToggle'),chatNew=$('chatNew'),chatSend=$('chatForm').querySelector('button')
+const chatNearEnd=()=>chatLog.scrollHeight-chatLog.scrollTop-chatLog.clientHeight<24
+let chatFraction=0
+function readChat(){
+  chatFraction=0
+  chatLog.scrollTop=chatLog.scrollHeight
+  chatNew.hidden=true
+}
+function chatBadge(n){
+  chatUnread=n
+  chatButton.classList.toggle('unread',n>0)
+  chatButton.dataset.count=n>9?'9+':String(n)
+  chatButton.setAttribute('aria-label',n?'聊天，未读 '+n+' 条':'聊天')
+}
+function chatSize(){
+  if(chatPanel.hidden)return
+  const v=window.visualViewport
+  const offset=v?.offsetTop||0,height=v?.height||innerHeight
+  const keyboard=document.activeElement===chatText && (height<innerHeight-90 || height<490 && innerWidth<=520)
+  const portrait=innerWidth<=760 && innerWidth<=innerHeight
+  const landscape=!portrait && (innerHeight<=500 || innerWidth<=900)
+  const pinned=chatNearEnd()
+  let top=Math.max(offset+6,$('tools').getBoundingClientRect().bottom+10)
+  let bottom=offset+height-10
+  if(portrait)top=Math.max(top,$('tl').getBoundingClientRect().bottom+9)
+  if(!keyboard){
+    const left=portrait?10:innerWidth-(landscape?310:356)
+    for(const id of ['begin','btns']){
+      const rect=$(id).getBoundingClientRect()
+      if(rect.height && rect.right>left && rect.top>top)bottom=Math.min(bottom,rect.top-9)
+    }
+  }else{
+    bottom=offset+height-5
+    top=Math.max(offset+4,Math.min(top,bottom-150))
+  }
+  const size=Math.min(460,bottom-top)
+  if(keyboard)top=bottom-size
+  chatPanel.classList.toggle('portrait',portrait)
+  chatPanel.classList.toggle('landscape',landscape)
+  chatPanel.classList.toggle('typing',keyboard)
+  chatPanel.classList.toggle('compact',size<365)
+  chatPanel.classList.toggle('short',size<(keyboard?222:322))
+  chatPanel.style.top=top+'px'
+  chatPanel.style.height=Math.max(0,size)+'px'
+  if(pinned)readChat()
+}
+for(const target of [window,window.visualViewport])target?.addEventListener('resize',chatSize)
+window.visualViewport?.addEventListener('scroll',chatSize)
+const chatLayout=new ResizeObserver(chatSize)
+for(const id of ['tl','tools','dock','btns','begin','menu'])chatLayout.observe($(id))
+function toggleChat(open){
+  chatPanel.hidden=!open
+  chatButton.setAttribute('aria-expanded',String(open))
+  if(open){
+    chatBadge(0)
+    chatSize()
+    readChat()
+  }else chatText.blur()
+}
+chatButton.onclick=()=>toggleChat(chatPanel.hidden)
+$('chatClose').onclick=()=>toggleChat(false)
+chatNew.onclick=readChat
+chatLog.onscroll=()=>{if(chatNearEnd())chatNew.hidden=true}
+for(const node of [chatPanel,$('social')])node.addEventListener('click',e=>e.stopPropagation())
+document.addEventListener('pointerdown',e=>{
+  if(!chatPanel.hidden&&!e.target.closest('#chatPanel,#social'))toggleChat(false)
+},true)
+chatText.onkeydown=e=>{if(e.key==='Escape')toggleChat(false)}
+chatText.oninput=()=>chatSend.disabled=!chatText.value.trim()
+chatText.onfocus=chatText.onblur=()=>requestAnimationFrame(chatSize)
+function chatHint(message){
+  $('chatNote').textContent=message
+  clearTimeout(chatHintTimer)
+  chatHintTimer=setTimeout(()=>$('chatNote').textContent='',2600)
+}
+function postChat(text){
+  if(!text||!seated)return false
+  if(socket?.readyState!==1){chatHint('重连中，请稍后发送');return false}
+  send({type:'chat',text})
+  return true
+}
+chatSend.onpointerdown=e=>e.preventDefault()
+$('chatForm').onsubmit=e=>{
+  e.preventDefault()
+  if(postChat(chatText.value.trim())){
+    chatText.value=''
+    chatSend.disabled=true
+  }
+}
+$('chatQuick').addEventListener('wheel',e=>{
+  if(e.deltaX || e.ctrlKey)return
+  e.preventDefault()
+  $('chatQuick').scrollLeft+=e.deltaY
+},{passive:false})
+for(const phrase of chatPhrases){
+  const b=document.createElement('button')
+  b.textContent=phrase
+  b.onclick=()=>{
+    if(!postChat(phrase))return
+    const keys=$('chatQuick').children
+    for(const key of keys)key.disabled=true
+    setTimeout(()=>{for(const key of keys)key.disabled=false},1500)
+  }
+  $('chatQuick').append(b)
+}
+function ownChat(line){
+  return seated && line.viewer===viewing && line.name===chatName
+}
+function chatAvatar(line){
+  const icon=document.createElement('span')
+  icon.className='chatAvatar'
+  const ns='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(ns,'svg')
+  svg.setAttribute('aria-hidden','true')
+  const shape=document.createElementNS(ns,line.viewer?'path':'use')
+  if(line.viewer){
+    svg.setAttribute('viewBox','0 0 24 24')
+    shape.setAttribute('d','M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0')
+  }else{
+    svg.setAttribute('class','chatFace')
+    svg.setAttribute('viewBox','0 0 40 40')
+    shape.setAttribute('href','#f'+line.look)
+  }
+  svg.append(shape)
+  icon.append(svg)
+  return icon
+}
+function chatRow(line,prev,fresh=false){
+  if(line.system){
+    const note=document.createElement('div')
+    note.className='chatSystem'
+    note.dataset.id=line.id
+    note.textContent=line.text
+    return note
+  }
+  const row=document.createElement('div'),text=document.createElement('div')
+  const mine=ownChat(line)
+  row.className='chatLine'+(mine?' mine':line.viewer?' viewer':'')+(fresh?' fresh':'')
+  row.dataset.id=line.id
+  if(prev && prev.name===line.name && prev.viewer===line.viewer && prev.look===line.look)row.classList.add('continued')
+  if(!mine){
+    row.style.setProperty('--sender',HUE[line.look]||'#a8bef2')
+    const name=document.createElement('span')
+    name.className='chatName'
+    name.textContent=line.name+(line.viewer?' · 观战':'')
+    row.append(chatAvatar(line),name)
+  }
+  text.className='chatBalloon'
+  text.textContent=line.text
+  row.append(text)
+  return row
+}
+function boardChat(line){
+  if(!playing||!seated)return
+  const seat=roster.findIndex(s=>s.look===line.look)
+  const anchor=line.viewer?$('social'):pl[seat]?.card
+  if(!anchor)return
+  anchor.querySelector('.speech')?.remove()
+  const bubble=document.createElement('span'),text=document.createElement('span')
+  bubble.className='speech'+(ownChat(line)?' mine':line.viewer?' viewer':'')
+  text.textContent=(line.viewer?line.name+' · 观战　':'')+line.text
+  bubble.append(text)
+  anchor.append(bubble)
+  setTimeout(()=>bubble.remove(),4100)
+}
+function receiveChat(m){
+  if(m.type==='chatError'){
+    if(seated)toggleChat(true)
+    return chatHint(m.message)
+  }
+  const last=chatLines.at(-1),history=m.type==='history'
+  if(!history && m.line.id<=(last?.id||0))return
+  if(!history && m.line.id!==(last?.id||0)+1){syncRoom();return}
+  const pinned=chatNearEnd()
+  // Anchor the visible message when the oldest of fifty rows expires.
+  const anchor=!pinned && !chatPanel.hidden && [...chatLog.children].find(r=>r.getBoundingClientRect().top>=chatLog.getBoundingClientRect().top)
+  const y=anchor && anchor.getBoundingClientRect().top
+  if(history){
+    chatLines=m.lines
+    chatLog.replaceChildren(...chatLines.map((line,i)=>chatRow(line,chatLines[i-1])))
+  }else{
+    chatLines.push(m.line)
+    chatLog.append(chatRow(m.line,last,true))
+    if(chatLines.length>50){
+      chatLines.shift()
+      chatLog.firstChild.remove()
+      chatLog.firstChild.classList.remove('continued')
+    }
+    if(!m.line.system)boardChat(m.line)
+  }
+  const incoming=history?(last?chatLines.filter(l=>l.id>last.id).length:0):1
+  if(chatPanel.hidden){
+    if(incoming)chatBadge(chatUnread+incoming)
+  }else if(pinned)readChat()
+  else{
+    const row=anchor && chatLog.querySelector('[data-id="'+anchor.dataset.id+'"]')
+    if(row){
+      // Some browsers round scrollTop to whole pixels on every eviction.
+      const wanted=chatLog.scrollTop+row.getBoundingClientRect().top-y+chatFraction
+      chatLog.scrollTop=wanted
+      chatFraction=wanted>0?wanted-chatLog.scrollTop:0
+    }else chatFraction=0
+    if(incoming)chatNew.hidden=false
+  }
+}
+
+// Connection state is independent of the active decision and its deadline.
+let linkDelay,linkHide
+function linkLost(){
+  if(updating||away || leaving)return
+  if(!playing || !seated || viewing)return statusText('断线了，正在重连…',0)
+  const n=$('linkNotice')
+  if(linkDelay || (!n.hidden && !n.classList.contains('back')))return
+  linkDelay=setTimeout(()=>{
+    linkDelay=null
+    if(away || leaving)return
+    clearTimeout(linkHide)
+    n.hidden=false
+    n.classList.remove('back')
+    n.querySelector('b').textContent='断线了，正在重连'
+  },650)
+}
+function linkRestored(){
+  clearTimeout(linkDelay)
+  linkDelay=null
+  const n=$('linkNotice')
+  if(n.hidden)return
+  n.classList.add('back')
+  n.querySelector('b').textContent='回来了'
+  clearTimeout(linkHide)
+  linkHide=setTimeout(()=>n.hidden=true,800)
+}
+const robotHead='<path d="M10 6V3m-8 8v3m16-3v3" fill="none" stroke="#83dafa" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="3" r="1.6" fill="#ffbf49"/><rect x="3" y="6" width="14" height="11" rx="4" fill="#b4ebff"/><path class="botEyes" stroke="#14203b" stroke-width="2.2" stroke-linecap="round" d="M7.5 10v2m5-2v2"/>'
+function addTrustBadge(card,look){
+  const face=card.firstElementChild
+  face.classList.add('seatFace')
+  const glasses=[1,3,7].includes(look)
+  const skin=glasses?(look===3?'#fff':'#191932'):look===2?'#ffcfa6':look===4?'#f2c49c':'#ffd9b8'
+  const eyelids=S('g',{class:'sleepEyes',transform:'translate(0 '+(look===2?-2:0)+')'},face)
+  for(const x of [15.6,24.4]){
+    S('ellipse',{cx:x,cy:22,rx:glasses?2.8:3.7,ry:2.6,fill:skin},eyelids)
+    S('path',{d:'M'+(x-2.2)+' 21.5q2.2 2.6 4.4 0',fill:'none',stroke:glasses&&look!==3?'#fff':'#281d31','stroke-width':1.6,'stroke-linecap':'round'},eyelids)
+  }
+  card.insertAdjacentHTML('beforeend','<span class="signalOff"><svg viewBox="0 0 16 16"><path d="M2 4Q8 0 14 4M5 7Q8 5 11 7M7 10q1-1 2 0M2 2l12 12"/></svg></span>'+
+    '<span class="trustBadge"><svg viewBox="0 0 20 20">'+robotHead+'</svg><b>托管中</b></span>')
+}
+function addTrustToken(p){
+  const badge=S('g',{class:'tokenTrust',transform:'translate(0 -107)'},p.tag)
+  S('rect',{x:-24,y:-10,width:48,height:20,rx:10,fill:'#141d38',stroke:'#83dafa','stroke-width':1.5},badge)
+  S('g',{class:'tokenBot',transform:'translate(-23 -9) scale(.9)'},badge).innerHTML=robotHead
+  S('text',{x:8,y:4,'text-anchor':'middle',style:'font:700 12px var(--disp);fill:#e9f7ff'},badge).textContent='托管'
+}
+function updateTrust(p,managed){
+  const c=p.card
+  p.tok?.classList.toggle('managed',managed)
+  if(managed===c.classList.contains('managed') && !(p.out&&c.classList.contains('returned')))return
+  const back=!managed&&!p.out&&snapshot.phase.kind!=='end'
+  clearTimeout(c.badgeTimer)
+  c.classList.toggle('managed',managed)
+  arrangeLabels()
+  c.classList.toggle('returned',back)
+  c.querySelector('.trustBadge b').textContent=back?'回来了':'托管中'
+  if(back)c.badgeTimer=setTimeout(()=>c.classList.remove('returned'),1200)
+}
+
+// The draw order never leaves the server. Only discards can be inspected.
+$('deckKey').onclick=()=>{
+  const list=$('discardList')
+  list.hidden=!list.hidden
+  $('deckKey').setAttribute('aria-expanded',String(!list.hidden))
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('#shoe')&&!$('discardList').hidden)$('deckKey').click()
+},true)
+function updateDeck(prev){
+  const m=snapshot,key=$('deckKey'),list=$('discardList')
+  $('shoe').hidden=m.phase.kind==='end'
+  key.querySelector('b').textContent='剩 '+m.remaining
+  const cycle=!prev||prev.shuffles!==m.shuffles
+  if(cycle&&!calm)key.firstElementChild.animate([
+    {transform:'rotate(-12deg)'},{transform:'translateX(-14px) rotate(-28deg)'},{transform:'rotate(10deg)'},{transform:'none'}
+  ],500)
+  if(!prev&&!list.hidden)key.click()
+  if(cycle||prev.discards.length!==m.discards.length){
+    const header=document.createElement('strong')
+    header.textContent='弃牌堆 · '+m.discards.length+' 张'
+    list.replaceChildren(header)
+    for(const name of Object.keys(G.cards)){
+      const count=m.discards.filter(x=>x===name).length
+      const row=document.createElement('span'),n=document.createElement('b')
+      row.textContent=name
+      n.textContent=count
+      row.append(n)
+      row.classList.toggle('empty',!count)
+      list.append(row)
+    }
+  }
+  const grow=$('growClock')
+  grow.hidden=m.mode!=='std'||!m.duel
+  grow.textContent=m.phase.scene==='growth'?'今天长楼':'还有 '+(4-m.duel%4)+' 天长楼'
+}
+function swapHand(h,actions,reply){
+  const offer=document.createElement('div')
+  offer.className='newCard'
+  const info=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small')
+  title.textContent=h.text
+  detail.textContent=help[h.swap]
+  info.append(title,detail)
+  offer.append(miniCard(h.swap),info)
+  actions.append(offer)
+  for(const [name,i] of h.options){
+    const b=document.createElement('button')
+    b.className='btn'
+    if(i<0){
+      b.textContent=h.price?'取消购买':'不要新牌'
+      b.classList.add('decline')
+    }else{
+      b.setAttribute('aria-label','换掉'+name)
+      b.append(miniCard(name),document.createTextNode('换掉'))
+    }
+    b.onclick=()=>reply(i)
+    actions.append(b)
+  }
 }

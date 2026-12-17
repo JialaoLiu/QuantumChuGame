@@ -1,11 +1,20 @@
 import { createServer } from 'node:http'
-import { randomInt } from 'node:crypto'
+import { checkpoint, restoreGame, storage } from './saves.js'
+import { fileURLToPath } from 'node:url'
+import { randomInt, randomUUID } from 'node:crypto'
 import { readFileSync, createReadStream, statSync } from 'node:fs'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game, guideData, showdownRules, choices, defaultLimit, funds } from './game.js'
 import { MODES } from './board.js'
 
 const port = Number(process.env.PORT || 8080)
+const version=randomUUID()
+const directory=process.env.MONOPOLY_SAVE_DIR||fileURLToPath(new URL('../monopoly2-saves/'+port+'/',import.meta.url))
+let saves,stopping=false
+function save(room){
+  if(stopping||rooms.get(room.id)!==room)return
+  try{saves.save(room)}catch(e){console.error('Save failed',room.id,e.message)}
+}
 const host = process.env.HOST || '127.0.0.1'
 const rate = process.env.NODE_ENV === 'test' ? Number(process.env.TEST_RATE || 1) : 1
 if (!Number.isFinite(rate) || rate < 1 || rate > 100) throw new Error('Invalid test rate')
@@ -17,6 +26,7 @@ const maps = Object.fromEntries(
   ]),
 )
 const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8')
+  .replace('__BUILD_ID__',version)
   .replace('"__GUIDE__"',()=>JSON.stringify(guideData))
   .replace('"__MAPS__"', () => JSON.stringify(maps))
   .replace('/* PLAY_STYLE */', () => readFileSync(new URL('./public/play.css', import.meta.url), 'utf8'))
@@ -76,7 +86,7 @@ server.on('upgrade', (req, socket, head) => {
   })
 })
 function seats(room) {
-  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws }))
+  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws, managed: !!room.game && s.managed===room.game.matchId && !s.ws && !s.bot }))
 }
 function broadcast(room, event) {
   for (const s of room.seats) if (s.ws) send(s.ws, event)
@@ -93,8 +103,10 @@ function table(name) {
 }
 const idleDelay = 120000 / rate
 const abandoned = r => !!r.seats.length && !r.seats.some(s=>s.ws) && Date.now()-r.active>=idleDelay
+const audience = r => [...wss.clients].filter(w=>w.room===r && w.viewer)
+let revision=0
 function preview(ws, room) {
-  send(ws, { type: 'preview', mode: room.mode, seats: seats(room), playing: !!room.game,
+  send(ws, { type: 'preview', revision:room.revision||0, viewers:room.viewers||0, owner:room.seats.indexOf(room.owner), mode: room.mode, seats: seats(room), playing: !!room.game,
     ended: room.game?.phase?.kind==='end', idle: abandoned(room) })
 }
 function resetTable(room) {
@@ -103,7 +115,10 @@ function resetTable(room) {
   room.game?.close()
   const fresh={id:room.id,mode:'std',owner:null,seats:[],active:Date.now()}
   rooms.set(room.id,fresh)
-  for(const ws of wss.clients)if(ws.watch===room)preview(ws,ws.watch=fresh)
+  for(const client of audience(room)) client.room=fresh
+  for(const client of wss.clients)if(client.watch===room)client.watch=fresh
+  info(fresh)
+  for(const client of wss.clients)if(client.room===fresh || client.watch===fresh) history(client,fresh)
 }
 // Restarting and pausing need more than half of the people who are online.
 const need = (room) => Math.floor(room.seats.filter((s) => s.ws).length / 2) + 1
@@ -150,8 +165,8 @@ function tally(room) {
 }
 // Median full-game minutes, including human decisions and showdown.
 const estimates = {
-  fast: [[31,45,59],[35,46,60],[29,48,62],[31,50,63],[33,53,66],[34,54,67],[34,56,69]],
-  std: [[32,49,70],[42,76,114],[57,95,134],[63,97,131],[73,107,139],[77,111,141],[77,110,139]],
+  fast: [[31,44,58],[32,46,59],[32,48,62],[32,50,62],[32,53,66],[34,52,65],[33,54,67]],
+  std: [[25,44,67],[36,73,112],[50,92,135],[56,88,110,125],[56,94,128],[56,95,130],[60,98,130]],
 }
 function roundOptions(mode,count,manual) {
   const n=Math.max(2,count), rounds=choices(mode,n)
@@ -159,10 +174,10 @@ function roundOptions(mode,count,manual) {
   const options=rounds.map((r,i)=>[r,times[i]])
   if(manual && !rounds.includes(manual)){
     const i=rounds.findIndex(r=>r>manual)
-    const a=i<0?2:i, b=Math.max(0,a-1)
+    const a=i<0?times.length-1:i, b=Math.max(0,a-1)
     const ratio=(manual-rounds[b])/(rounds[a]-rounds[b]||rounds[b])
     const t=a?times[b]+ratio*(times[a]-times[b]):times[b]*manual/rounds[b]
-    options.splice(i<0?3:i,0,[manual,Math.round(Math.min(t, times[2]*1.25))])
+    options.splice(i<0?times.length:i,0,[manual,Math.round(t)])
   }
   return options
 }
@@ -170,12 +185,21 @@ function selectedDay(room) {
   if(room.mode==='fast')return choices('fast',room.seats.length)[room.fastTier??0]
   return room.stdRounds??defaultLimit('std',room.seats.length)
 }
-function info(room) {
-  tally(room)
-  if (!room.owner?.ws) room.owner = room.seats.find((s) => s.ws) || room.owner
-  room.active = Date.now()
+function info(room, passive=false) {
+  if(!passive)tally(room)
+  room.revision=++revision
+  room.viewers=audience(room).length
+  if (!room.owner?.ws && !room.owner?.expected) room.owner = room.seats.find((s) => s.ws) || room.owner
+  if(!passive)room.active = Date.now()
+  save(room)
+  for(const seat of room.seats) if(seat.ws) sendSeats(room,seat.ws)
+  for(const viewer of audience(room)) sendSeats(room,viewer)
+  for(const ws of wss.clients) if(ws.watch===room)preview(ws,room)
+}
+function sendSeats(room,ws){
+  const i=ws.viewer?-1:room.seats.indexOf(ws.seat)
   const event = {
-    type: 'seats',
+    type: 'seats', revision:room.revision,viewers:room.viewers,i,
     opening: room.opening || MODES.std.cash,
     duelRound: selectedDay(room),
     rules: showdownRules(room.mode,room.seats.length,selectedDay(room)),
@@ -187,24 +211,9 @@ function info(room) {
     playing: !!room.game,
     paused: !!room.game?.paused,
   }
-  const v = room.vote
-  // Seats shift when someone is removed in the lobby, so each player is told their own index.
-  room.seats.forEach(
-    (s, i) =>
-      s.ws &&
-      send(s.ws, {
-        ...event,
-        i,
-        vote: v && {
-          kind: v.kind,
-          by: v.by,
-          yes: v.yes.size,
-          need: need(room),
-          voted: v.yes.has(s) || v.no.has(s),
-        },
-      }),
-  )
-  for (const ws of wss.clients) if (ws.watch === room) preview(ws, room)
+  const v=!ws.viewer && room.vote
+  if(v)event.vote={kind:v.kind,by:v.by,yes:v.yes.size,need:need(room),voted:v.yes.has(ws.seat)||v.no.has(ws.seat)}
+  send(ws,event)
 }
 function state(room, ws) {
   const event = { type: 'state', now: Date.now(), ...room.game.snapshot() }
@@ -212,7 +221,7 @@ function state(room, ws) {
   const phase=event.phase
   if(room.lastView?.id!==phase?.id){
     const before=[]
-    if(room.lastView?.match===event.matchId && ['sell','build','demolish','monster','coup'].includes(phase?.scene)){
+    if(room.lastView?.match===event.matchId && ['sell','build','demolish','monster','coup','growth','inherit'].includes(phase?.scene)){
       room.lastView.lots.forEach((prior,i)=>{
         if(prior.some((x,j)=>x!==event.lots[i][j]))before.push([i,prior])
       })
@@ -220,11 +229,11 @@ function state(room, ws) {
     room.lastView={match:event.matchId,id:phase?.id,lots:event.lots,before}
   }
   if(room.lastView?.before.length)event.phase={...phase,before:room.lastView.before}
-  room.seats.forEach((seat, i) => {
-    if (!seat.ws || (ws && seat.ws !== ws)) return
+  const deliver=(client,i)=>{
+    if(!client || (ws && client!==ws))return
     const phase = event.phase
     const privateAsk = phase?.kind === 'ask' && phase.actor !== i
-    send(seat.ws, {
+    send(client, {
       ...event,
 
       phase: privateAsk
@@ -240,23 +249,34 @@ function state(room, ws) {
           }
         : phase,
     })
-  })
+  }
+  room.seats.forEach((seat,i)=>deliver(seat.ws,i))
+  for(const viewer of audience(room))deliver(viewer,-1)
 }
 function enter(ws, room, s, takeover=false) {
   clearTimeout(room.idleTimer)
+  clearTimeout(s.awayTimer)
+  const returning = !!room.game && s.managed === room.game.matchId
+  s.managed = null
+  s.expected=false
+  s.client=ws.client
   s.ws = ws
   ws.watch = null
   ws.room = room
   ws.seat = s
   send(ws, { type: 'joined', name:s.name })
+  history(ws,room)
+  if(returning)presence(room,s,false)
   if(room.autoPaused){
     room.autoPaused=false
     room.game?.resume()
   }
   info(room)
   if (room.game) state(room, takeover?null:ws)
+  if(room.recovering&&!room.seats.some(s=>s.expected))finishRecovery(room)
+  else continueGame(room)
 }
-function start(room) {
+function start(room, saved) {
   const game = (room.game = new Game(
     room.mode,
     room.seats.map((s) => s.name),
@@ -266,30 +286,222 @@ function start(room) {
       duelRound: selectedDay(room),
       online: (i) => !!room.seats[i].ws,
       bot: (i) => room.seats[i].bot,
+      checkpoint: () => {
+        room.saved=checkpoint(game)
+        save(room)
+      },
+      notice: text => postLine(room,{system:true,text}),
       publish: () => {
         if (room.seats.some((s) => s.ws)) room.active = Date.now()
+        if(game.phase.kind==='end')info(room,true)
         state(room)
       },
     },
   ))
+  if(saved){
+    restoreGame(game,structuredClone(saved))
+    room.saved=saved
+    room.restart=saved.opening?'start':'run'
+    game.phase={kind:'result',id:++game.seq,text:'正在更新，马上回来',start:Date.now(),end:Date.now()+4000}
+    return
+  }
+  room.restart=null
+  room.saved=checkpoint(game,true)
+  for(const seat of room.seats){
+    clearTimeout(seat.noticeTimer)
+    seat.managed = !seat.bot && !seat.ws ? game.matchId : null
+    seat.announced = false
+    seat.nextNotice = 0
+  }
   info(room)
-  game.start().catch((e) => {
+  launch(room,'start')
+}
+function launch(room,method){
+  const game=room.game
+  game[method]().catch((e) => {
     if (game.closed) return
     console.error(e)
     broadcast(room, { type: 'error', message: '这局出错中断了，刷新页面重来' })
   })
 }
+function continueGame(room){
+  if(!room.restart || room.recovering || !room.game || room.game.paused || !room.seats.some(s=>s.ws))return
+  const method=room.restart
+  room.restart=null
+  launch(room,method)
+}
+function finishRecovery(room){
+  if(!room.recovering || rooms.get(room.id)!==room)return
+  room.recovering=false
+  for(const s of room.seats){
+    if(s.expected && room.game)s.managed=room.game.matchId
+    s.expected=false
+  }
+  if(room.game&&!room.seats.some(s=>s.ws)&&!room.game.paused){
+    room.game.pause()
+    room.autoPaused=true
+  }
+  if(room.restart && room.game?.paused)room.game.phase.text='已暂停'
+  info(room,true)
+  if(room.restart && room.game?.paused)state(room)
+  continueGame(room)
+}
+function recover(data){
+  const {id,mode,active,opening,stdRounds,fastTier,autoPaused,chat=[]}=data
+  const seats=data.seats.map(({name,look,bot,client,managed,expected})=>({
+    name,look,bot:!!bot,client,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
+  }))
+  const r={id,mode,active:active??Date.now(),opening,stdRounds,fastTier,autoPaused,
+    seats,chat,lastChat:chat.at(-1)?.id||0,owner:seats[data.owner]||seats.find(s=>!s.bot),recovering:true}
+  if(data.game){
+    start(r,data.game)
+    if(data.paused){r.game.pause();r.game.phase.text='已暂停'}
+  }
+  rooms.set(id,r)
+  setTimeout(()=>finishRecovery(r),4500).unref()
+}
+function history(ws,r) {
+  send(ws,{type:'history',lines:r.chat||[]})
+}
+function chat(ws,r,value) {
+  const name=ws.viewer||ws.seat?.name
+  if(!name || typeof value!=='string')return
+  const text=value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').trim()
+  if(!text || [...text].length>80)return send(ws,{type:'chatError',message:'请发 1 至 80 个字'})
+  const now=Date.now()
+  const lines=r.chat??=[]
+  const hot=lines.filter(line=>!line.system && now-line.time<5000)
+  if(hot.length>=24 || hot.filter(line=>line.name===name && line.viewer===!!ws.viewer).length>=3)
+    return send(ws,{type:'chatError',message:'发得太快了，稍等几秒'})
+  postLine(r,{name,text,viewer:!!ws.viewer,look:ws.seat?.look})
+}
+function postLine(r,data){
+  const lines=r.chat??=[]
+  const line={id:(r.lastChat||0)+1,time:Date.now(),...data}
+  r.lastChat=line.id
+  lines.push(line)
+  if(lines.length>50)lines.shift()
+  save(r)
+  for(const client of wss.clients)if(client.room===r||client.watch===r)send(client,{type:'chat',line})
+}
+// Coalesce repeated outages without delaying control of the seat or the pause vote.
+function presence(room,seat,offline){
+  const game=room.game
+  clearTimeout(seat.noticeTimer)
+  const publish=()=>{
+    if(!game || room.game!==game || game.phase?.kind==='end' ||
+       game.players[room.seats.indexOf(seat)]?.out || !!seat.ws===offline)return
+    if(offline===!!seat.announced)return
+    seat.announced=offline
+    if(offline)seat.nextNotice=Date.now()+15000
+    postLine(room,{system:true,text:seat.name+(offline?' 断线了，托管中':' 回来了')})
+  }
+  const wait=offline?(seat.nextNotice||0)-Date.now():0
+  if(wait>0)seat.noticeTimer=setTimeout(publish,wait)
+  else publish()
+}
+function depart(ws,explicit=false) {
+  if(stopping)return
+  const r=ws.room
+  if(!r)return
+  ws.room=null
+  if(ws.viewer){
+    ws.viewer=null
+    info(r,true)
+    return
+  }
+  const seat=ws.seat
+  ws.seat=null
+  if(!seat || seat.ws!==ws)return
+  seat.ws=null
+  seat.left=Date.now()
+  const game=r.game
+  if(game && !seat.bot && !game.players[r.seats.indexOf(seat)]?.out && game.phase?.kind!=='end'){
+    const mark=()=>{
+      if(seat.ws || r.game!==game || game.phase?.kind==='end' || game.players[r.seats.indexOf(seat)]?.out)return
+      seat.managed=game.matchId
+      if(!explicit)presence(r,seat,true)
+    }
+    if(ws.timedOut || explicit)mark()
+    else seat.awayTimer=setTimeout(()=>{mark();if(r.game===game)info(r,true)},1600)
+  }
+  if(explicit && !r.game){
+    r.seats.splice(r.seats.indexOf(seat),1)
+    if(r.owner===seat)r.owner=null
+  }
+  const empty=!r.seats.some(s=>s.ws)
+  if(empty && r.game && !r.game.paused && r.game.phase?.kind!=='end'){
+    r.autoPaused=true
+    r.game.pause()
+  }
+  info(r)
+  if(empty){
+    clearTimeout(r.idleTimer)
+    r.idleTimer=setTimeout(()=>info(r,true),idleDelay+20)
+  }
+}
 function handle(ws, msg) {
-  if (msg.type === 'ping') return send(ws, { type: 'pong', time: msg.time, now: Date.now() })
+  if(stopping)return
+  if(msg.type==='peek' && msg.version && msg.version!==version)return send(ws,{type:'upgrade',version})
+  if(msg.type==='ping'){
+    send(ws,{type:'pong',time:msg.time,now:Date.now()})
+    const r=ws.room||ws.watch
+    if(!r)return
+    const mismatch=msg.revision!==(r.revision||0)
+    if(mismatch||msg.refresh){
+      if(ws.watch)preview(ws,r)
+      else sendSeats(r,ws)
+    }
+    if(ws.room && r.game?.phase && (msg.refresh || msg.phase!==r.game.phase.id))state(r,ws)
+    if(msg.chat!==(r.lastChat||0))history(ws,r)
+    return
+  }
+  if(msg.type==='leave' && ws.room){
+    if(ws.seat && ws.room.game && !msg.confirmed && ws.room.game.phase?.kind!=='end')return send(ws,{type:'confirmLeave'})
+    const room=ws.room
+    depart(ws,true)
+    ws.watch=room
+    send(ws,{type:'left'})
+    return
+  }
+  if(msg.type==='chat'){
+    if(ws.room)chat(ws,ws.room,msg.text)
+    return
+  }
+  if(ws.viewer)return
   if (!ws.room) {
     const room = table(msg.id)
     if (!room) return error(ws, '服务器上的桌子满了')
-    if (msg.type === 'peek') {
-      ws.watch = room
-      if (!abandoned(room)) {
-        const seat=room.seats.find(s=>!s.bot && !s.ws && s.name===msg.resume)
-        if(seat)return enter(ws,room,seat)
+    if(msg.type==='spectate'){
+      if(ws.watch!==room)return
+      if(ws.client)for(const other of audience(room)){
+        if(other.client===ws.client){other.room=null;other.terminate()}
       }
+      const name=typeof msg.name==='string'?msg.name.trim():''
+      if([...name].length>6 || /[\x00-\x1f<>&\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(name))return error(ws,'观战名最多 6 个字，请换个名字')
+      ws.watch=null
+      ws.room=room
+      ws.viewer=name||'访客'
+      send(ws,{type:'joined',viewer:true,name:ws.viewer})
+      history(ws,room)
+      info(room,true)
+      if(room.game)state(room,ws)
+      return
+    }
+    if (msg.type === 'peek') {
+      ws.client=typeof msg.client==='string' && /^[a-f0-9]{32}$/.test(msg.client)?msg.client:null
+      ws.watch = room
+      if(msg.view)return handle(ws,{type:'spectate',id:room.id,name:msg.view})
+      if (!abandoned(room)||room.seats.some(s=>s.name===msg.resume && ws.client && s.client===ws.client)) {
+        const seat=room.seats.find(s=>!s.bot && s.name===msg.resume && (!s.ws || ws.client && s.ws.client===ws.client))
+        if(seat){
+          const previous=seat.ws
+          enter(ws,room,seat)
+          previous?.terminate()
+          return
+        }
+      }
+      history(ws,room)
       return preview(ws, room)
     }
     if (msg.type==='resetTable' && ws.watch===room) {
@@ -328,7 +540,7 @@ function handle(ws, msg) {
   }
   const r = ws.room
   if (ws.seat.ws !== ws || !r.seats.includes(ws.seat)) return
-  if (msg.type === 'skipRent' || msg.type === 'openingRoll') {
+  if (msg.type === 'skipGrowth' || msg.type === 'skipRent' || msg.type === 'openingRoll') {
     r.game?.submit(r.seats.indexOf(ws.seat), msg)
     return
   }
@@ -345,7 +557,8 @@ function handle(ws, msg) {
   // Anyone can resume, so a pause never traps the table.
   if (msg.type === 'resume' && r.game?.paused) {
     r.game.resume()
-    return info(r)
+    info(r)
+    return continueGame(r)
   }
   if (ws.seat !== r.owner) return
   if (msg.type === 'again' && r.game?.phase.kind === 'end') {
@@ -366,7 +579,7 @@ function handle(ws, msg) {
     // Only bots and people who have left; nobody online can be kicked.
     if (!Number.isInteger(msg.i) || msg.i < 0 || msg.i >= r.seats.length) return
     const s = r.seats[msg.i]
-    if (!s || s === ws.seat || s.ws) return
+    if (!s || s === ws.seat || s.ws || (msg.look!=null && s.look!==msg.look)) return
     r.seats.splice(msg.i, 1)
     info(r)
   }
@@ -389,8 +602,8 @@ function handle(ws, msg) {
   }
 }
 wss.on('connection', (ws) => {
-  ws.alive = true
-  ws.on('pong', () => (ws.alive = true))
+  ws.lastPong=Date.now()
+  ws.on('pong',()=>{ws.lastPong=Date.now()})
   ws.on('error', () => ws.terminate())
   ws.on('message', (raw) => {
     try {
@@ -400,44 +613,46 @@ wss.on('connection', (ws) => {
       error(ws, '请求格式不正确')
     }
   })
-  ws.on('close', () => {
-    const r = ws.room
-    if (r && ws.seat.ws === ws) {
-      ws.seat.ws = null
-      ws.seat.left = Date.now()
-      info(r)
-      if(!r.seats.some(s=>s.ws)){
-        if(r.game && !r.game.paused && r.game.phase?.kind!=='end'){
-          r.autoPaused=true
-          r.game.pause()
-        }
-        r.idleTimer=setTimeout(()=>{
-          for(const client of wss.clients)if(client.watch===r)preview(client,r)
-        },idleDelay+20)
-      }
-    }
-  })
+  ws.on('close',()=>depart(ws))
 })
 setInterval(() => {
   for (const ws of wss.clients) {
-    if (!ws.alive) {
+    // Native control frames still work when a background tab suspends JS timers.
+    if(ws.readyState!==WebSocket.OPEN)continue
+    if(Date.now()-ws.lastPong>=6000){
+      ws.timedOut=true
       ws.terminate()
-      continue
-    }
-    ws.alive = false
-    ws.ping()
+    }else ws.ping()
   }
+},1000).unref()
+setInterval(() => {
   for (const [key, r] of rooms) {
     const empty = !r.seats.some((s) => s.ws)
     // Release unused tables after a day. Keep watched tables available.
     if (empty && Date.now()-r.active > (r.seats.length ? 86400000 : 300000) &&
-        ![...wss.clients].some(ws=>ws.watch===r)) {
+        ![...wss.clients].some(ws=>ws.watch===r || ws.room===r)) {
       clearTimeout(r.vote?.timer)
       r.game?.close()
       rooms.delete(key)
+      saves.remove(key)
     }
   }
 }, 10000).unref()
-server.listen(port, host, () =>
-  console.log('Night City listening on http://' + host + ':' + port + '/monopoly2/'),
-)
+function shutdown(){
+  if(stopping)return
+  stopping=true
+  server.close()
+  for(const ws of wss.clients)send(ws,{type:'updating'})
+  for(const room of rooms.values()){
+    try{saves.save(room)}catch(e){console.error('Save failed',room.id,e.message)}
+  }
+  for(const ws of wss.clients)ws.close(1012,'update')
+  setTimeout(()=>process.exit(0),200)
+}
+server.listen(port, host, () => {
+  saves=storage(directory)
+  saves.load(recover)
+  process.once('SIGINT',shutdown)
+  process.once('SIGTERM',shutdown)
+  console.log('Night City listening on http://' + host + ':' + port + '/monopoly2/')
+})

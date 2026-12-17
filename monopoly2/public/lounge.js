@@ -96,7 +96,7 @@ function soundLabels() {
   }
 }
 async function recording(name) {
-  const r = await fetch(new URL('./audio/' + name + '.mp3?v=3', location.href))
+  const r = await fetch(new URL('./audio/' + name + '.mp3?v='+buildId, location.href))
   if (!r.ok) throw new Error('Audio file unavailable')
   return ctx.decodeAudioData(await r.arrayBuffer())
 }
@@ -280,7 +280,7 @@ document.addEventListener(
   'click',
   (e) => {
     const b = e.target.closest('button')
-    if (b && !b.closest('#tPause,#paused,#vote') && b.id !== 'mute' && !b.closest('.card.targetable') && !b.classList.contains('rollNow')) sfx('tap')
+    if (b && !b.closest('#tPause,#paused,#vote,#chatPanel,#social') && b.id !== 'mute' && !b.closest('.card.targetable') && !b.classList.contains('rollNow')) sfx('tap')
   },
   true,
 )

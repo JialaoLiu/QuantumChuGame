@@ -316,45 +316,29 @@ function brokeScene(h, g) {
     return [0, -45 * rise, 1.13]
   }
 }
-// Hide the physical duplicates while the scene presents one shared deed.
+// The board is always authoritative. Only the temporary scene draws the old building.
 let restoreProperty=()=>{}
 function changingLot(h,g,prev){
-  const before=h.before||[[h.zoom,prev?.lots?.[h.zoom]]]
-  const old=before.find(([i])=>i===h.zoom)?.[1]||snapshot.lots[h.zoom]
-  const changed=before.filter(([,v])=>v)
-  const paintFrame=after=>{
-    for(const [i,row] of changed){
-      const [owner,level,rent,price,cost,building]=(after?snapshot.lots[i]:row)
-      Object.assign(L[i],{owner,level,rent,price,cost,building})
-      paint(i,false)
-      if(snapshot.lots[i][6]===snapshot.lots[h.zoom][6]){
-        lots[i].b.style.opacity='0'
-        lots[i].n.style.opacity='0'
-      }
-    }
-  }
-  let settled=false
-  paintFrame(false)
+  const current=snapshot.lots[h.zoom]
+  const old=h.before?.find(([i])=>i===h.zoom)?.[1] || prev?.lots?.[h.zoom] || current
+  const pieces=lots.filter((_,i)=>snapshot.lots[i][6]===current[6])
+  for(const o of pieces)o.b.style.opacity=o.n.style.opacity='0'
   restoreProperty=()=>{
-    if(!settled)paintFrame(true)
-    for(const [i] of changed){
-      lots[i].b.style.opacity=''
-      lots[i].n.style.opacity=''
-    }
+    for(const o of pieces)o.b.style.opacity=o.n.style.opacity=''
     restoreProperty=()=>{}
   }
   const tag=fxGroup(g)
   fxText(tag,L[h.zoom].name,18,'#fff6e1',13)
   const caption=fxText(tag,'',35,'#ffdf79',12)
   const label=row=>row[0]<0?'空地':(row[1]?row[1]+'级':'地皮')+' · '+(row[5]==='商业中心'?'底租':'租金')+money(row[2])
-  caption.textContent=label(old)
+  const split=h.scene==='monster'?.42:h.scene==='coup'?.65:.51
   return u=>{
-    if(!settled&&u>=(h.scene==='coup'?.65:.51)){
-      settled=true
-      paintFrame(true)
-      caption.textContent=label(snapshot.lots[h.zoom])
+    const next=label(u<split?old:current)
+    if(caption.textContent!==next)caption.textContent=next
+    if(u>=1){
+      restoreProperty()
+      g.remove()
     }
-    tag.parentNode.appendChild(tag)
   }
 }
 function floorMotion(g,prop,base,up,flatten){
@@ -384,6 +368,34 @@ function floorMotion(g,prop,base,up,flatten){
     })
   }
 }
+// Step through the real lower floors, using the scene clock even after a tab resumes.
+function collapseMotion(g,prop,base,original){
+  const dust=fxGroup(g)
+  const puffs=Array.from({length:18},(_,i)=>S('ellipse',{
+    fill:i%3?'#d6b995':'#fff1da',rx:6+i%4,ry:5+i%3
+  },dust))
+  let visible=original.level
+  return u=>{
+    const duration=.09+.042*original.level
+    const progress=span(u,.4,.4+duration)*original.level
+    const left=original.level-Math.floor(progress)
+    if(left!==visible){
+      visible=left
+      prop.replaceChildren()
+      if(left)building(prop,{...original,level:left})
+    }
+    const step=progress%1
+    const shake=Math.sin(progress*11)*Math.sin(step*Math.PI)
+    prop.setAttribute('transform','translate('+shake*3+' 0) scale(1 '+(1-.28*step*step)+')')
+    base.setAttribute('opacity',left?0:1)
+    const t=span(u,.4,.51+duration)
+    puffs.forEach((node,i)=>{
+      const a=i*Math.PI/9,r=15+47*Math.sqrt(t)
+      fxMove(node,Math.cos(a)*r,Math.sin(a)*r*.19-6-t*(10+5*(i%4)),
+        .35+1.2*t,0,span(t,0,.14)*(1-smooth(span(t,.46,1)))*.83)
+    })
+  }
+}
 function propertyScene(h, g, prev) {
   const t = L[h.zoom],
     old = h.before?.find(([i])=>i===h.zoom)?.[1]||prev?.lots?.[h.zoom],
@@ -394,11 +406,12 @@ function propertyScene(h, g, prev) {
     owner: old?.[0] ?? h.owner ?? h.source,
     level: old?.[1] ?? h.floors ?? t.level,
     building: old?.[5],
+    rubble: !!old?.[8],
   }
   if (original.owner >= 0) building(prop, original)
   const base = fxGroup(g)
   if (t.owner >= 0) building(base, t)
-  const motion=h.scene!=='coup'&&floorMotion(g,prop,base,h.scene==='build',!t.level)
+  const motion=h.scene==='monster'?collapseMotion(g,prop,base,original):h.scene!=='coup'&&floorMotion(g,prop,base,h.scene==='build',!t.level)
   if(h.scene==='build'||h.scene==='demolish')return motion
   if (h.scene === 'sell') {
     const rub = fxText(g, '+' + money(h.refund), -87, '#97ffc4', 19)
@@ -445,20 +458,20 @@ function propertyScene(h, g, prev) {
  <path d="M13-69H52L46-55 39-68 30-55 25-67 19-60Z" fill="white"/><path d="M-32-6L-24-15-20-6M15-6L23-15 30-6" fill="#fff0cf"/>`,
   )
   return (u) => {
-    const hit = span(u, 0.38, 0.51),
-      jump = smooth(span(u, 0.1, 0.48)),
-      exit = span(u, 0.68, 0.99)
+    const hit = span(u, 0.39, 0.54),
+      jump = smooth(span(u, 0.11, 0.4)),
+      exit = span(u, 0.43, 0.68)
     motion(u)
     fxMove(
       beast,
-      -150 + 150 * jump + 200 * exit,
-      4 - 90 * Math.sin(Math.PI * jump) - 125 * Math.sin(Math.PI * exit),
-      0.88,
+      -145 + 110 * jump - 123 * exit,
+      4 - 53 * Math.sin(Math.PI * jump) - 54 * Math.sin(Math.PI * exit),
+      0.76,
       -10 + 15 * jump,
       jump * 3 * (1 - exit),
     )
-    burst(span(u, 0.44, 0.87), 0, -23, 120)
-    return [Math.sin(135 * u) * 7 * (1 - hit) * jump, 0, 1.22]
+    burst(span(u, 0.4, 0.69), 0, -23, 92)
+    return [Math.sin(135 * u) * 4 * (1 - hit) * jump, 0, 1.08]
   }
 }
 function playScene(h, prev) {
@@ -588,8 +601,27 @@ function landmark(name) {
   return svg
 }
 
+// Buildable lots have no skyline until a floor is purchased.
+function groundLot(g,t,color,flag){
+  const b=S('g',{'data-ground':t.i},g)
+  if(t.rubble){
+    const debris=S('g',{'data-rubble':'',transform:'translate(0 -9)'},b)
+    S('path',{d:'M-44 5L-17 -9 0 -14 33 -5 43 4 20 9 -19 9Z',fill:'#1c162a',opacity:.29},debris)
+    S('path',{d:'M-45 4L-27 1 -21 -4 -7 -2 1 1 16 -4 28 -2 39 -4M-26 1L-15 7 -7 7M1 1L10 5 9 10M16 -4L15 -10',fill:'none',stroke:'#241e31','stroke-width':2.4,'stroke-linejoin':'round'},debris)
+    for(const [x,y,a,c] of [[-30,-3,15,'#eb8557'],[-17,3,-15,'#dda37d'],[-8,-7,12,'#ffe1a6'],[20,3,20,'#f27d51'],[29,-5,-16,'#ffd098']]){
+      const brick=S('g',{transform:'translate('+x+' '+y+') rotate('+a+')'},debris)
+      S('path',{d:'M-5 -2H5V2L2 4H-6Z',fill:'#743e39',stroke:'#473143','stroke-width':1.2},brick)
+      S('path',{d:'M-5 -2L-2 -4H6L3 0H-6Z',fill:c},brick)
+    }
+  }else if(color){
+    S('path',{d:'M-27 -9L0 -21 27 -9 0 1Z',fill:color,opacity:.56},b)
+  }
+  if(t.owner>=0)flag(b,-10,t.owner)
+  return b
+}
 // Uses the existing landmark(name) for fast city crowns. Coordinates are local to the tile.
 function drawDistrict(g,t,mode,color,flag){
+  if(!t.level && (t.type==='prop'||t.type==='big'))return groundLot(g,t,color,flag)
   const n=t.level, fast=mode==='fast'
   const key=t.type==='airport'||t.name.includes('机场')?null:fast?({1:'bkk',27:'par',11:'tyo'})[t.i]:({6:'bank',7:'clock',35:'tea',77:'pearl',55:'mall',56:'annex'})[t.i]
   const air=t.type==='airport'||t.name.includes('机场')
@@ -1088,3 +1120,75 @@ function drawDistrict(g,t,mode,color,flag){
   return b
 }
 
+
+// The ledger is final before the wave starts. Reconstruct only the changed plots.
+function cityWave(h,prev){
+  const growth=h.scene==='growth', before=new Map(h.before||[])
+  const start={...cam}, top=phone?$('tl').getBoundingClientRect().bottom+42:75
+  const bottom=$('dock').getBoundingClientRect().top-10
+  const pad=phone?0:Math.min(innerWidth*.24,254)
+  const xs=P.map(pt=>pt.x),ys=P.map(pt=>pt.y)
+  const left=Math.min(...xs)-HW,right=Math.max(...xs)+HW
+  const north=Math.min(...ys)-135,south=Math.max(...ys)+55
+  const scale=Math.min((innerWidth-pad-10)/(right-left),Math.max(140,bottom-top)/(south-north))
+  const target={x:(left+right)/2-pad/2/scale,y:(north+south)/2+(innerHeight-top-bottom)/2/scale,w:innerWidth/scale,h:innerHeight/scale}
+  const order=[...h.roots].sort((a,b)=>P[b].y-P[a].y||P[a].x-P[b].x)
+  const work=[]
+  document.body.classList.add('cityWave')
+  for(let i=0;i<L.length;i++){
+    const root=snapshot.lots[i][6],idx=order.indexOf(root)
+    if(idx<0)continue
+    const old=before.get(i)||prev?.lots?.[i]
+    if(!old)continue
+    const o=lots[i],newArt=o.b.firstElementChild
+    const prior=fxGroup(o.b)
+    building(prior,{...L[i],owner:old[0],level:old[1],building:old[5],rubble:old[8]})
+    const fx=fxGroup($('scene'))
+    fxMove(fx,P[i].x,P[i].y)
+    const ring=S('polygon',{points:poly(dia(3)),fill:growth?'#ffd567':hue(h.target),stroke:'#fff5ba','stroke-width':4},fx)
+    const dust=growth?Array.from({length:7},(_,j)=>S('circle',{fill:j%2?'#fff4d6':'#d8b282',r:8+j%4},fx)):[]
+    const text=i===root?fxText(fx,growth?'+1':pl[h.target].name.slice(0,2),-75,growth?'#ffe99a':hue(h.target),growth?47:35):null
+    work.push({o,prior,newArt,fx,ring,dust,text,idx,at:.2+.52*idx/Math.max(1,order.length-1)})
+  }
+  const waves=new Set()
+  restoreProperty=()=>{
+    for(const {o,prior,newArt,fx} of work){
+      prior.remove();fx.remove()
+      newArt.style.removeProperty('transform')
+      newArt.style.removeProperty('opacity')
+      o.t.style.removeProperty('fill')
+    }
+    document.body.classList.remove('cityWave')
+    restoreProperty=()=>{}
+  }
+  function frame(){
+    if(snapshot.phase!==h)return
+    const u=clamp((Date.now()+offset-h.start)/(h.end-h.start),0,1)
+    const pan=calm?1:smooth(span(u,0,.21))
+    for(const k in cam)cam[k]=aim[k]=mixAt(start[k],target[k],pan)
+    view()
+    for(const w of work){
+      const t=span(u,w.at,w.at+.19)
+      if(w.last===t)continue
+      w.last=t
+      const {prior,newArt,o,ring,dust,text}=w
+      const wave=Math.floor(w.idx*3/order.length)
+      if(growth && t>0 && !waves.has(wave)){
+        waves.add(wave)
+        if(t<.35)sfx('build',0,.48)
+      }
+      if(!growth)o.t.style.fill=mix(hue(t<.5?h.source:h.target),'#0b1020',.8)
+      prior.style.opacity=String(1-span(t,0,.44))
+      newArt.style.opacity=String(span(t,.08,.42))
+      if(!calm)newArt.style.transform=growth?
+        'scaleY('+(0.22+.78*smooth(span(t,0,.63))+.115*Math.sin(Math.PI*span(t,.38,1)))+')':
+        'scaleX('+(.12+.88*smooth(span(t,0,.62)))+')'
+      ring.setAttribute('opacity',Math.sin(Math.PI*t)*.75)
+      dust.forEach((d,j)=>fxMove(d,(j-3)*(8+12*t),-t*(16+j%3*12),1+t,0,Math.sin(Math.PI*t)*.86))
+      if(text)fxMove(text,0,-32*t,1,0,span(t,0,.25)*(1-span(u,w.at+.15,w.at+.30)))
+    }
+    if(u<1)animationId=requestAnimationFrame(frame)
+    else restoreProperty()
+  }
+  frame()
+}

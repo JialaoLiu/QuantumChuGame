@@ -1,0 +1,4 @@
+node_modules/
+monopoly2-saves/
+*.json.tmp
+*.json.bad-*

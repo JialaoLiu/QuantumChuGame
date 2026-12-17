@@ -405,6 +405,9 @@ body.phone #tl .card .delta {left:104%;right:auto;top:5px;bottom:auto;padding:0 
 #rules {position:fixed;right:10px;top:calc(98px + var(--st));overflow:auto;z-index:11;max-height:calc(90dvh - 110px);color:#fff;background:#141d38;border:1px solid #45567b;border-radius:20px;width:min(92vw,410px);padding:22px;font:16px/1.6 var(--disp)}
 
 #rules h3 {color:var(--moon);margin:0 0 10px}
+.card.restingTarget {opacity:.72}
+.card.restingTarget .k {font-weight:700}
+.card.me.targetable .n {font-weight:900}
 .card.targetable {outline:3px solid var(--moon);animation:markSeat 1s ease-in-out infinite alternate}
 @keyframes markSeat {to{box-shadow:0 0 22px #ffd27d}}
 #scene {pointer-events:none}
@@ -441,12 +444,33 @@ body.cinema #btns:empty {min-height:0}
     <div id="dawn"></div><div id="pins"></div><div id="inspect" hidden></div><div id="tl" class="col"></div>
     <div id="tr" class="col">
       <div id="round"></div>
-      <div id="tools"><button id="music" class="audioKey"><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/><path class="slash" d="M3 3l18 18"/></svg></button><button id="mute" class="audioKey"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="slash" d="M3 3l18 18"/></svg></button><button id="guide">说明</button><button id="tPause">申请暂停</button><button id="tAgain">申请重开</button></div>
+      <div id="tools"><button id="music" class="audioKey"><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/><path class="slash" d="M3 3l18 18"/></svg></button><button id="mute" class="audioKey"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="slash" d="M3 3l18 18"/></svg></button><button id="guide">说明</button><button id="tPause">申请暂停</button><button id="tAgain">申请重开</button>
+        <span id="social"><span id="watchCount" hidden></span><button id="chatToggle" aria-label="聊天" aria-controls="chatPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10q0 2-2 2h-8l-6 4v-4q-2 0-2-2V6q0-2 2-2Z"/><path d="M7 9h10m-10 4h6"/></svg></button><button id="leave" hidden>离开</button></span></div>
     </div>
+    <div id="growClock" hidden></div><aside id="shoe" hidden>
+      <button id="deckKey" aria-expanded="false" aria-label="查看弃牌堆"><i class="pokerBack"></i><b></b></button>
+      <div id="discardList" hidden></div>
+    </aside>
     <div id="bl" class="col"><div id="log"></div></div>
 
     <div id="lineup" hidden></div>
-    <div id="leftSteps" hidden></div>
+    <aside id="chatPanel" aria-label="同桌聊天" hidden>
+      <header><b>聊天</b><span id="chatCount"></span>
+        <button id="chatClose" aria-label="关闭聊天"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div id="chatBody">
+        <div id="chatLog" role="log" aria-live="polite"></div>
+        <div id="chatEmpty"><svg viewBox="0 0 48 48"><path d="M13 6h22a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8H23l-10 7v-7a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8Z"/><path d="M15 21h1m8 0h1m8 0h1"/></svg>还没人说话</div>
+        <button id="chatNew" hidden>新消息<svg viewBox="0 0 24 24"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></button>
+        <span id="chatNote" role="status"></span>
+      </div>
+      <div id="chatQuick" hidden></div>
+      <form id="chatForm" hidden>
+        <input id="chatText" aria-label="聊天内容" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="说点什么">
+        <button aria-label="发送" disabled><svg viewBox="0 0 24 24"><path d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/></svg></button>
+      </form>
+    </aside>
+    <div id="leftSteps"  hidden></div>
     <div id="dice">
       <div id="rollTotal" hidden></div>
       <div class="cube"></div>
@@ -483,7 +507,7 @@ body.cinema #btns:empty {min-height:0}
           </div>
           <div id="roles"></div>
           <label>你的名字<input id="nick" maxlength="6" autocomplete="off" placeholder="最多 6 个字" required /></label>
-          <button class="cta" id="enter" disabled>进入游戏</button>
+          <div id="entryRow"><button class="cta" id="enter" disabled>进入游戏</button><button type="button" id="watch" disabled>观战</button></div>
           <div class="hint" id="intro"></div>
         </form>
         <button type="button" class="alt" id="newTable">开新桌</button>
@@ -512,6 +536,9 @@ body.cinema #btns:empty {min-height:0}
       </section>
       <div class="cast solo"></div>
     </div>
+    <aside id="linkNotice" role="status" hidden>
+      <div><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M4 24v-3"/><path d="M12 24V15"/><path d="M20 24V9"/><path d="M28 24V3"/></svg><b></b><small>电脑先帮你走，牌给你留着</small></div>
+    </aside>
     <div id="status" role="status"></div>
 
     <script>
@@ -1138,7 +1165,7 @@ body.cinema #btns:empty {min-height:0}
         o.r.setAttribute('fill', own ? mix(c, '#0b1020', 0.27) : '#10172b')
         o.n.setAttribute('class', 'piece' + (t.price && !own ? ' free' : ''))
         o.n1.textContent = t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?'·大':'')
-        o.n2.textContent = t.type==='bank' ? '经过领 '+money(snapshot?.bankAward||3000) : own
+        o.n2.textContent = suspended(t) ? '决战停发' : t.type==='bank' ? '经过领 '+money(snapshot?.bankAward||3000) : own
           ? (t.building==='商业中心'?'底租 ':'租 ') + (t.type === 'util' ? '骰×' + utilMult(t) : rent(t).toLocaleString())
           : t.price
             ? money(t.price)
@@ -1333,9 +1360,11 @@ body.cinema #btns:empty {min-height:0}
           c.className = 'card' + (p.i === my ? ' me' : '')
           c.style.setProperty('--c', p.c)
           c.innerHTML = `${faceHTML(p.look)}<div><div class="n"></div><div class="balance"><div class="m"></div><span class="delta"></span></div><div class="k"></div></div><span class="hand"></span>`
+          addTrustBadge(c,p.look)
           c.querySelector('.n').textContent = p.name
           c.onclick = (e) => {
             e.stopPropagation()
+            if(pl.some(q=>q.rankSlide?.playState==='running'))return
             if(p.pickTarget)return p.pickTarget()
             if(pl.some(q=>q.pickTarget))return
             const on = c.classList.contains('sel')
@@ -1408,7 +1437,7 @@ body.cinema #btns:empty {min-height:0}
             if (own) h += row('集齐', `${group.filter((x) => x.owner === t.owner).length} / ${group.length}`)
           }
         } else
-          h += `<div>${{ start: `经过或停下领 ${money(snapshot.bonus)}。`, jail: '只是探监，不用停留。', parking: '安全区，什么都不发生。', gotojail: '送进监狱一天，免罪可挡，超时自动用。', chance: '当场翻一张事件卡。', fate: '当场翻一张事件卡。', fortune: '当场翻一张事件卡。', tax: '交给银行 ' + money(t.amount*indexValue()), bank: '经过领 '+money(snapshot.bankAward)+'，停下领10%利息，最多 '+money(1500*indexValue())+'', shop:'随机四张，'+money(800*snapshot.shopScale)+' 至 '+money(5000*snapshot.shopScale),path:'安全通行',cash5000:'领取 '+money(snapshot.cashTile),cash10000:'领取 '+money(10000*indexValue()),card1:'停下抽一张卡',card2:'停下抽两张卡',card3:'停下抽三张卡',quiz:'当场翻一张事件卡',minigame:'当场翻一张事件卡', metro: '直达另一座地铁站。', magic: '和随机一名玩家互换位置。', hospital: '交 '+money(500*indexValue())+'，休息一天。', news: '触发一条影响全城的新闻。' }[t.type]}</div>`
+          h += suspended(t)?'<div>决战停发</div>':`<div>${{ start: `经过或停下领 ${money(snapshot.bonus)}。`, jail: '只是探监，不用停留。', parking: '安全区，什么都不发生。', gotojail: '送进监狱一天，免罪可挡，超时自动用。', chance: '当场翻一张事件卡。', fate: '当场翻一张事件卡。', fortune: '当场翻一张事件卡。', tax: '交给银行 ' + money(t.amount*indexValue()), bank: '经过领 '+money(snapshot.bankAward)+'，停下领10%利息，最多 '+money(1500*indexValue())+'', shop:'随机四张，'+money(800*snapshot.shopScale)+' 至 '+money(5000*snapshot.shopScale),path:'安全通行',cash5000:'领取 '+money(snapshot.cashTile),cash10000:'领取 '+money(10000*indexValue()),card1:'停下抽一张卡',card2:'停下抽两张卡',card3:'停下抽三张卡',quiz:'当场翻一张事件卡',minigame:'当场翻一张事件卡', metro: '直达另一座地铁站。', magic: '和随机一名玩家互换位置。', hospital: '交 '+money(500*indexValue())+'，休息一天。', news: '触发一条影响全城的新闻。' }[t.type]}</div>`
         el.innerHTML = h
         el.style.setProperty('--tc', own ? pl[t.owner].c : '#8a8265')
         const [x, y] = toScreen(P[i].x, P[i].y),
@@ -1464,7 +1493,7 @@ body.cinema #btns:empty {min-height:0}
           const k = (p.tok = S('g', { class: 'tok' }, g))
           p.shade = S('ellipse', { rx: 22, ry: 9, cy: 2, fill: '#060915', opacity: 0.68 }, k)
           S('ellipse', { class: 'foot', rx: 19, ry: 7, fill: p.c, stroke: '#080c18', 'stroke-width': 2 }, k)
-          p.actor = S('g', {}, k)
+          p.actor = S('g', {class:'boardActor'}, k)
           p.actor.innerHTML = figure(p.look)
           p.rig = addRig(p.actor, p.i)
           p.tag = p.rig.tag = S('g', {}, k)
@@ -1481,6 +1510,7 @@ body.cinema #btns:empty {min-height:0}
             p.tag,
           ).textContent = p.name
           S('path', { class: 'pointer', d: 'M-8 -109L0 -101L8 -109', stroke: '#0b1021', 'stroke-width': 3, fill: '#ffe397' }, p.tag)
+          addTrustToken(p)
           p.fx = S('g', { class: 'moneyFx' }, k)
         })
         place(true)
@@ -1929,6 +1959,14 @@ body.cinema #btns:empty {min-height:0}
         playing = false,
         roster = [],
         owner = -1
+      const buildId='__BUILD_ID__'
+      let updating=false
+      const pageUrl=new URL(location.href)
+      const requestedBuild=pageUrl.searchParams.get('_build')
+      if(requestedBuild===buildId){
+        pageUrl.searchParams.delete('_build')
+        history.replaceState(null,'',pageUrl)
+      }
       const tableId = new URL(location.href).searchParams.get('room') || 'main'
       const store = (k, v) => {
         try {
@@ -1951,7 +1989,7 @@ body.cinema #btns:empty {min-height:0}
         }))
       let lampTimer, lampKey
       function cityLights() {
-        const seats = seated ? roster : [{ look: Math.max(0, role) }],
+        const seats = seated && roster.length ? roster : [{ look: Math.max(0, role) }],
           k = mode + seats.map((s) => s.look)
         if (k === lampKey) return look()
         lampKey = k
@@ -2000,12 +2038,17 @@ body.cinema #btns:empty {min-height:0}
         $('status').textContent = text
         if (delay) annTimer = setTimeout(() => ($('status').textContent = ''), delay)
       }
-      let resumeName='', ended=false, idle=false
+      let resumeName='', ended=false, idle=false, viewing=false,viewName='',revision=-1,leaving=false
+      let clientKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
       const sessionKey='table/'+tableId
       try{
-        if(performance.getEntriesByType('navigation')[0]?.type==='reload')
+        if(requestedBuild||performance.getEntriesByType('navigation')[0]?.type==='reload'){
+          clientKey=sessionStorage.getItem('link/'+sessionKey)||clientKey
           resumeName=sessionStorage.getItem(sessionKey)||''
+          viewName=sessionStorage.getItem('view/'+sessionKey)||''
+        }
       }catch{}
+      try{sessionStorage.setItem('link/'+sessionKey,clientKey)}catch{}
       $('newTable').onclick=()=>{
         const url=new URL(location.href)
         url.searchParams.set('room',Array.from(crypto.getRandomValues(new Uint8Array(9)),v=>v.toString(16).padStart(2,'0')).join(''))
@@ -2029,6 +2072,8 @@ body.cinema #btns:empty {min-height:0}
             b.innerHTML = faceHTML(i)
             b.dataset.role = i
             b.setAttribute('aria-label', '角色 ' + (i + 1))
+            const user=roster.find(s=>s.look===i)
+            b.title=user?user.name+(user.bot&&playing?' · 可接手':''):'空位'
             b.disabled = taken(i)
             b.classList.toggle('chosen', role === i)
             b.onclick = () => {
@@ -2056,7 +2101,9 @@ body.cinema #btns:empty {min-height:0}
         const full=role<0||ended
         $('idleChoices').hidden=!idle
         $('tableState').textContent=[
+          (mode==='std'?'上海':'快速')+(playing?' · 对局中':' · 大厅')+(roster[owner]?' · 房主 '+roster[owner].name:''),
           online.length?'在线 · '+online.join('、'):'',
+          roster.some(s=>s.bot)?'电脑 '+roster.filter(s=>s.bot).length+' 人':'',
           away.length?'离线 · '+away.join('、'):'',
           idle?'已空桌两分钟，可按原名继续或重新开始':'',
           ended?'这局已结束':''
@@ -2081,8 +2128,8 @@ body.cinema #btns:empty {min-height:0}
         $('join').hidden = true
         $('room').hidden = false
         for (const id of ['end', 'pick', 'news']) $(id).classList.remove('on')
-        const host = my === owner
-        $('menu').style.setProperty('--c', HUE[roster[my].look])
+        const host = !viewing && my === owner
+        $('menu').style.setProperty('--c', HUE[roster[my]?.look]||'#8bbcff')
         document.body.classList.remove('collecting','cinema')
         syncMusic(false)
         $('funds').hidden=mode!=='std'
@@ -2095,7 +2142,9 @@ body.cinema #btns:empty {min-height:0}
         const count=roster.length
         const late=rules.growth===1.75?'之后每天涨 75%':rules.rentInterval===2?'之后每两天涨五成':rules.rentInterval?'之后每天涨五成':'之后不涨'
         $('duelRule').textContent=(mode==='fast'?'开局 '+money(count>=7?12000:10000)+'。':'')+
-          (duelRound?'每人走一次算一天。决战第八天租金达五倍，'+late+'。':'不限天数，不进入决战。')
+          (!duelRound?'不限天数，不进入决战。':mode==='std'?
+            '每四天免费长一层 · 房租首日 ×7.5，之后 ×10 · 欠租出局，地归房东。仅剩两人时 ×20 起，每天再加 10。':
+            '每人走一次算一天。决战第八天租金达五倍，'+late+'。')
         $('limits').replaceChildren()
         for(const [r,estimate] of roundOptions){
           const b=document.createElement('button')
@@ -2124,7 +2173,7 @@ body.cinema #btns:empty {min-height:0}
             e.querySelector('strong').textContent = s.name
             const b = document.createElement(host && (s.bot || gone) ? 'button' : 'small')
             b.textContent = host && (s.bot || gone) ? '移除' : gone ? '离线' : i === owner ? '房主' : ''
-            if (b.tagName === 'BUTTON') b.onclick = () => send({ type: 'remove', i })
+            if (b.tagName === 'BUTTON') b.onclick = () => send({ type: 'remove', i,look:s.look })
             e.append(b)
             const rig = addRig(e.querySelector('.act'), i)
             if (i === roster.length - 1) pose(rig, 'earn', 900)
@@ -2137,7 +2186,7 @@ body.cinema #btns:empty {min-height:0}
         $('begin').textContent = roster.length < 2 ? '至少 2 个人' : roster.length + ' 个人，开始游戏'
         $('notice').textContent = host
           ? '朋友打开这个网址就能加入'
-          : '等 ' + (roster[owner]?.name || '房主') + ' 开始'
+          : (viewing?'观战中 · ':'')+'等 ' + (roster[owner]?.name || '房主') + ' 开始'
         cityLights()
       }
       $('addBot').onclick = () => send({ type: 'bot' })
@@ -2150,39 +2199,81 @@ body.cinema #btns:empty {min-height:0}
       }
       rolePicker()
       cityLights()
+      $('watch').onclick=()=>send({type:'spectate',id:tableId,name:$('nick').value.trim()})
+      let reconnectTimer,connectingSince=0,away=false
+      function syncRoom(refresh=false){
+        send({type:'ping',time:Date.now(),revision,refresh,phase:snapshot?.phase?.id,chat:chatLines.at(-1)?.id||0})
+      }
       function connect() {
+        if(away || leaving)return
+        clearTimeout(reconnectTimer)
+        const old=socket
+        connectingSince=Date.now()
         const url = new URL('./socket', location.href)
         url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
         const ws = (socket = new WebSocket(url))
+        old?.close()
         ws.onopen = () => {
+          if(ws!==socket)return
           statusText('')
           latest = Date.now()
           send({ type: 'ping', time: Date.now() })
-          send({ type: 'peek', id: tableId, resume: resumeName })
+          send({ type: 'peek', version:buildId, id: tableId, resume:resumeName,view:viewName,client:clientKey })
         }
         ws.onclose = () => {
           if (ws !== socket) return
-          $('enter').disabled = true
-          statusText('断线了，正在重连…', 0)
-          setTimeout(connect, 1000)
+          if(leaving)return location.reload()
+          $('enter').disabled = $('watch').disabled = true
+          linkLost()
+          if(!away)reconnectTimer=setTimeout(connect, 500)
         }
         ws.onmessage = (e) => {
           if (ws !== socket) return
-          latest = Date.now()
           const m = JSON.parse(e.data)
+          if(m.type==='updating'||m.type==='upgrade'){
+            updating=true
+            clearTimeout(linkDelay)
+            clearTimeout(linkHide)
+            const notice=$('linkNotice')
+            notice.hidden=false
+            notice.classList.remove('back')
+            notice.querySelector('b').textContent='正在更新，马上回来'
+            notice.querySelector('small').hidden=true
+            notice.style.zIndex=9999
+            if(m.type==='upgrade' && requestedBuild!==m.version){
+              away=true
+              pageUrl.searchParams.set('_build',m.version)
+              location.replace(pageUrl.href)
+            }
+            return
+          }
+          if(m.type==='left')return location.reload()
+          if(m.type==='confirmLeave'){leaving=false;armLeave();rememberSeat();return}
+          if(m.type==='history'||m.type==='chat'||m.type==='chatError')return receiveChat(m)
+          if(m.type==='preview'||m.type==='seats'){
+            revision=m.revision
+            $('chatCount').textContent='在线 '+m.seats.filter(s=>s.online&&!s.bot).length+' 人 · '+(m.viewers||0)+' 人观战'
+            $('watchCount').hidden=!m.viewers
+            $('watchCount').textContent='观战 '+m.viewers
+          }
           if (m.type === 'pong') {
+            if(Date.now()-m.time>4300)return
+            latest=Date.now()
             offset = m.now - (m.time + Date.now()) / 2
             return
           }
           if (m.type === 'error') {
             statusText(m.message)
-            if (!seated) send({ type: 'peek', id: tableId })
+            if (!seated) syncRoom(true)
             return
           }
           if (m.type === 'preview') {
+            if(!seated)linkRestored()
             idle=!!m.idle
             ended=!!m.ended
-            if (seated) return location.reload()
+            if (seated){forgetSeat();return location.reload()}
+            owner=m.owner
+            $('watch').disabled=false
             resumeName=""
             try{sessionStorage.removeItem(sessionKey)}catch{}
             roster = m.seats
@@ -2192,10 +2283,18 @@ body.cinema #btns:empty {min-height:0}
             cityLights()
           }
           if (m.type === 'joined') {
+            linkRestored()
             seated = true
-            resumeName=m.name
-            try{sessionStorage.setItem(sessionKey,m.name)}catch{}
-            store('night-city/name',m.name)
+            viewing=!!m.viewer
+            document.body.classList.toggle('viewing',viewing)
+            $('leave').hidden=false
+            $('chatForm').hidden=false
+            $('chatQuick').hidden=false
+            chatName=m.name
+            viewName=viewing?m.name:''
+            resumeName=viewing?'':m.name
+            rememberSeat()
+            if(!viewing)store('night-city/name',m.name)
             fresh = true
           }
           if (m.type === 'seats') {
@@ -2221,23 +2320,64 @@ body.cinema #btns:empty {min-height:0}
           if (m.type === 'state') renderState(m)
         }
       }
-      addEventListener('pagehide',()=>socket?.close())
-      addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-      onlineTimer = setInterval(() => {
-        if (socket?.readyState !== 1) return
-        if (Date.now() - latest > 22000) socket.close()
-        else send({ type: 'ping', time: Date.now() })
-      }, 5000)
+      addEventListener('pagehide',()=>{away=true;clearTimeout(reconnectTimer);socket?.close()})
+      function checkLink(refresh=false){
+        if(away || leaving || document.hidden)return
+        const now=Date.now()
+        if(socket?.readyState===0 && now-connectingSince<6000)return
+        if(socket?.readyState!==1 || now-latest>(refresh?1700:4300)){
+          if(!refresh)linkLost()
+          $('watch').disabled=$('enter').disabled=true
+          connect()
+        }
+        else syncRoom(refresh)
+      }
+      addEventListener('pageshow',e=>{if(e.persisted){away=false;checkLink(true)}})
+      addEventListener('offline',linkLost)
+      addEventListener('online',()=>{if(!away && !leaving)connect()})
+      document.addEventListener('visibilitychange',()=>checkLink(true))
+      onlineTimer=setInterval(()=>checkLink(),800)
       // Keep every balance change inside its own row.
       function rankCards() {
-        const order = snapshot.turnOrder.map(i=>pl[i])
-        if (order.every((p, k) => p.card.style.order === String(k))) return
-        order.forEach((p,k)=>p.card.style.order=k)
+        const h=snapshot.phase
+        const picking=!viewing && h?.actor===my && ['slow','block','frame'].includes(h?.portraits)
+        // Richest in cash first. Ties keep the turn order, and players who are out go last.
+        const order = snapshot.turnOrder.map(i=>pl[i]).sort((a,b)=>Number(!!a.out)-Number(!!b.out) || b.cash-a.cash)
+        if(picking)order.push(...order.splice(order.indexOf(pl[my]),1))
+        for(const q of order){
+          q.card.querySelector('.n').textContent=picking && q.i===my?'自己':q.name
+          q.card.classList.toggle('restingTarget',!!(picking && h.turtle && !q.out && (q.slow || q.slowGuard)))
+        }
+        // Keep targets stationary. Restart overlapping slides at their visible position.
+        const immediate = h?.portraits || matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (order.every((p, k) => p.card.style.order === String(k))) {
+          if (immediate) for (const p of order) p.rankSlide?.cancel()
+          return
+        }
+        const before = order.map(p => p.card.getBoundingClientRect())
+        order.forEach((p,k) => {
+          p.rankSlide?.cancel()
+          p.card.style.order = k
+        })
+        if (immediate) return
+        const after = order.map(p => p.card.getBoundingClientRect())
+        order.forEach((p,k) => {
+          const x = before[k].left - after[k].left, y = before[k].top - after[k].top
+          if (!before[k].width || !after[k].width || !(x || y)) return
+          const up = y > 0 || (!y && x > 0)
+          p.rankSlide = p.card.animate([
+            {translate:x+'px '+y+'px', opacity:1},
+            {translate:x/2+'px '+y/2+'px', opacity:up ? 1 : 0.12, offset:0.5},
+            {translate:'0 0', opacity:1}
+          ], {duration:340, easing:'ease-in-out'})
+        })
       }
       function voteUI(m) {
         pauseAudio(!!(m.playing && m.paused))
         $('paused').hidden = !m.playing || !m.paused
-        $('tPause').hidden = !!m.paused
+        $('tPause').hidden = viewing || !!m.paused
+        $('tAgain').hidden = viewing
+        $('paused').querySelector('button').hidden=viewing
         const v = m.playing && m.vote,
           box = $('vote')
         box.hidden = !v
@@ -2283,11 +2423,12 @@ body.cinema #btns:empty {min-height:0}
           p.card.querySelector('.m').textContent = shortCash(p.cash)
           const s = roster[p.i],
             lots = L.filter((t) => t.owner === p.i && (t.type!=='big'||L.find(x=>x.group===t.group)===t)).length + ' 块地'
-          p.card.querySelector('.k').textContent = p.out
-            ? '破产了'
-            : !s.bot && !s.online
-              ? '掉线，电脑代打'
-              : p.jailed ? '服刑 '+p.jailed+' 天' : lots
+          updateTrust(p,!!s.managed && !s.bot && !p.out && snapshot.phase.kind!=='end')
+          const status=p.card.classList.contains('restingTarget') && !p.slow ? '冷却 '+p.slowGuard+' 天'
+            : p.jailed ? '服刑 '+p.jailed+' 天' : p.stay==='hospital' ? '住院' : p.slow ? '限行 '+p.slow+' 天' : ''
+          p.card.querySelector('.k').textContent=p.out?'破产了':status||lots
+          p.card.classList.toggle('hasState',!!status)
+
         })
         document.documentElement.style.setProperty('--top', $('tl').offsetHeight + 'px')
         const day=$('round')
@@ -2352,9 +2493,9 @@ body.cinema #btns:empty {min-height:0}
           })
         }
         const b = e.querySelector('.cta')
-        b.hidden = owner !== my
+        b.hidden = viewing || owner !== my
         b.onclick = () => send({ type: 'again' })
-        e.querySelector('.hint').textContent = owner === my ? '' : '等 ' + roster[owner].name + ' 开下一局'
+        e.querySelector('.hint').textContent = !viewing && owner === my ? '' : '等 ' + (roster[owner]?.name||'房主') + ' 开下一局'
         look()
       }
       function indexValue(){return snapshot?.index||1}
@@ -2382,10 +2523,11 @@ body.cinema #btns:empty {min-height:0}
 
         document.body.classList.toggle('collecting',h.scene==='rent')
         actions.replaceChildren()
+        actions.classList.toggle('swap',!!h.swap && mine)
         actions.classList.toggle('market', !!h.shop && mine)
         actions.classList.toggle('remote',!!h.remote)
-        actions.classList.toggle('many',(start && h.options.length>4) || !!h.sale || !!h.turtle)
-        actions.classList.toggle('assetPick',!!h.sale || !!h.turtle)
+        actions.classList.toggle('many',(start && h.options.length>4) || !!h.sale)
+        actions.classList.toggle('assetPick',!!h.sale)
         actions.classList.toggle('construction',!!h.construction)
         actions.scrollTop=0
         $('pick').classList.toggle('on', !!h.cards || h.kind === 'card')
@@ -2394,7 +2536,15 @@ body.cinema #btns:empty {min-height:0}
 
           for (const b of document.querySelectorAll('#btns button,#cards button')) b.disabled = true
         }
-        if(h.rolls) {
+        if(h.scene==='growth' && my>=0 && !pl[my].out){
+          const skip=document.createElement('button')
+          skip.className='btn skipWave'
+          skip.textContent='跳过演出'
+          skip.onclick=()=>send({type:'skipGrowth',id:h.id})
+          actions.append(skip)
+        }else if(h.swap && mine){
+          swapHand(h,actions,reply)
+        }else if(h.rolls) {
           if(h.kind==='opening' && h.active.includes(my) && !h.rolls[my]){
             const b=document.createElement('button')
             b.className='btn main'
@@ -2456,11 +2606,7 @@ body.cinema #btns:empty {min-height:0}
             }
             actions.append(use)
           }
-          const unavailable=h.turtle?pl.filter(q=>q.i!==my&&!q.out&&(q.slow||q.slowGuard)).map(q=>[
-            q.name,null,q.slow?'限行 '+q.slow+' 天':'冷却 '+q.slowGuard+' 天',true
-          ]):[]
-          const available=h.shop?[...h.stock,['离开',0]]:h.turtle?
-            [...h.options.slice(0,-1),...unavailable,h.options.at(-1)]:h.options
+          const available=h.shop?[...h.stock,['离开',0]]:h.options
           available.forEach(([label, value, detail, disabled], j) => {
             if(h.portraits && Number.isInteger(value) && value>=0){
               if(redirect)return
@@ -2471,7 +2617,7 @@ body.cinema #btns:empty {min-height:0}
             }
             const b = document.createElement('button'),
               main = j === available.length - 1 && available.length <= 4 && !h.portraits
-            b.disabled=!!(h.shop||h.turtle) && !!disabled
+            b.disabled=!!h.shop && !!disabled
             b.className = 'btn' + (main ? ' main' : '')
             b.textContent = start?cardLabel(label):label
             if(h.shop && value){
@@ -2497,7 +2643,7 @@ body.cinema #btns:empty {min-height:0}
                 strip.id='shopRead'
                 strip.append(guideBox(guideCards().find(r=>r[0]===label),true))
                 const buy=document.createElement('button'),cancel=document.createElement('button')
-                buy.textContent=disabled?'现金不足':'买下 '+detail;buy.disabled=disabled
+                buy.textContent=disabled?'现金不足':(p.goods.length===G.handLimit?'选牌换入 ':'买下 ')+detail;buy.disabled=disabled
                 buy.onclick=()=>{strip.remove();reply(value)}
                 cancel.textContent='取消';cancel.onclick=()=>strip.remove()
                 strip.append(cancel,buy);actions.before(strip)
@@ -2531,8 +2677,12 @@ body.cinema #btns:empty {min-height:0}
 
         else if(h.kind==='intro')say(pl[my].name+'，你在这里',h.text)
         else if (start) say('', mine ? '轮到你了'+(p.allies.length?' · 同盟 '+p.treaties.join('、'):'')+(p.slow?' · 乌龟还剩 '+p.slow+'天':'') : p.name + ' 准备掷骰子')
-        else if(mine && h.turtle)say('轮到你了','乌龟 · 选择对手','','限行两天，随后两天不能再中')
-        else if(mine && h.portraits==='frame')say(h.text,'点头像选择陷害对象')
+        else if(mine && ['slow','block','frame'].includes(h.portraits)){
+          const detail={slow:'限行两天，再冷却两天',block:'选自己，本次停在前方一格',frame:'选自己，立即入狱两天，不能解救'}
+          say(h.text,'点亮起的头像', '',detail[h.portraits])
+        }
+        else if(h.swap && mine)say('',h.price?'选一张换掉，确认后付 '+money(h.price):'选一张换掉，或不要新牌')
+        else if(h.scene==='growth'||h.scene==='inherit')say('',h.text,'',h.note||'每四天长一层 · 最高五层')
         else if (h.title)
           say(
             ask || h.kind === 'auto' ? who : '',
@@ -2541,7 +2691,7 @@ body.cinema #btns:empty {min-height:0}
             h.note,
             h.plain ? '' : h.amt < 0 ? 'bad' : 'good',
           )
-        else say(ask || h.kind === 'auto' ? who : '', h.text)
+        else say(ask && !mine ? '' : ask || h.kind === 'auto' ? who : '', h.text)
         $('timer')?.remove()
         if(mine&&ask){
           const timer=document.createElement('div')
@@ -2631,11 +2781,11 @@ body.cinema #btns:empty {min-height:0}
           pl = m.players.map((p) => ({ ...p, look: roster[p.i].look, c: HUE[roster[p.i].look] }))
         }
         if (Math.abs(Date.now() + offset - m.now) > 2000) offset = m.now - Date.now()
-        m.lots.forEach(([owner, level, rent, price, cost, building, , coupPrice], i) => {
+        m.lots.forEach(([owner, level, rent, price, cost, building, , coupPrice, rubble], i) => {
           const t = L[i],
             grow = owner >= 0 && (owner !== t.owner || level > t.level),
-            dirty = t.owner !== owner || t.level !== level || t.rent !== rent || t.price!==price || m.index!==prev.index || t.type === 'start'
-          Object.assign(t, { owner, level, rent, price, cost, building, coupPrice })
+            dirty = t.owner !== owner || t.level !== level || t.rubble !== rubble || t.building !== building || t.rent !== rent || t.price!==price || m.index!==prev.index || t.type === 'start' || (m.duel!==prev.duel && (t.type==='bank'||t.type.startsWith('cash')))
+          Object.assign(t, { owner, level, rent, price, cost, building, coupPrice, rubble })
           if (!first && dirty) paint(i, grow && !h.before)
         })
         pl.forEach((p, i) => {
@@ -2677,17 +2827,19 @@ body.cinema #btns:empty {min-height:0}
         }else clearSel()
         arrangeLabels()
         refreshHud()
-        if(!$('rules').hidden&&prev?.index!==m.index){
+        if(!$('rules').hidden&&(prev?.index!==m.index||prev?.duel!==m.duel||prev?.mult!==m.mult)){
           const page=[...$('rules').querySelectorAll('nav button')].findIndex(b=>b.classList.contains('selected'))
           if(page>=0)openBook(page)
         }
+        updateDeck(first?null:prev)
         hands(first?null:prev,h)
         playPhase(h,first?null:prev)
         promptUI(h, pl[turn])
         if(h.rolls) drawLineup(h)
         else clearLineup()
         look()
-        if(h.scene){tip(-1);playScene(h,prev)}
+        if(h.scene==='growth'||h.scene==='inherit'){tip(-1);cityWave(h,prev)}
+        else if(h.scene){tip(-1);playScene(h,prev)}
         else animatePhase(h, pl[turn])
       }
       addEventListener('resize', () => {
@@ -2699,7 +2851,7 @@ body.cinema #btns:empty {min-height:0}
       addEventListener('pointerdown', e=>{
         const h=snapshot?.phase
         rentTap=playing && h?.rentSeats?.includes(my) && e.isPrimary && e.button===0 &&
-          !e.target.closest('button,#rules,#inspect,#vote,#paused,.screen') ?
+          !e.target.closest('button,#chatPanel,#social,#rules,#inspect,#vote,#paused,.screen') ?
           {id:h.id,x:e.clientX,y:e.clientY}:null
       },true)
       addEventListener('pointercancel',()=>{rentTap=null},true)
