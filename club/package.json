@@ -1,0 +1,18 @@
+{
+  "name": "xian-gai-club",
+  "version": "1.0.0",
+  "private": true,
+  "description": "掀盖俱乐部：德州扑克、大话骰、额头扑克联机赌桌",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.18.0"
+  }
+}
