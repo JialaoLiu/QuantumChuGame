@@ -1,21 +1,21 @@
 // Public hands and nonblocking turn indicators.
-let limitMinutes = 60,
-  seatCode = '',
-  lastFive = false
+const shortCash=n=>Math.abs(n)>=1000000?'$'+(n/10000).toFixed(1)+'万':money(n)
+let opening=60000, roundOptions = [], duelRound = 0,
+  warned = false
 const help = {
   路障: '在对手前方设障，遇到就停',
-  乌龟: '让对手接下来三次各走一步',
+  乌龟: '目标两天各走一步，随后两天免疫乌龟',
   转向: '沿来路掉头',
   抢夺: '随机拿走对手一张手牌',
-  免租: '本次免租和住宿',
-  免罪: '抵消陷害',
+  免租: '落地付租时可免租和住宿。现金不够时超时自动用，否则付钱',
+  免罪: '挡陷害、嫁祸入狱和进监狱格，超时自动用，不能免罚款',
   遥控骰子: '自己选 1 到 12 步',
   嫁祸: '转嫁入狱、罚款或大额租金',
   复仇: '陷害者一起入狱',
-  同盟: '含当轮，三轮互免租金',
+  同盟: '含当天，三天互免租金',
   均贫: '和一人平分现金',
-  政变: '两倍投入强购落点地产',
-  陷害: '让对手坐牢两回合',
+  政变: '按地和楼的当日现价两倍强购',
+  陷害: '让对手坐牢两天',
   怪兽: '夷平一块地上的建筑',
 }
 const symbols = {
@@ -35,16 +35,51 @@ const symbols = {
   均贫: '<path d="M16 3v25M4 8h24M10 28h12M8 8L2 20h12ZM24 8L18 20h12Z"/><path fill="#ad7031" d="M2 20h12Q8 30 2 20M18 20h12Q24 30 18 20"/>',
   怪兽: '<path fill="#932946" d="M5 15L3 3 12 9Q16 7 20 9L29 3 27 15V24Q16 33 5 24Z"/><path stroke="#ffee82" stroke-width="3" d="M9 15l4 2m6 0 4-2"/><path fill="#fff" d="M9 21l3 5 4-4 4 4 3-5Z" stroke="white"/>',
 }
+// A single 5:7 face at every display size. The rank marks the illustration only.
+const facesByName = {
+  路障: '2r', 乌龟: '3c', 转向: '4s', 抢夺: '5s', 免租: '6r', 免罪: '7c', 遥控骰子: '8h',
+  同盟: 'Jh', 均贫: 'Jc', 嫁祸: 'Qr', 复仇: 'Qs', 陷害: 'Ks', 政变: 'Kh', 怪兽: '*r',
+}
+const suits = {
+  r: 'M0 -8 6 0 0 8 -6 0Z',
+  h: 'M0 7Q-12 -2 -6 -6Q-3 -8 0 -4Q4 -9 7 -5Q10 -1 0 7Z',
+  s: 'M0 -8Q12 1 6 4Q3 6 1 3L3 8H-3L-1 3Q-4 6 -7 3Q-10 0 0 -8Z',
+  c: 'M-3 0A4.6 4.6 0 1 1 3 0A4 4 0 1 1 1 4L3 8H-3L-1 4A4 4 0 1 1 -3 0',
+}
+function court(rank, ink, name) {
+  const robe = ink === '#b51c33' ? '#c32335' : '#224679'
+  const hat = rank === 'J'
+    ? `<path fill="${robe}" d="M24 26Q13 10 39 10L57 19 53 29Z"/><path fill="#ffc743" d="M38 19Q39 4 58 6L51 13Z"/>`
+    : '<path fill="#ffca46" d="M24 25L20 9 32 16 40 5 48 16 60 9 56 25Z"/><path fill="#d72136" d="M40 13l4 5-4 4-4-4Z"/>'
+  return `<g stroke="#192842" stroke-width="2" stroke-linejoin="round">
+    <path fill="${robe}" d="M16 65V54L33 43H47L64 54V65Z"/>
+    <path fill="#ffca46" d="M18 53L29 48 54 65H40ZM62 53L51 48 26 65H40Z"/>
+    <path fill="${rank==='Q'?'#ec932e':'#192842'}" d="M23 25H57L59 49 48 46H32L21 49Z"/>
+    <path fill="#ffe0ae" d="M27 24H53V37Q40 59 27 37Z"/>
+    ${hat}<path fill="#ffcb43" d="M23 22H57V27H23Z"/>
+    <path stroke-width="3" d="M32 32l4 1m8 0 4-1"/>
+    ${rank==='K'?'<path fill="#18263f" d="M40 38L26 42 40 53 54 42Z"/><path stroke="white" d="M37 43h6"/>':'<path d="M36 40q4 4 8 0" stroke="#af212f"/>'}
+    <circle cx="54" cy="54" r="15" fill="white" stroke="#ae7014"/>
+    <g transform="translate(42 42) scale(.75)">${symbols[name]}</g></g>`
+}
 function miniCard(name) {
   const el = document.createElement('i')
-  el.className =
-    'mini ' +
-    (name === '怪兽' ? 'red' : ['均贫', '同盟', '嫁祸', '复仇', '陷害', '政变'].includes(name) ? 'gold' : '')
-  el.innerHTML =
-    '<svg viewBox="0 0 32 32" fill="none" stroke="#243455" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    symbols[name] +
-    '</svg>'
-  el.append(name.slice(0, 2))
+  const [rank, suit] = facesByName[name]
+  const ink = 'rh'.includes(suit) ? '#b51c33' : '#122344'
+  const royal = 'JQK'.includes(rank), joker = rank === '*'
+  const edge = royal ? '#ba7911' : joker ? '#bf1535' : '#b1bac7'
+  const corner = `<g fill="${ink}"><text x="10" y="18" font-family="Georgia,serif" font-size="18" text-anchor="middle" font-weight="bold">${joker?'★':rank}</text><path transform="translate(9 28) scale(.7)" d="${suits[suit]}"/></g>`
+  const emblem = joker
+    ? `<path fill="#cd1438" d="M17 33Q8 6 31 18L40 5 50 18Q72 4 63 33L40 27Z"/><path fill="#ffc541" d="M31 18L40 5 50 18 40 31Z"/><g transform="translate(13 17) scale(1.7)">${symbols[name]}</g>`
+    : royal ? court(rank,ink,name) : `<g transform="translate(15 17) scale(1.55)">${symbols[name]}</g>`
+  el.className = 'mini' + (royal ? ' gold' : joker ? ' red' : '')
+  el.innerHTML = `<svg viewBox="0 0 80 112" aria-hidden="true">
+    <rect x="1" y="1" width="78" height="110" rx="7" fill="white" stroke="${edge}" stroke-width="2"/>
+    ${corner}<g transform="rotate(180 40 56)">${corner}</g>
+    <g stroke="#182941" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    ${royal||joker?`<path stroke="${edge}" d="M20 6H60L61 34 74 38V71H6V38L19 34Z"/><path fill="${edge}" stroke="none" d="M11 40l4 8-4 8-4-8Zm58 0 4 8-4 8-4-8ZM17 101l5-4 5 4-5 4zm13 0h25v2H30z"/>`:''}
+    ${emblem}</g>
+    <text x="34" y="93" fill="${joker?'#b20c2a':'#101e38'}" font-size="26" font-weight="900" font-family="sans-serif" text-anchor="middle">${name.slice(0,2)}</text></svg>`
   el.title = name + ' · ' + help[name]
   return el
 }
@@ -53,6 +88,9 @@ function renderHand(p) {
   const limit = phone ? 3 : 5,
     count = p.goods.length
   const visible = count > limit ? limit - 1 : count
+  const signature = [phone, ...p.goods].join('/')
+  if (hand.dataset.signature === signature) return
+  hand.dataset.signature = signature
   hand.replaceChildren()
   for (let i = 0; i < visible; i++) {
     const chip = miniCard(p.goods[i])
@@ -69,7 +107,7 @@ function renderHand(p) {
 }
 function cashChange(p, delta) {
   const d = p.card.querySelector('.delta')
-  d.textContent = (delta < 0 ? '−' : '+') + money(Math.abs(delta))
+  d.textContent = (delta < 0 ? '−' : '+') + shortCash(Math.abs(delta))
   d.style.color = delta < 0 ? '#ff9999' : '#93ffbc'
   d.classList.remove('go')
   void d.offsetWidth
@@ -81,48 +119,77 @@ function explain(p) {
   const title = document.createElement('b')
   title.textContent = p.name + ' · 总资产 ' + money(p.worth)
   strip.append(title)
+  const timing=document.createElement('div')
+  timing.textContent='房租 ×'+snapshot.mult+' · '+rentTiming(snapshot)+(p.treaties.length?' · 同盟 '+p.treaties.join('、'):'')
+  strip.append(timing)
+  if(p.slow||p.slowGuard){
+    const state=document.createElement('div')
+    state.textContent=p.slow?'乌龟限行还剩 '+p.slow+' 天':'乌龟冷却还剩 '+p.slowGuard+' 天'
+    strip.append(state)
+  }
+  if (M === MODES.std) {
+    const track = document.createElement('div')
+    track.textContent = '钱 '+money(p.cash)+' · 待还 '+money(p.debt)+ ' · 经过银行领 ' + money(snapshot.bankAward)
+    strip.append(track)
+  }
   for (const name of new Set(p.goods)) {
-    const row = document.createElement('div')
-    row.append(miniCard(name), '×' + p.goods.filter((n) => n === name).length + '　' + help[name])
+    const row=guideBox(guideCards().find(r=>r[0]===name))
+    row.querySelector('strong').textContent+=' ×'+p.goods.filter(n=>n===name).length
     strip.append(row)
   }
   if (!p.goods.length) strip.append(' 暂无手牌')
-  if (p.i === my) {
-    const code = document.createElement('button')
-    code.textContent = '查看换设备回座码'
-    code.onclick = (e) => {
-      e.stopPropagation()
-      code.textContent = seatCode
-      code.style.userSelect = 'all'
-    }
-    strip.append(code)
-  }
   strip.onclick = (e) => e.stopPropagation()
   strip.hidden = false
   strip.scrollTop = 0
 }
-function handFlight(name, start, end, delay = 0) {
+function handFlight(name, start, end, delay = 0, reveal = false, target) {
   const chip = miniCard(name)
   chip.classList.add('flying')
+  if (reveal) {
+    const back = document.createElement('span')
+    back.className = 'pokerBack'
+    chip.append(back)
+    for (const [side, angle] of [[back, 0], [chip.firstChild, -180]]) {
+      side.animate([0, 0, 180, 180].map((turn, i) => ({
+        transform: 'perspective(380px) rotateY(' + (angle + turn) + 'deg)',
+        offset: [0, 0.24, 0.5, 1][i],
+      })), { duration: 960, fill: 'both', delay })
+    }
+  }
   document.body.append(chip)
   const point = (x, y, s, a) => 'translate(' + x + 'px,' + y + 'px) rotate(' + a + 'deg) scale(' + s + ')'
   const anim = chip.animate(
     [
-      { transform: point(...start, 0.68, -12), opacity: 0.3 },
+      { transform: point(...start, reveal ? 0.94 : 0.68, -12), opacity: reveal ? 1 : 0.3 },
       {
         transform: point(
-          clamp((start[0] + end[0]) / 2 + 65, 40, innerWidth - 40),
-          Math.max(64, (start[1] + end[1]) / 2 - 42),
-          1.32,
+          reveal ? start[0] : clamp((start[0] + end[0]) / 2 + 65, 40, innerWidth - 40),
+          reveal ? innerHeight * 0.4 : Math.max(64, (start[1] + end[1]) / 2 - 42),
+          reveal ? 1.65 : 1.32,
           6,
         ),
         opacity: 1,
-        offset: 0.47,
+        offset: reveal ? 0.6 : 0.47,
       },
       { transform: point(...end, 0.7, 0), opacity: 0.75 },
     ],
-    { duration: 640, delay, easing: 'ease-in-out', fill: 'both' },
+    { duration: reveal ? 960 : 640, delay, easing: 'ease-in-out', fill: 'both' },
   )
+  if (target) {
+    const followSlot = () => {
+      if (!chip.isConnected || !target.isConnected) return
+      const r = target.getBoundingClientRect()
+      const x = r.left + r.width / 2, y = r.top + r.height / 2
+      if (x !== end[0] || y !== end[1]) {
+        end = [x, y]
+        const keys = anim.effect.getKeyframes()
+        keys.at(-1).transform = point(x, y, 0.7, 0)
+        anim.effect.setKeyframes(keys)
+      }
+      requestAnimationFrame(followSlot)
+    }
+    followSlot()
+  }
   anim.onfinish = () => chip.remove()
 }
 function hands(prev, h) {
@@ -145,8 +212,8 @@ function hands(prev, h) {
     const animateIn = (idx, origin, delay) => {
       const chip = slots[idx] || slots.at(-1)
       if (!chip) return
-      handFlight(after[idx], origin, center(chip), delay)
-      chip.animate([{ opacity: 0 }, { opacity: 0, offset: 0.78 }, { opacity: 1 }], { duration: delay + 680 })
+      handFlight(after[idx], origin, center(chip), delay, !steal, chip)
+      chip.animate([{ opacity: 0 }, { opacity: 0, offset: 0.78 }, { opacity: 1 }], { duration: delay + (steal ? 680 : 960) })
     }
     if (steal && steal.from === p.i) continue
     if (steal && steal.to === p.i) {
@@ -155,7 +222,11 @@ function hands(prev, h) {
       animateIn(after.length - 1, origin(steal.from, steal.slot), 210)
       drawn = used = true
     } else if (after.length > before.length) {
-      for (let i = before.length; i < after.length; i++) animateIn(i, src, (i - before.length) * 90)
+      const count = after.length - before.length
+      for (let j = 0; j < count; j++) {
+        const x = innerWidth / 2 + (j - (count - 1) / 2) * 110
+        animateIn(before.length + j, [x, src[1]], j * 90)
+      }
       drawn = true
     } else if (after.length < before.length) {
       const idx = before.findIndex((s, i) => s !== after[i])
@@ -168,27 +239,17 @@ function hands(prev, h) {
 }
 function updateClock() {
   if (!snapshot?.phase || !playing || !$('clock')) return
-  const m = snapshot,
-    remaining =
-      m.deadline == null
-        ? Infinity
-        : Math.max(0, Math.ceil(((m.deadline - (m.pausedAt ?? Date.now() + offset)) * m.speed) / 1000))
-  const text =
-    remaining === Infinity
-      ? '不限时'
-      : remaining === 0
-        ? '最后一圈'
-        : Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')
-  $('clock').textContent = text
-  $('clock').classList.toggle('urgent', remaining <= 300)
-  if (!lastFive && remaining <= 300 && remaining > 0 && m.phase.kind !== 'end') {
-    lastFive = true
+  const m=snapshot, remaining=m.duelRound?m.duelRound-m.round:Infinity
+  $('clock').textContent=m.duel?'决战 · 房租 ×'+m.mult+(m.raise==null?' 已封顶':''):m.duelRound?'离决战 '+remaining+' 天':'不限'
+  $('clock').classList.toggle('urgent', remaining<=3)
+  if (!warned && remaining<=3 && remaining>0 && m.phase.kind!=='end') {
+    warned = true
     store('night-city/warn/' + tableId, String(m.matchId))
-    statusText('最后 5 分钟，到点走完这一圈', 3600)
+    statusText('还有 '+remaining+' 天决战，前八天每天加开战前房租的一半。', 3600)
     sfx('warn')
   }
 }
-setInterval(updateClock, 200)
+
 function celebrate() {
   const el = $('end')
   for (let i = 0; i < 80; i++) {
@@ -215,10 +276,12 @@ function arrangeLabels() {
     .map((p) => ({ x: P[p.pos].x - 27, y: P[p.pos].y - 113, w: 54, h: 115 }))
   const hit = (a, b) =>
     a.x < b.x + b.w + 2 && a.x + a.w + 2 > b.x && a.y < b.y + b.h + 2 && a.y + a.h + 2 > b.y
-  for (const [i, o] of lots.entries()) {
+  const bank=i=>L[i]?.type==='bank'
+  for (const [i, o] of [...lots.entries()].sort(([a],[b])=>Number(bank(b))-Number(bank(a)))) {
     const { x, y } = P[i],
       height = o.n2.textContent ? 31 : 17
-    const box = { x: x - 29, y: y + 1, w: 58, h: height }
+    const w=Math.max(o.n1.getComputedTextLength(),o.n2.getComputedTextLength())+3
+    const box = { x:x-w/2, y:y+1, w, h:height }
     const offsets = [
       [0, 0],
       [0, 9],
@@ -232,176 +295,241 @@ function arrangeLabels() {
       [0, 32],
       [-36, 23],
       [36, 23],
+      ...(bank(i)?[[0,44],[0,58],[-70,28],[70,28],[0,-105]]:[]),
     ]
-    let found = false
-    for (const [dx, dy] of offsets) {
-      const candidate = { ...box, x: box.x + dx, y: box.y + dy }
-      if (
-        obstacles.some((b) => (b.i !== i || dy < 0) && hit(candidate, b)) ||
-        occupied.some((b) => hit(candidate, b))
-      )
-        continue
-      o.n.setAttribute('transform', 'translate(' + (x + dx) + ' ' + (y + dy) + ')')
-      occupied.push(candidate)
-      found = true
-      break
+    // Keep the name by its deed even when a taller building stands directly in front.
+    let best, penalty=Infinity
+    for (const [dx,dy] of offsets.concat([[-34,0],[34,0],[-44,9],[44,9],[-44,-16],[44,-16]])) {
+      const candidate={...box,x:box.x+dx,y:box.y+dy}
+      if(occupied.some(b=>hit(candidate,b)))continue
+      let score=Math.abs(dx)+Math.abs(dy)*1.5
+      for(const b of obstacles){
+        if((b.i===i && dy>=0)||!hit(candidate,b))continue
+        const overlap=(a,w,c,v)=>Math.max(0,Math.min(a+w,c+v)-Math.max(a,c))
+        score+=overlap(candidate.x,w,b.x,b.w)*overlap(candidate.y,height,b.y,b.h)/6
+      }
+      if(score<penalty){best={candidate,dx,dy};penalty=score}
+      if(!score)break
     }
-    o.n.style.visibility = found ? '' : 'hidden'
+    if(best){
+      o.n.setAttribute('transform','translate('+(x+best.dx)+' '+(y+best.dy)+')')
+      occupied.push(best.candidate)
+    }
+    o.n.style.visibility=best?'':'hidden'
   }
 }
-function routeInfo(t, path) {
+const rentTiming=s=>s.raise==null?'已封顶':'涨租还剩 '+s.raise+' 天'
+function routeInfo(t, path, funds) {
+  if(t.type==='bank')return '银行 +'+money(funds.reward)+'，利息 '+money(funds.interest)
+  if(t.type.startsWith('cash'))return '现金 +'+money(t.type==='cash5000'?snapshot.cashTile:10000*indexValue())
   if (!t.price) return t.name
   if (t.owner === my) return '自己的地'
-  if (t.owner < 0) return (pl[my].cash >= t.price ? '可买 ' : '不足 ') + money(t.price)
-  if (pl[my].shield || pl[my].allies.includes(pl[t.owner].name)) return '免租'
-  return (t.building ? '底租 ' : '付租 ') + money(t.type === 'util' ? utilMult(t) * path.length : rent(t))
+  if (t.owner < 0) return funds.balance >= t.price
+    ? '可买 '+money(t.price)+'，余 '+money(funds.balance-t.price)
+    : '不足 '+money(t.price)
+  if (pl[my].allies.includes(pl[t.owner].name)) return '免租'
+  const due=t.type==='util'?utilMult(t)*path.length:rent(t)
+  if(t.building==='大饭店')return '付 '+money(due)+' · 停1天'
+  if(t.building==='商业中心')return '付 '+money(due)+'～'+money(3*due)
+  return '付租 '+money(due)
 }
-const routeColors = ['#57bdff', '#ff9945']
+const routeColors = ['#65c2ff', '#ffab57', '#64e4c1', '#deb0ff', '#ff91ad']
+let guides=[]
+function alignGuides(){
+  const step=192
+  for(const g of guides){
+    const pts=g.ids.map(id=>toScreen(P[id].x,P[id].y))
+    const signature=pts.map(x=>x.map(Math.round)).join()
+    if(g.signature===signature)continue
+    g.signature=signature
+    let angle
+    const frames=[]
+    const add=(x,y,deg,scale,offset)=>frames.push({transform:'translate3d('+x+'px,'+y+'px,0) rotate('+deg+'deg) scale('+scale+')',offset})
+    const n=pts.length-1
+    for(let j=0;j<n;j++){
+      const [x,y]=pts[j],[u,v]=pts[j+1]
+      let a=Math.atan2(v-y,u-x)*180/Math.PI
+      if(angle!=null){
+        while(a-angle>180)a-=360
+        while(a-angle< -180)a+=360
+      }
+      const at=(p,k,q)=>add(x+(u-x)*p,y+(v-y)*p,a,k,(j+q)/n)
+      if(!j)at(0,0,0)
+      at(.16,1,.16)
+      at(.84,1,.84)
+      if(j===n-1)at(1,g.last?.88:0,1)
+      angle=a
+    }
+    g.anim?.cancel()
+    g.anim=g.arrow.animate(frames,{duration:n*step,fill:'both'})
+    g.anim.startTime=g.start+g.begin*step
+  }
+}
 let pins = []
 function alignPins() {
+  if (!pins.length) return
+  alignGuides()
   const boxes = []
-  const floor = $('dock').getBoundingClientRect().top - 32
-  const ceiling = phone ? $('tl').getBoundingClientRect().bottom + 3 : 70
-  for (const { el, pos } of pins) {
-    const [x, y] = toScreen(pos.x, pos.y)
-    const w = el.offsetWidth
-    const left = clamp(x - w / 2, 10, innerWidth - w - 10)
-    let top = clamp(y - 45, ceiling, floor)
-    for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
-      const ty = top + step * 30
-      if (
-        ty < ceiling ||
-        ty > floor ||
-        boxes.some((b) => Math.abs(ty - b.top) < 29 && left < b.right + 4 && left + w > b.left - 4)
-      )
-        continue
-      top = ty
+  const floor = $('dock').getBoundingClientRect().top - 40
+  const ceiling = phone ? $('tl').getBoundingClientRect().bottom + 4 : 70
+  const sizes = pins.map(({el})=>[el.offsetWidth,el.offsetHeight])
+  pins.forEach(({el,pos},i)=>{
+    const [x,y] = toScreen(pos.x,pos.y)
+    const [w,height] = sizes[i]
+    const left = clamp(x-w/2,8,innerWidth-w-8)
+    const bottom = floor+32-height
+    const below=pins.some(({pos:q})=>q.y<pos.y && Math.abs(q.x-pos.x)*innerWidth/cam.w<w && (pos.y-q.y)*innerHeight/cam.h<height+50)
+    const base = clamp(below ? y+21 : y-height-21,ceiling,bottom)
+    let top=base
+    for(const step of [0,1,-1,2,-2,3,-3,4,-4]){
+      const ty=base+step*(height+4)
+      if(ty<ceiling || ty>bottom || boxes.some(b=>Math.abs(ty-b.top)<height+3 && left<b.right+4 && left+w>b.left-4))continue
+      top=ty
       break
     }
-    el.style.transform = 'translate(' + left + 'px,' + top + 'px)'
-    boxes.push({ top, left, right: left + w })
-  }
+    el.style.transform='translate('+left+'px,'+top+'px)'
+    boxes.push({left,right:left+w,top})
+  })
 }
 function forkUI(h, reply) {
   const layer = $('gFork')
   layer.replaceChildren()
   $('pins').replaceChildren()
+  guides=[]
   pins = []
   document.body.classList.toggle('routing', !!h)
-  if (!h) return
-  const at = P[pl[turn].pos]
-  S(
-    'polygon',
-    { points: poly(dia()), transform: 'translate(' + at.x + ' ' + at.y + ')', class: 'homeGlow' },
-    layer,
-  )
-  const entries = h.paths
-    .map((path, i) => ({ path, i, pos: P[path.at(-1)] }))
-    .sort((a, b) => a.pos.x - b.pos.x || a.pos.y - b.pos.y)
+  $('btns').classList.toggle('optionsGrid', !!h && h.paths.length>2)
+  if (!h) {
+    $('board').unpauseAnimations()
+    return
+  }
+  $('board').pauseAnimations()
+  const at = pl[turn].pos
+  const entries = h.paths.map((path,i)=>({path,i,pos:P[path.at(-1)]}))
+    .sort((a,b)=>a.pos.x-b.pos.x || a.pos.y-b.pos.y)
   const buttons = [...$('btns').children]
-  // A long roll may cross several junctions. Keep both main branches and all legal destinations.
-  const multi = entries.length > 2
-  const split = entries[0].path.findIndex((v, j) => entries.some((e) => e.path[j] !== v))
-  const branches = [...new Set(entries.map((e) => e.path[split]))]
-  if (multi) branches.sort((a, b) => P[a].x - P[b].x || P[a].y - P[b].y)
-  const groups = multi
-    ? branches.map(() => {
-        const group = document.createElement('div')
-        group.className = 'branch'
-        $('btns').append(group)
-        return group
-      })
-    : []
-  entries.forEach(({ path, pos, i }, rank) => {
-    const side = multi ? branches.indexOf(path[split]) : rank
-    const color = routeColors[side],
-      t = L[path.at(-1)]
-    const pts = [at, ...path.map((j) => P[j])]
-    const g = S('g', { style: 'cursor:pointer' }, layer)
-    const shift = (side - 0.5) * 9
-    const d = pts.map((p, j) => (j ? 'L' : 'M') + p.x + ' ' + (p.y + shift)).join(' ')
-    const line = S(
-      'path',
-      {
-        d,
-        fill: 'none',
-        stroke: '#101a32',
-        'stroke-width': 13,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-      },
-      g,
-    )
-    S(
-      'path',
-      {
-        d,
-        fill: 'none',
-        stroke: color,
-        'stroke-width': 5,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-      },
-      g,
-    )
-    const len = line.getTotalLength()
-    for (let u = 22; u < len - 5; u += 32) {
-      const chevron = S(
-        'path',
-        {
-          d: 'M-7 -8L3 0L-7 8',
-          stroke: color,
-          fill: 'none',
-          'stroke-width': 6,
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-        },
-        g,
-      )
-      const m = S(
-        'animateMotion',
-        {
-          dur: '1.1s',
-          path: d,
-          rotate: 'auto',
-          keyPoints: Math.max(0, u - 28) / len + ';' + u / len,
-          keyTimes: '0;1',
-          calcMode: 'linear',
-          repeatCount: 'indefinite',
-        },
-        chevron,
-      )
-      m.beginElement()
+  const multi = entries.length>2
+  const tiles = new Map(), edges = new Map()
+  entries.forEach(({path},rank)=>{
+    let last = at
+    for (const id of path) {
+      if (!tiles.has(id)) tiles.set(id,new Set())
+      tiles.get(id).add(rank)
+      if (!edges.has(last)) edges.set(last,new Set())
+      edges.get(last).add(id)
+      last=id
     }
-    const b = buttons[i],
-      info = routeInfo(t, path)
-    b.className = 'btn route'
-    b.style.background = color
-    b.style.color = '#0b172a'
-    const dir = (side ? '→' : '←') + (multi ? ' ' + (rank + 1) : '')
-    b.textContent = dir + ' ' + t.name
-    const small = document.createElement('small')
-    small.textContent = info
-    b.append(small)
-    const container = multi ? groups[side] : $('btns')
-    container.append(b)
-    const pin = document.createElement('button')
-    pin.textContent = (multi ? rank + 1 + ' · ' : '') + info
-    pin.style.borderColor = color
-    pin.style.color = color
+  })
+  const choose = rank => e=>{
+    e.stopPropagation()
+    if (snapshot.phase===h) reply(h.fork[entries[rank].i])
+  }
+  const moveTo = id => 'translate('+P[id].x+' '+P[id].y+')'
+  S('polygon',{points:poly(dia()),transform:moveTo(at),class:'homeGlow'},layer)
+  for (const [id,ranks] of tiles){
+    const rank=[...ranks][0]
+    const marker=S('polygon',{points:poly(dia(2)),transform:moveTo(id),fill:'transparent'},layer)
+    if(ranks.size===1){marker.style.cursor='pointer';marker.onclick=choose(rank)}
+  }
+  for(const [from,targets] of edges)for(const to of targets){
+    const lanes=tiles.get(to)
+    S('line',{x1:P[from].x,y1:P[from].y,x2:P[to].x,y2:P[to].y,
+      stroke:lanes.size===1?routeColors[[...lanes][0]]:'#eef6ff','stroke-opacity':.45,
+      'stroke-width':3,'stroke-linecap':'round','stroke-dasharray':'1 12','pointer-events':'none'},layer)
+  }
+  const start=document.timeline.currentTime+340
+  const shapes=new Map()
+  entries.forEach(({path},rank)=>{
+    let i=0
+    while(i<path.length){
+      const group=tiles.get(path[i]), begin=i
+      while(i<path.length&&tiles.get(path[i]).size===group.size)i++
+      const key=path.slice(begin,i).join('.')
+      if(shapes.has(key))continue
+      shapes.set(key,true)
+      const color=group.size===1?routeColors[rank]:'#d2e6ff'
+      const arrow=document.createElement('div')
+      arrow.className='guideArrow'
+      arrow.innerHTML='<svg viewBox="-30 -24 60 48"><path fill="'+color+'" d="M-15 -2H5L-2 -10H4L15 0 4 10H-2L5 2H-15Z"/></svg>'
+      $('pins').append(arrow)
+      guides.push({arrow,start,begin,end:i,ids:[begin?path[begin-1]:at,...path.slice(begin,i)],last:i===path.length})
+    }
+  })
+  entries.forEach(({path,pos,i},rank)=>{
+    const t=L[path.at(-1)], b=buttons[i], color=routeColors[rank]
+    const label=(multi ? (rank+1)+' · ' : '')+t.name
+    const info=routeInfo(t,path,h.funds[i])
+    const note=(path.length<h.steps?'路障 · '+path.length+'步 ':'')+(info===t.name?'':info)
+    b.className='btn route'
+    b.style.background=color
+    b.style.color='#0b172a'
+    b.textContent=label
+    if(note){
+      const small=document.createElement('small')
+      small.textContent=note
+      b.append(small)
+    }
+    $('btns').append(b)
+    const pin=document.createElement('button')
+    pin.textContent=label
+    if(note){
+      const text=document.createElement('small')
+      text.textContent=note
+      pin.append(text)
+    }
+    pin.style.borderColor=color
+    pin.style.color=color
     $('pins').append(pin)
-    pins.push({ el: pin, pos })
-    pin.onclick = g.onclick = (e) => {
-      e.stopPropagation()
-      reply(h.fork[i])
-    }
+    pins.push({el:pin,pos})
+    pin.onclick=choose(rank)
   })
   alignPins()
 }
+function bankFlight(h) {
+  if(h.payout){
+    const o=lots[h.bankAt]
+    o.b.animate([{filter:'brightness(1)'},{filter:'brightness(1.8) drop-shadow(0 0 14px #ffde62)'},{filter:'brightness(1)'}],1000)
+    const label=fxText(o.b,'+'+money(h.payout),-82,'#ffea91',21)
+    label.setAttribute('x',82)
+    label.animate([{transform:'translateY(0)'},{transform:'translateY(-27px)',opacity:1,offset:.82},{transform:'translateY(-35px)',opacity:0}],1070).onfinish=()=>label.remove()
+  }
+  const dest = pl[turn].card.querySelector('.m').getBoundingClientRect()
+  const coins = Array.from({ length: 7 }, () => {
+    const el = document.createElement('span')
+    el.className = 'coin bankCoin'
+    document.body.append(el)
+    return el
+  })
+  function frame() {
+    const t = (Date.now() + offset - h.start) / (h.end - h.start)
+    if (snapshot.phase !== h || t >= 1) return coins.forEach(el => el.remove())
+    const [x, y] = toScreen(P[h.bankAt].x, P[h.bankAt].y - 22)
+    coins.forEach((el, i) => {
+      const u = clamp((t - 0.08 - i * 0.046) / 0.6, 0, 1)
+      const arc = Math.sin(u * Math.PI)
+      const left = x + (dest.left + dest.width / 2 - x) * u + arc * (i - 3) * 9
+      const top = y + (dest.top + dest.height / 2 - y) * u - arc * 46
+      el.style.transform = 'translate(' + left + 'px,' + top + 'px) scale(' + (0.55 + arc * 0.6) + ')'
+      el.style.opacity = Math.min(1, arc * 6)
+    })
+    requestAnimationFrame(frame)
+  }
+  frame()
+}
 function playPhase(h, prev) {
   if (!prev?.players || prev.phase?.id === h.id) return
+  if(h.facility==='hospital'){
+    const car=fxGroup($('scene'),'<path d="M-35 -6v-33h46v9h13l12 15v9z" fill="#fff7dd" stroke="#243141" stroke-width="2"/><path fill="#eb454a" d="M-16 -34h6v6h6v6h-6v6h-6v-6h-6v-6h6zM-6 -44h10v5H-6z"/><path d="M14 -27h8l8 11H14z" fill="#4a9dc3"/><circle cx="-20" cy="-6" r="7" fill="#28324b"/><circle cx="22" cy="-6" r="7" fill="#28324b"/>')
+    fxMove(car,P[h.zoom].x-56,P[h.zoom].y+2)
+    car.animate([{translate:'-100px 0',opacity:0},{translate:'0 0',opacity:1,offset:.42},{translate:'0 0',opacity:1,offset:.84},{translate:'0 0',opacity:0}],1360)
+  }
+  if (h.bankAt != null) {
+    bankFlight(h)
+    sfx('earn', .7)
+    return
+  }
   const cue = {
-    rent: 'pay',
+
     monster: 'monster',
     sell: 'sell',
     frame: 'siren',
@@ -411,6 +539,8 @@ function playPhase(h, prev) {
     pardon: 'draw',
     coup: 'build',
   }[h.scene]
+  if(h.scene==='build')sfx('build',.36,.74)
+  if(h.scene==='visit'){sfx('tap',.25,.7);sfx('wood',.38,.55)}
   if (cue) sfx(cue, h.scene === 'monster' ? 0.55 : 0)
   if (h.kind === 'dice') {
     const elapsed = (Date.now() + offset - h.start) / 1000
@@ -423,7 +553,15 @@ function playPhase(h, prev) {
     sfx('fall', 0.06, 0.65)
     sfx('broke', 1.25, 0.87)
   }
-  if (h.scene === 'rent') sfx('earn', h.large ? 1.1 : 0.71, 0.75)
+  if (h.scene === 'rent' && h.amt) {
+    const cueAt=(part,key,volume=1)=>{
+      const wait=h.start+(h.end-h.start)*part-Date.now()-offset
+      if(wait>0)setTimeout(()=>{if(snapshot.phase===h)sfx(key,0,volume)},wait)
+    }
+    cueAt(.20,'pay')
+    if(Math.abs(h.amt)>=100000)cueAt(.39,'pay',.66)
+    cueAt(.55,'earn',h.large?.95:.75)
+  }
   if (['redirect', 'revenge', 'arrest'].includes(h.scene)) sfx('cuff', h.scene === 'redirect' ? 1.86 : 1.08)
   if (h.kind === 'walk')
     h.path.forEach((_, i) => sfx('step', ((i + 0.52) * (h.end - h.start)) / 1000 / h.path.length, 0.68))
@@ -437,4 +575,220 @@ function playPhase(h, prev) {
     else if (pl.some((p) => p.cash < prev.players[p.i].cash)) sfx('pay')
     else if (pl.some((p) => p.cash > prev.players[p.i].cash)) sfx('earn')
   }
+}
+
+// Illustrated field guide. Only illustrations in the viewport run.
+const illustrated=new IntersectionObserver(entries=>{
+  for(const e of entries){e.target.classList.toggle('visibleArt',e.isIntersecting);if(!e.target.isConnected)illustrated.unobserve(e.target)}
+})
+function sketch(key,level){
+  const root=document.createElement('span')
+  root.className='sketch'
+  const svg=S('svg',{viewBox:'0 0 180 92','aria-hidden':true},root)
+  const group=(x,y,k=1,cls='')=>{
+    const node=S('g',{transform:'translate('+x+' '+y+') scale('+k+')'},svg)
+    return S('g',{class:cls},node)
+  }
+  const actor=(x,i=0,cls='')=>{group(x,78,.76,cls).innerHTML=figure(pl[i].look)}
+  const word=(x,y,text,color='#ffdf86',cls='')=>{const el=S('text',{x,y,fill:color,'text-anchor':'middle',class:cls,style:'font:bold 16px var(--disp);paint-order:stroke;stroke:#16203a;stroke-width:3px'},svg);el.textContent=text}
+  const house=(x,n,cls='',k=.65)=>building(group(x,74,k,cls),{...L.find(t=>t.type==='prop'),level:n,owner:0})
+  const cash=(x,cls='')=>special(group(x,64,.8,cls),{type:'cash5000'})
+  const icon=(x,name,k=1,cls='')=>{
+    const g=group(x,20,k,cls)
+    g.setAttribute('fill','none');g.setAttribute('stroke','#17223f');g.setAttribute('stroke-width',2);g.innerHTML=symbols[name]
+  }
+  S('ellipse',{cx:95,cy:76,rx:76,ry:9,fill:'#101931'},svg)
+  if(G.cards[key]){
+    const face=miniCard(key)
+    root.append(face)
+  }
+  if(level!=null)house(92,level,'riseArt',.68)
+  else if(key.startsWith('tile:'))special(group(90,75,.83,'floatArt'),L.find(t=>t.type===key.slice(5)))
+  else switch(key){
+    case '先后手':
+      group(52,79,.72).innerHTML=figure(7)
+      group(126,79,.72).innerHTML=figure(0)
+      word(52,20,'1');word(126,20,'2')
+      break
+    case '掷骰子':actor(47);icon(89,'遥控骰子',1.65,'floatArt');break
+    case '买地':actor(44);house(126,0);cash(60,'passArt');break
+    case '盖楼':case '大饭店':case '商业中心':
+      house(105,3,'riseArt');if(key==='大饭店'){actor(43);word(43,84,'住店')}else if(key==='商业中心'){cash(42,'floatArt');word(42,84,'转盘')}else actor(43);break
+    case '拆迁队':case '怪兽':house(134,1);house(134,3,'fallArt');if(key==='怪兽')icon(66,key,1.37,'floatArt');else word(48,48,'−1');break
+    case '获胜':actor(91);S('path',{d:'M73 15L68 1 82 8 90 0 99 8 112 1 107 15Z',fill:'#ffce59',class:'floatArt'},svg);break
+    case '乌龟':case '路障':case '转向':
+      for(const x of [78,111,144])S('path',{d:'M'+x+' 66l17 9-17 9-17-9z',fill:'#53749a'},svg)
+      actor(key==='转向'?111:76,0,key==='转向'?'backArt':'stepArt')
+      icon(132,key,1.1);break
+    case '免罪':case '陷害':case '复仇':
+      actor(82);constable(group(142,78,.72,'backArt'))
+      if(key==='免罪')S('path',{d:'M115 17v61',stroke:'#f45c67','stroke-width':6},svg)
+      else {cuffs(group(110,60,.65),28);if(key==='复仇')actor(154,1)}
+      break
+    case '免租':case '政变':house(139,2);cash(85,'floatArt')
+      if(key==='免租')S('path',{d:'M65 65l40-40',stroke:'#f15967','stroke-width':6},svg)
+      else word(87,83,'×2');break
+    case '遥控骰子':actor(86);word(136,51,'1–'+G.remote,'#89eff1','floatArt');break
+    case '商店':case '抢夺':actor(75);actor(154,1);icon(121,'免租',.85,'backArt');break
+    case '同盟':case '均贫':actor(83);actor(149,1);word(116,53,key==='均贫'?'＝':'＋','#90ebbe','floatArt');break
+    case '嫁祸':case '收租':actor(68);actor(149,1);cash(70,'passArt');break
+    case '决战':actor(51);actor(130,1);word(90,50,'决战');break
+    case '涨租':
+      for(let i=0;i<4;i++)S('rect',{x:26+i*34,y:61-i*15,width:26,height:16+i*15,rx:4,fill:['#7198ff','#88d6dd','#ffcc64','#ff9275'][i],class:'riseArt'},svg)
+      break
+    case '变卖':house(57,3,'fallArt');cash(126,'floatArt');break
+    default:actor(47);special(group(130,73,.83),{type:'bank'});cash(50,'passArt')
+  }
+  illustrated.observe(root)
+  return root
+}
+function guideCards(){
+  const brief=['前方设障，遇到就停','每天只走一格','沿原路掉头','拿走对方一张牌','免租也免住宿','挡住一次入狱','自己选步数','让别人替你承担','拉陷害者一起坐牢','结盟后互不收租','两人现金平分','强购脚下地产','送对手进监狱','踩平一块地的楼']
+  const detail={
+    乌龟:'持续'+G.slow+'天，再冷却'+G.guard+'天，所有人都不能追加。',
+    遥控骰子:'任选 1 至 '+G.remote+' 步，当天不受乌龟限制。',
+    嫁祸:'入狱、罚款满 '+money(G.fine)+' 或租金满 '+money(snapshot.highRent)+' 可转。转给房东实付零。',
+    同盟:'含当天共 '+G.alliance+' 天。陷害盟友立即解盟。',
+    陷害:'坐牢 '+G.stay+' 天，可免罪、嫁祸或复仇。',
+    政变:'付当天地价和各层重建费合计的两倍，免本次租金，现金不足不能用。'
+  }
+  return Object.entries(G.cards).map(([name,[price,weight]],i)=>[name,brief[i],(detail[name]||help[name])+'　'+weight+'% · '+money(name==='免租' && snapshot.mode==='std'?G.freeShanghai:price*snapshot.shopScale)])
+}
+function guidePages(){
+  const std=M===MODES.std,s=snapshot
+  const tiles={bank:['银行','经过领 '+money(s.bankAward),'停下另加现金一成，最多 '+money(G.interest*s.index)+'。出生、换位不领。'],
+    start:['起点','经过领 '+money(s.bonus),'停下也领，出生不发。'],
+    minigame:['机会','当场翻牌结算',std?Object.entries(G.shanghaiEvents).map(([name,pct])=>name+' '+pct+'%').join('，')+'。抽卡可留一张道具卡。':'可能得钱、付罚款、拆楼或补贴末位。'],
+    news:['新闻','全城一起看结果','可能发红包或让首富补税。'],
+    jail:['监狱','停在这里是探监','探监不罚停。'+(std?'服刑结束自动回路口。':'')],
+    gotojail:['进监狱','送到监狱停一天','免罪可挡，也可嫁祸。'],
+    hospital:['医院','休息一天','付 '+money(s.index*G.fee)+'，期满自动回路口。住院和坐牢照收租。'],
+    cash5000:['现金','领取 '+money(s.cashTile),'停下才领，金额随物价变动。'],
+    cash10000:['现金','领取 '+money(s.index*10000),'停下才领，金额随物价变动。'],
+    shop:['商店','随机上架 '+G.stock+' 张','与抽卡概率相同，可重复。点卡看图，确认才买。'],
+    magic:['魔法屋','随机换位','互换位置，不触发经过奖励。'],
+    rail:['铁路','多买多收','每多一条铁路，租金翻倍。'],
+    util:['公用事业','按骰子点数计租','两家都买下会提高租金。'],
+    tax:['税格','按格子金额交税','两处税额不同，按当前倍率计算。']}
+  tiles.chance=tiles.minigame
+  for(const n of [2,3])tiles['card'+n]=['抽卡','抽 '+n+' 张留着用','只有停下才抽。开局空手，手牌不限。']
+  const floors=std?G.street:G.quick
+  const buildings=std?[['商业中心','转盘决定租金','各级底租倍数 '+G.mall.slice(1).join('、')+'，转盘再乘 1～3。'],['大饭店','固定租金，停一天','各级倍数 '+G.hotel.slice(1).join('、')+'。只收一次。']]:[]
+  return [
+    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是每日行动顺序，换位不换顺序。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'上海没有起点，经过银行领钱。':'经过起点领钱。')],['买地','踩到空地可以买','放弃就留空，不拍卖。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'同主同街相邻的地合收。':'凑齐同组，租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
+    [...guideCards(),['拆迁队','拆掉一层楼','这是机会事件，当场拆除租金最高的楼的一层。']],
+    Object.entries(tiles).filter(([k])=>L.some(t=>t.type===k)).map(([k,row])=>[...row,'tile:'+k]),
+    [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),'基础租金 ×'+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'当前价格')+'退一半。超时尽量少损失本金。']],
+    [['决战',s.duelRound?'第 '+s.duelRound+' 天开始':'本局不限','每人走一次算一天。进入决战后房租逐步上涨。'],
+      ['涨租','前八天每天加开战前的一半','首日 1.5 倍，第八天 5 倍。'+(s.rentInterval?'之后每'+(s.rentInterval===1?'天':'两天')+'涨 '+Math.round((s.growth-1)*100)+'%，上限 '+s.lateCap+' 倍。':'之后不再涨租。')],
+      ['变卖','不够就卖楼卖地','可挑先卖哪处，付不起就出局。'],
+      ...(std?[['贷款','决战前可救急','累计上限 '+money(s.creditLimit)+'，每次收租拿四分之一还。']]:[]),
+      ['获胜','剩一人获胜','其他人按出局先后倒排。']]
+  ]
+}
+function guideBox(row,open=false){
+  const [name,short,detail,key=name,n]=row
+  const b=document.createElement('button')
+  b.className='guideBox'
+  b.append(sketch(key,n))
+  for(const [tag,text] of [['strong',name],['span',short],['small',detail]]){
+    const e=document.createElement(tag);e.textContent=text;b.append(e)
+  }
+  b.lastChild.hidden=!open
+  b.onclick=e=>{e.stopPropagation();b.lastChild.hidden=!b.lastChild.hidden}
+  return b
+}
+function openBook(page=0){
+  const panel=$('rules')
+  panel.hidden=false
+  panel.querySelectorAll('.sketch').forEach(el=>illustrated.unobserve(el))
+  const tabs=panel.querySelector('nav'),grid=panel.querySelector('section')
+  tabs.replaceChildren();grid.replaceChildren()
+  ;['怎么玩','卡片','格子','盖楼','决战'].forEach((name,i)=>{
+    const b=document.createElement('button');b.textContent=name;b.classList.toggle('selected',i===page)
+    b.onclick=()=>openBook(i);tabs.append(b)
+  })
+  for(const row of guidePages()[page])grid.append(guideBox(row))
+  grid.classList.toggle('steps',!page)
+  panel.scrollTop=0
+}
+
+let lineupFrame,openingSound
+function clearLineup(){
+  const root=$('lineup')
+  if(root.hidden)return
+  cancelAnimationFrame(lineupFrame)
+  root.hidden=true
+  root.replaceChildren()
+  document.body.classList.remove('starting')
+}
+function drawLineup(h){
+  const root=$('lineup'),ranked=h.kind==='lineup'
+  cancelAnimationFrame(lineupFrame)
+  root.hidden=false
+  document.body.classList.add('starting')
+  root.style.setProperty('--count',pl.length<=4?pl.length:Math.ceil(pl.length/2))
+  if(root.dataset.match!==String(snapshot.matchId)){
+    root.replaceChildren()
+    root.dataset.match=snapshot.matchId
+  }
+  if(!root.childElementCount)for(const p of pl){
+    const el=document.createElement('div')
+    el.className='starter'
+    el.style.setProperty('--c',p.c)
+    el.innerHTML='<div class="pair"></div><strong></strong>'+bigFigure(p.look)+'<b></b>'
+    for(const cube of cubes)el.firstChild.append(cube.cloneNode(true))
+    root.append(el)
+  }
+  const rolling=[]
+  for(const p of pl){
+    const node=root.children[p.i],rank=snapshot.turnOrder.indexOf(p.i)+1
+    node.lastChild.textContent=p.i===my?'你':p.name
+    const roll=h.rolls[p.i],active=h.active?.includes(p.i)
+    node.style.order=rank
+    node.classList.toggle('locked',!active&&!ranked)
+    const pair=node.firstChild,label=node.querySelector('strong')
+    pair.hidden=!roll||ranked
+    if(ranked||!active){
+      pair.hidden=true
+      label.textContent=rank
+      label.className='number'
+    }else if(!roll){
+      label.className=''
+      label.textContent='待掷'
+    }else{
+      label.className=''
+      const sum=roll.dice[0]+roll.dice[1]
+      rolling.push({pair,label,roll,sum})
+    }
+  }
+  const sound=snapshot.matchId+'-'+h.attempt
+  if(rolling.length && openingSound!==sound){
+    openingSound=sound
+    if(Date.now()+offset-rolling[0].roll.at<260)sfx('roll',.06,.48,diceSample(h,0))
+  }
+  function frame(){
+    let busy=false
+    for(const {pair,label,roll,sum} of rolling){
+      const t=clamp((Date.now()+offset-roll.at)*snapshot.speed/505,0,1)
+      const time=.33+1.17*t
+      const flat=clamp((time-1.31)/.19,0,1)
+      busy ||= t<1
+      label.textContent=t===1?sum+' 点':''
+      for(let i=0;i<2;i++){
+        const cube=pair.children[i],side=i?1:-1
+        const beats=contacts[i],elapsed=time-diceImpact[i]
+        const drift=clamp(elapsed/.6,0,1)
+        const rot=diceRotation(roll.dice[i],i,time,.33,diceImpact[i]+beats.at(-1),drift,0,flat)
+        const j=beats.findIndex(v=>v>elapsed)
+        const u=j>0?(elapsed-beats[j-1])/(beats[j]-beats[j-1]):0
+        const lift=elapsed<0?18*Math.sin(Math.PI*t*4):4*u*(1-u)*[0,8,4,2,1,.5,.3,.1][j<0?0:j]
+        cube.style.transform='translate('+side*(14+6*Math.sin(Math.PI*t))+'px,'+(-lift)+'px) scale(.43) '+rot.toString()
+        cube.classList.toggle('flat',t===1)
+        cube.dataset.face=roll.dice[i]
+      }
+    }
+    if(busy)lineupFrame=requestAnimationFrame(frame)
+  }
+  frame()
 }

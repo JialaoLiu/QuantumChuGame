@@ -21,7 +21,7 @@ const items = {
 }
 export const deck = Object.keys(items)
 const priceOf = (k) => [800, 1500, 3000, 5000][tier(k)]
-const tier = (k) => (deck.indexOf(k) < 6 ? 0 : deck.indexOf(k) < 11 ? 1 : k === 'monster' ? 3 : 2)
+const tier = (k) => (k==='revenge' || deck.indexOf(k) < 6 ? 0 : deck.indexOf(k) < 11 ? 1 : k === 'monster' ? 3 : 2)
 export const weights = {
   monster: 2,
   equal: 2,
@@ -38,40 +38,155 @@ export const weights = {
   reverse: 9,
   slow: 8,
 }
+export const shanghaiEvents = {
+  抽卡:20, 住院:20, 坐牢:8, 横财:16, 罚单:12, 拆迁队:12, 劫富济贫:12,
+}
+const chancePool=Object.entries(shanghaiEvents).flatMap(([key,count])=>Array(count).fill(key))
+const reasons = {
+  坐牢: [
+    '没扶老奶奶过马路',
+    '买蜜雪冰城不买星巴克',
+    '穿睡衣逛恒隆广场',
+    '跟弄堂爷叔下棋悔棋三次',
+    '在静安寺求暴富不给香火钱',
+    '点一杯美式在咖啡店坐8小时',
+    '在法餐厅问有没有老干妈',
+    '在相亲角给自己贴简历',
+    '在爱马仕门口问有没有拼单',
+    '穿拖鞋去喝下午茶',
+    '在西餐厅用筷子吃牛排',
+    '给老板的咖啡换成速溶',
+    '在静安寺门口卖盗版平安符',
+    '在健身房只洗澡不健身',
+    '偷吃邻居腊肉',
+    '带丈母娘吃沙县小吃',
+    '在迪士尼冒充米老鼠收合影费',
+  ],
+  罚单: [
+    '共享单车停到别人家大厅',
+    '偷开邻居老奶奶的电动轮椅',
+    '被上海人听出浙江口音',
+    '当着上海人的面说浦东是乡下',
+    '喝咖啡没拍照直接喝',
+    '在安福路穿得太普通影响街拍',
+    '住在昆山说自己是上海人',
+    '喝完蜜雪冰城把杯子扔在星巴克',
+    '带茶叶蛋进米其林餐厅',
+    '在咖啡店点豆浆',
+    '遛狗没给狗穿衣服',
+    '在武康路骑车没有松弛感',
+    '说上海话只会一句侬好',
+    '在弄堂晒被子挡了阿姨的太阳',
+    '拿咖啡杯装白开水假装上班',
+    '在外滩放风筝缠住东方明珠',
+    '朋友圈定位陆家嘴其实在松江',
+    '去进口超市只试吃不买',
+  ],
+  住院: [
+    '看到一杯咖啡58块犯高血压',
+    '地铁上装睡不让座落枕',
+    '在网红店排队3小时站到腿抽筋',
+    '听爷叔讲股票犯高血压',
+    '去city walk崴脚',
+    '听到隔壁拆迁拿了八套房气晕',
+    '在安福路假装被街拍笑到脸僵',
+    '喝中药拿铁喝出内伤',
+    '点了一份上海菜甜到血糖爆表',
+    '在地铁上跟阿姨抢座被包砸',
+    '被相亲角阿姨问有没有房胸口痛',
+    '在陆家嘴抬头看楼扭到脖子',
+    '给咖啡拍照拍到手腕扭伤',
+    '健身房只拍照没热身拉伤',
+  ],
+}
+function shuffled(lines, previous) {
+  const stack = [...lines]
+  for (let i=stack.length-1;i>0;i--) {
+    const j=randomInt(i+1)
+    ;[stack[i],stack[j]]=[stack[j],stack[i]]
+  }
+  if (stack.at(-1)===previous) stack.reverse()
+  return stack
+}
+export const guideData={
+  shanghaiEvents,
+  cards:Object.fromEntries(deck.map(k=>[items[k],[priceOf(k),weights[k]]])),
+  hotel:[.5,.8,1.9,3.6,6,9],mall:[.5,.5,1.25,2.5,4.25,6.5],
+  street:[.5,1,1.75,3,5,8],quick:[.3,.9,1.8,3,4.5],
+  step:.5,cap:5,lateCap:80,freeShanghai:1500,stock:4,fine:750,slow:2,guard:2,remote:12,
+  stay:2,alliance:3,interest:1500,fee:500,maxRent:9000000
+}
 export const bag = deck.flatMap((k) => Array(weights[k]).fill(k))
 export const draw = () => sample(bag)
-const spend = (p, k) => p.items.splice(p.items.indexOf(k), 1)
+const spend = (p, k) => {
+  const slot = p.items.indexOf(k)
+  if (slot < 0) throw Error('Missing card: ' + k)
+  p.items.splice(slot, 1)
+}
 const label = (t) => t.name + '·' + (t.i + 1) + '号' + (t.level ? ' ' + t.level + '级' : '')
 
 const ownable = ['prop', 'big', 'rail', 'util']
 
 // A game owns the ledger, map, random draws and a single pending decision.
 // The transport may only identify a seat and submit one of the offered values.
+export const funds = [20000,40000,60000]
+const presets = {
+  std:[[40,75,120],[35,80,135],[35,75,115],[30,55,84],[25,48,69],[20,40,58],[18,35,50]],
+  fast:[[57,96,132],[36,62,84],[32,45,62],[24,35,48],[20,29,40],[17,24,33],[14,21,29]],
+}
+export const choices = (mode,n) => [...presets[mode][Math.max(2,n)-2],0]
+export const defaultLimit = (mode,n) => choices(mode,n)[mode==='std'?2:0]
+export const limits = Object.fromEntries(Object.entries(presets).map(([k,v])=>[k,[0,...v.flat()]]))
+
+export function showdownRules(mode,count,day) {
+  const longer=mode==='fast' && day>defaultLimit(mode,count)
+  const accelerated=longer || (mode==='std' && count===8)
+  return {
+    rentInterval:mode==='fast' ? (longer?1:2) : count===2?0:count>=6 && count<8?2:1,
+    lateCap:accelerated?300:guideData.lateCap,
+    growth:accelerated?1.75:1.5,
+  }
+}
+
 export class Game {
   constructor(mode, names, io) {
     this.mode = mode
     this.io = io
-    const m = (this.m = MODES[mode])
+    this.duelRound = limits[mode].includes(io.duelRound) ? io.duelRound : defaultLimit(mode, names.length)
+    const base = MODES[mode]
+    const stretch = mode==='fast' && this.duelRound && (this.duelRound>defaultLimit(mode,names.length)||names.length<=3)
+    const step=stretch?this.duelRound/8:Math.min(4,14/names.length)
+    const m = this.m = mode === 'fast' ? {
+      ...base,
+      steps: base.steps.map(([,rent,income],i) => [1 + Math.round(i * step),stretch ? Math.round(income * (1+i*(names.length===2 ? .015:.04))) : rent,income]),
+    } : base
     this.std = mode === 'std'
+    Object.assign(this,showdownRules(mode,names.length,this.duelRound))
+    if (this.std) {
+      this.reasonDecks = new Map(Object.entries(reasons).map(([key,lines])=>[key,shuffled(lines)]))
+      this.usedSpecials = new Set()
+      this.recentRent = new Set()
+    }
     this.treaties = new Map()
     this.every = m.every
     this.round = m.round
+    this.turnOrder = names.map((_,i)=>i)
     this.turn = this.final = this.boom = 0
     this.seq = this.matchId = randomInt(1, 2 ** 40)
 
     this.log = []
     this.eliminations = 0
-    this.minutes = [0, 30, 60].includes(io.minutes) ? io.minutes : 60
+
     this.speed = io.rate || 1
-    this.deadline = this.minutes ? Date.now() + (60000 * this.minutes) / this.speed : null
     this.players = names.map((name, i) => ({
       i,
       name,
       pos: this.std ? 11 : 0,
       from: this.std ? 10 : 39,
 
-      slow: 0,
-      cash: m.cash,
+      slow: 0, slowGuard: 0,
+      cash: this.std && funds.includes(io.opening) ? io.opening : !this.std && names.length>=7 ? 12000 : m.cash,
+      debt: 0, borrowed: 0,
       items: [],
       out: false,
       skip: false,
@@ -91,45 +206,88 @@ export class Game {
   get alive() {
     return this.players.filter((p) => !p.out)
   }
-  get mult() {
-    if (this.std) return 1 + Math.floor((this.round - 1) / this.every)
-    let n = 1
-    for (const [round, k] of this.m.steps) if (this.round >= round) n = k
-    if (this.final) n *= 2 ** (1 + Math.floor((this.round - this.final) / this.m.every))
-    return this.round <= this.boom ? n * 2 : n
+  get tier() {
+    return this.m.steps.findLast(([start]) => start <= this.round)
   }
-  // rounds until the next rent increase
+  get market() {
+    return this.std ? 1 : this.tier[2] + 24 * Math.max(0, Math.floor((this.round - this.m.steps.at(-1)[0]) / this.every))
+  }
+  cardPrice(k) {
+    if(this.std && k==='free')return guideData.freeShanghai
+    return priceOf(k) * (this.std ? 1 : Math.ceil(Math.sqrt(this.market)))
+  }
+  get duel() {
+    return this.final ? this.round - this.final + 1 : 0
+  }
+  get creditLimit() { return this.players.length >= 7 ? 40000 : this.players.length <= 4 ? 150000 : 100000 }
+  get showdownFactor() {
+    if(!this.rentInterval || this.duel<=8)return Math.min(guideData.cap,1+guideData.step*this.duel)
+    const raises=Math.floor((this.duel-8)/this.rentInterval)
+    return Math.min(this.lateCap,guideData.cap*this.growth**raises)
+  }
+  get mult() {
+    if(this.duel)return Math.round(this.baseRent*this.showdownFactor*100)/100
+    return this.regularRent
+  }
+  get regularRent() {
+    return this.rentAt(this.round)
+  }
+  rentAt(day) {
+    if (this.std) return 1 + Math.floor((day - 1) / this.every)
+    const last = this.m.steps.at(-1)[0]
+    const tier = this.m.steps.findLast(([start]) => start <= day)
+    const n = tier[1] * 2 ** Math.max(0, Math.floor((day-last) / this.every))
+    return Math.min(300, day <= this.boom ? n * 2 : n)
+  }
   get raise() {
-    if (this.std) return this.every - ((this.round - 1) % this.every)
-    const step = this.m.steps.find((s) => s[0] > this.round),
-      a = step ? step[0] - this.round : Infinity,
-      b = this.final ? this.m.every - ((this.round - this.final) % this.m.every) : Infinity
-    return Math.min(a, b, 999)
+    if (this.final) {
+      if(this.duel<8)return 1
+      if(!this.rentInterval || this.showdownFactor>=this.lateCap)return null
+      return this.rentInterval-(this.duel-8)%this.rentInterval
+    }
+    const until = this.duelRound > this.round ? this.duelRound - this.round : null
+    if (this.std) return Math.min(until ?? Infinity, this.every - ((this.round - 1) % this.every))
+    const now = this.mult
+    if (now === 300) return until
+    const last = this.m.steps.at(-1)[0]
+    const next = this.m.steps.find(([day,r]) => day > this.round && r*(day<=this.boom?2:1)>now)
+    if (next) return Math.min(until ?? Infinity, next[0]-this.round)
+    let day = last + this.every * Math.max(1,Math.floor((this.round-last)/this.every)+1)
+    while (this.rentAt(day) <= now) day += this.every
+    return Math.min(until ?? Infinity, day-this.round)
+  }
+  get cashTile() {
+    return (!this.std && this.market >= 14 ? 4000 : 5000) * this.index
   }
   get bonus() {
-    return this.round < this.m.pay ? 2000 : 0
+    return this.std ? 0 : this.m.salary * this.market
   }
   lot(i) {
     return this.lots[this.m.root?.[i] ?? i]
   }
   price(t) {
-    return Math.round(t.price * (this.std ? 1 + 0.2 * (this.mult - 1) : 1))
+    return Math.round(t.price * (this.std ? 1 + 0.2 * (this.index - 1) : this.market))
   }
-  cost(t) {
-    if (!this.std) return t.price / 2
+  cost(t,level=t.level) {
+    if (!this.std) return this.price(t) / 2
     const base = (t.type === 'big' ? [2000, 3000, 7000, 18000, 40000] : [1000, 1500, 6000, 15000, 35000])[
-      t.level
+      level
     ]
-    return Math.round((base || 0) * (1 + 0.2 * (this.mult - 1)))
+    return Math.round((base || 0) * (1 + 0.2 * (this.index - 1)))
+  }
+  coupPrice(t) {
+    let replacement=this.price(t)
+    for(let level=0;level<t.level;level++)replacement+=this.cost(t,level)
+    return 2*replacement
   }
   mine(p) {
     return this.lots.filter((t) => t.owner === p.i)
   }
   worth(p) {
-    return p.cash + this.mine(p).reduce((s, t) => s + t.costs.reduce((a, v) => a + v, 0), 0)
+    return p.out ? 0 : p.cash - p.debt + this.mine(p).reduce((s, t) => s + (this.std ? t.costs.reduce((a, v) => a + v, 0) : this.price(t) + t.level * this.cost(t)), 0)
   }
   get expired() {
-    return this.deadline !== null && (this.pausedAt ?? Date.now()) >= this.deadline
+    return this.duelRound > 0 && this.round + 1 >= this.duelRound
   }
   ranking() {
     return [...this.players].sort(
@@ -150,10 +308,10 @@ export class Game {
     if (this.std) {
       if (t.type === 'big') {
         const rates =
-          t.building === '大饭店' ? [0.5, 0.4, 0.8, 1.6, 2.8, 4.4] : [0.5, 0.5, 1.25, 2.5, 4.25, 6.5]
+          t.building === '大饭店' ? guideData.hotel : guideData.mall
         return Math.round(t.price * rates[level] * this.mult)
       }
-      const rates = [0.5, 1, 2.5, 5, 10, 15]
+      const rates = guideData.street
       const street = this.group(t),
         k = street.indexOf(t)
       let n = t.price * rates[level]
@@ -164,33 +322,38 @@ export class Game {
       return Math.round(n * this.mult)
     }
     const count = this.lots.filter((x) => x.type === t.type && (x === t || x.owner === owner)).length
-    if (t.type === 'util') return d * (count > 1 ? 100 : 40) * this.mult
+    if (t.type === 'util') return d * Math.round((count > 1 ? 100 : 40) * this.mult)
     if (t.type === 'rail' || t.type === 'big')
-      return (t.type === 'big' ? t.price * 0.3 : 250) * 2 ** (count - 1) * this.mult
-    return Math.round(t.price * [0.3, 0.9, 1.8, 3, 4.5][level] * (this.full(t, owner) ? 2 : 1) * this.mult)
+      return Math.round((t.type === 'big' ? t.price * 0.3 : 250) * 2 ** (count - 1) * this.mult)
+    return Math.min(guideData.maxRent,Math.round(t.price * guideData.quick[level] * (this.full(t, owner) ? 2 : 1) * this.mult))
   }
   snapshot() {
     return {
       mode: this.mode,
       matchId: this.matchId,
-      deadline: this.deadline,
+      duelRound: this.duelRound,
       speed: this.speed,
       pausedAt: this.pausedAt,
       round: this.round,
       raise: this.raise,
       turn: this.turn,
+      turnOrder: this.turnOrder,
       mult: this.mult,
-      bonus: this.bonus,
+      duel: this.duel, rentInterval:this.rentInterval,lateCap:this.lateCap,growth:this.growth,
+      creditLimit:this.creditLimit,highRent:this.highRent,bonus: this.bonus, bankAward:this.bankAward, cashTile: this.cashTile,
+      index: this.index,
+      shopScale: this.std ? 1 : Math.ceil(Math.sqrt(this.market)),
 
       players: this.players.map((p) => ({
         ...p,
         allies: this.alive.filter((q) => this.allied(p, q)).map((q) => q.name),
+        treaties: this.alive.filter(q=>this.allied(p,q)).map(q=>q.name+' 还剩'+(this.treaties.get(this.pair(p,q))-this.round+1)+'天'),
         worth: this.worth(p),
         goods: p.items.map((k) => items[k]),
       })),
       lots: this.lots.map(({ i }) => {
         const t = this.lot(i)
-        return [t.owner, t.level, this.rent(t), this.price(t), this.cost(t), t.building, t.i]
+        return [t.owner, t.level, this.rent(t), this.price(t), this.cost(t), t.building, t.i, t.owner>=0?this.coupPrice(t):0]
       }),
       log: this.log,
       phase: this.phase,
@@ -200,11 +363,12 @@ export class Game {
     while (this.paused && !this.closed) await new Promise((ok) => (this.wake = ok))
     if (this.closed) throw new Error('closed')
     const start = Date.now(),
-      duration = Math.max(8, Math.round(ms / this.io.rate))
+      duration = data.until?Math.max(1,data.until-start):Math.max(8, Math.round(ms / this.io.rate))
     if (['result', 'broke', 'news'].includes(kind)) {
       this.log.push(text)
       if (this.log.length > 4) this.log.shift()
     }
+    delete data.until
     const phase = (this.phase = { id: ++this.seq, kind, text, start, end: start + duration, ...data })
     if (decision) phase.options = decision.options
     return new Promise((resolve) => {
@@ -219,6 +383,24 @@ export class Game {
     })
   }
   submit(i, msg) {
+    if (msg.type === 'openingRoll') {
+      const h=this.phase
+      if (this.closed || this.paused || !this.pending || h?.kind!=='opening' ||
+          msg.id!==h.id || Object.keys(msg).length!==2 || Date.now()>=h.end ||
+          !h.active.includes(i) || h.rolls[i] || !this.io.online(i)) return false
+      h.rolls[i]=this.openingDice()
+      this.io.publish(this)
+      if(h.active.every(j=>h.rolls[j])) this.pending.done()
+      return true
+    }
+    if (msg.type === 'skipRent') {
+      const h = this.phase
+      if (this.closed || this.paused || !this.pending || this.pending.decision ||
+          h.kind !== 'result' || h.id !== msg.id || !h.rentSeats?.includes(i) ||
+          Date.now() >= h.end || Object.keys(msg).length !== 2) return false
+      this.pending.done()
+      return true
+    }
     if (msg.type !== 'answer' || Object.keys(msg).some((k) => !['type', 'id', 'value'].includes(k)))
       return false
     return this.answer(i, msg.id, msg.value)
@@ -237,20 +419,19 @@ export class Game {
     if (this.paused || this.closed) return
     this.pausedAt = Date.now()
     this.paused = true
-    if (!this.pending?.decision) return
+    if (!this.pending || (!this.pending.decision && this.phase.kind!=='opening')) return
     clearTimeout(this.timer)
     this.left = Math.max(0, this.phase.end - this.pausedAt)
   }
   resume() {
     if (!this.paused) return
-    if (this.deadline !== null) this.deadline += Date.now() - this.pausedAt
     this.pausedAt = null
     this.paused = false
     const { pending } = this
-    if (pending?.decision) {
+    if (pending && (pending.decision || this.phase.kind==='opening')) {
       const start = Date.now()
       this.phase = { ...this.phase, id: ++this.seq, start, end: start + this.left }
-      this.timer = setTimeout(() => pending.done(pending.decision.auto), this.left)
+      this.timer = setTimeout(() => pending.done(pending.decision?.auto), this.left)
       this.io.publish(this)
     }
     this.wake?.()
@@ -285,16 +466,26 @@ export class Game {
     return this.treaties.get(this.pair(p, q)) >= this.round
   }
   get index() {
-    return this.std ? this.mult : 1
+    return this.std ? this.regularRent : this.market
   }
   get highRent() {
-    return this.std ? 10000 : 5000
+    return this.std ? 10000 : 5000 * Math.ceil(Math.sqrt(this.market))
+  }
+  async pardon(p, cause) {
+    spend(p, 'pardon')
+    return this.show('result', cause + ' · ' + p.name + ' 使用免罪卡', 3000, {
+      scene: 'pardon', target: p.i, zoom: p.pos,
+      title: p.name + ' 用掉一张免罪卡',
+      note: cause + ' · 免于坐牢',
+    })
   }
   async penalty(p, attacker = null, fine = 0, move = false) {
     const options = [['不用', -1]]
-    if (attacker && p.items.includes('pardon')) options.push(['免罪', 'pardon'])
+    const canPardon = !fine && p.items.includes('pardon')
+    const cause = !attacker && this.std && !fine ? '机会 · 坐牢' : attacker ? attacker.name + ' 陷害 ' + p.name : p.name + ' 踩到' + (move ? '入狱格' : '监狱格')
+    if (canPardon) options.push(['免罪', 'pardon'])
     if (attacker && p.items.includes('revenge')) options.push(['复仇 · 一起坐牢', 'revenge'])
-    if (p.items.includes('redirect'))
+    if ((!fine || fine >= guideData.fine) && p.items.includes('redirect'))
       for (const q of this.alive) if (q !== p) options.push(['嫁祸给' + q.name, q.i])
     const approach = attacker && options.length === 1
     if (attacker && !approach)
@@ -305,15 +496,15 @@ export class Game {
         target: p.i,
       })
     const reason = attacker
-      ? attacker.name + ' 陷害你 · 坐牢两回合'
+      ? attacker.name + ' 陷害你 · 坐牢两天'
       : fine
         ? '罚款 ' + cash(fine)
-        : '坐牢一回合'
+        : this.std ? '机会 · 坐牢两天' : '坐牢一天'
     const choice =
       options.length === 1
         ? -1
         : await this.choose(
-            reason,
+            reason + (canPardon ? ' · 超时自动免罪' : ''),
             options,
             options.find((x) => x[1] === 'pardon')?.[1] ?? options.find((x) => x[1] >= 0)?.[1] ?? 'revenge',
             {
@@ -323,22 +514,15 @@ export class Game {
               scene: attacker ? 'wait' : undefined,
               target: p.i,
             },
-            -1,
+            canPardon ? 'pardon' : -1,
             p.i,
           )
-    if (choice === 'pardon') {
-      spend(p, choice)
-      return this.show('result', p.name + ' 亮出免罪，警察离开', 2450, {
-        scene: 'pardon',
-        target: p.i,
-        source: attacker.i,
-        zoom: p.pos,
-      })
-    }
+    if (choice === 'pardon') return this.pardon(p, cause)
     let q = p,
       note = ''
     if (choice === 'revenge') {
       spend(p, choice)
+      attacker.jailed = (attacker.jailed || 0) + 2
       attacker.skip = Number(attacker.skip) + 2
       note = p.name + ' 复仇，' + attacker.name + ' 和 '
     } else if (choice >= 0) {
@@ -356,38 +540,141 @@ export class Game {
         })
       return this.charge(q, fine)
     }
+    let intervened = false
+    if (q !== p && q.items.includes('pardon')) {
+      const transfer = cause + '，' + p.name + ' 嫁祸给 ' + q.name
+      await this.show('result', transfer, 2400, {
+        scene: 'point', target: p.i, dest: q.i, zoom: p.pos,
+      })
+      const answer = await this.choose(
+        p.name + ' 嫁祸给你 · 坐牢' + (attacker || this.std ? '两' : '一') + '天 · 超时自动免罪',
+        [['不用', -1], ['免罪', 'pardon']], 'pardon',
+        { defense: true, scene: 'wait', target: q.i, zoom: q.pos }, 'pardon', q.i,
+      )
+      if (answer === 'pardon') return this.pardon(q, transfer)
+      intervened = true
+    }
     if (move) {
       q.from = 9
       q.pos = 10
     }
-    q.skip = Number(q.skip) + (attacker ? 2 : 1)
+    q.jailed = (q.jailed || 0) + (attacker || this.std ? guideData.stay : 1)
+    q.skip = Number(q.skip) + (attacker || this.std ? guideData.stay : 1)
     if (approach) note = attacker.name + ' 陷害，'
-    await this.show('result', note + q.name + ' 坐牢' + (attacker ? '两' : '一') + '回合', 2800, {
+    await this.show('result', note + q.name + ' 坐牢' + (attacker || this.std ? '两' : '一') + '天', this.std ? 2190 : 2800, {
       approach: !!approach,
-      scene: choice === 'revenge' ? 'revenge' : q !== p ? 'redirect' : 'arrest',
+      scene: choice === 'revenge' ? 'revenge' : q !== p && !intervened ? 'redirect' : 'arrest',
       source: attacker?.i,
-      target: p.i,
+      target: intervened ? q.i : p.i,
       dest: q.i,
-      zoom: p.pos,
+      zoom: intervened ? q.pos : p.pos,
     })
+    if(this.std)await this.admit(choice==='revenge'?[q,attacker]:[q],'jail')
   }
-  async charge(p, n, to, lot = p.pos, detail = '') {
-    // Only the top floor of each property is available for liquidation.
-    const assets = this.mine(p).map((t) => ({ t, stack: [...t.costs] }))
-    const sales = []
-    let balance = p.cash
-    while (balance < n && assets.length) {
-      assets.sort(
-        (a, b) => Number(b.stack.length > 1) - Number(a.stack.length > 1) || a.stack.at(-1) - b.stack.at(-1),
-      )
-      const { t, stack } = assets[0]
-      const refund = stack.pop() / 2
-      if (!Number.isFinite(refund)) throw Error('Missing purchase cost')
-      sales.push({ t, refund })
-      balance += refund
-      if (!stack.length) assets.shift()
+  async admit(group,facility) {
+    const jail=facility==='jail', pos=jail?0:60
+    for(const p of group){
+      p.pos=pos
+      p.from=jail?1:59
+      p.stay=facility
+      delete p.reverse
     }
-    const interval = Math.min(500, Math.floor(4000 / sales.length))
+    await this.show('result',group.map(p=>p.name).join('、')+(jail?' 押到监狱':' 送往医院 · 休息一天'),jail?850:1400,
+      {zoom:pos,transport:group.map(p=>p.i),facility})
+  }
+  async release(p) {
+    const path=p.stay==='jail'?[1,2,3]:[59,58,57]
+    await this.show('walk',p.name+(p.stay==='jail'?' 出狱':' 出院')+' · 返回路口',805,{path,release:true})
+    p.pos=path[2]
+    p.from=path[1]
+    delete p.stay
+  }
+  async salePlan(p,gap,lot) {
+    // Each title offers prefixes of its exposed floors, then its land.
+    const assets=this.mine(p).map(t=>({
+      t, stack:this.std?[...t.costs]:[this.price(t),...Array(t.level).fill(this.cost(t))]
+    })).filter(a=>a.stack.length)
+    const total=assets.reduce((sum,a)=>sum+a.stack.reduce((v,c)=>v+c/2,0),0)
+    const plan=[]
+    const value=a=>a.stack.at(-1)/2
+    assets.sort((a,b)=>this.rent(a.t)-this.rent(b.t))
+    if (assets.length>1 && total>gap && assets.some(a=>total-a.stack[0]/2>=gap) && this.io.online(p.i)) {
+      const options=[['自动挑选',-1,'损失最小'],...assets.map(a=>[
+        a.t.name+' · '+(a.t.i+1)+'号',a.t.i,(a.t.level?'拆一层':'卖地')+' +'+cash(value(a))
+      ])]
+      const first=await this.choose('先变卖哪处？',options,-1,{
+        sale:true,zoom:lot,title:'还差 '+cash(gap)+' · 先变卖哪处？',
+        note:'不足部分和超时自动挑选，尽量少损失本金'
+      },-1,p.i)
+      const chosen=assets.find(a=>a.t.i===first)
+      if (chosen) {
+        const refund=chosen.stack.pop()/2
+        plan.push({t:chosen.t,refund})
+        gap-=refund
+      }
+    }
+    if (gap<=0) return plan
+    const all=assets.flatMap(({t,stack})=>stack.slice().reverse().map(cost=>({t,refund:cost/2})))
+    if (total<=gap || assets.length===1) {
+      for (const sale of all) {
+        plan.push(sale)
+        gap-=sale.refund
+        if (gap<=0) break
+      }
+      return plan
+    }
+    // Minimize principal written off; on equal totals preserve more titles.
+    const best=new Map([[0,{lost:0,items:[]}]])
+    let enough=Infinity
+    for(const {t,stack} of assets){
+      const prior=[...best]
+      let amount=0
+      const items=[]
+      for(let j=stack.length-1;j>=0;j--){
+        amount+=stack[j]/2
+        items.push({t,refund:stack[j]/2})
+        for(const [sum,path] of prior){
+          const next=sum+amount, lost=path.lost+Number(j===0)
+          if(next>enough || best.get(next)?.lost<=lost)continue
+          best.set(next,{lost,items:path.items.concat(items)})
+          if(next>=gap)enough=next
+        }
+      }
+    }
+    return plan.concat(best.get(enough)?.items ?? all)
+  }
+  async charge(p, n, to, lot = p.pos, detail = '', bill = {}) {
+    if (to === p) return
+    const large = n >= this.highRent
+    const bots = to && [p.i, to.i, bill.visitor ?? p.i].every(i => this.io.bot?.(i))
+    const duration = bots ? (large ? 2000 : 1500) : (large ? 3000 : 2400)
+    const room = this.creditLimit - p.borrowed
+    if (room > 0 && this.std && !this.duel && n > p.cash) {
+      const recovery = this.mine(p).reduce((a,t)=>a+t.costs.reduce((x,y)=>x+y,0)/2,0)
+      const advance = Math.min(room,n-p.cash)
+      if (p.cash+recovery < n && p.cash+recovery+advance >= n) {
+        const approved = await this.choose('变卖仍不够付款 · 银行可借 '+cash(advance),
+          [['不借，破产',0],['借款',1]],1,
+          {rescue:true,title:'还差 '+cash(n-p.cash)+' · 可借 '+cash(advance),
+            note:'付给'+(to?.name||'银行')+' '+cash(n)+' · 以后每笔租金收入还25%，不计息。超时不借'},0,p.i)
+        if (approved === 1) {
+          p.borrowed+=advance
+          p.debt+=advance
+          p.cash+=advance
+          await this.show('result',p.name+' 获得银行贷款 '+cash(advance)+' · 待还 '+cash(p.debt),2100,{advance,zoom:lot})
+        }
+      }
+    }
+    const startingCash = p.cash
+    const sales = n>p.cash ? await this.salePlan(p,n-p.cash,lot) : []
+    if (sales.length) {
+      const reason = to ? (bill.place || this.lot(lot).name) + ' · 应付' + to.name + '租金 ' : '应付银行 '
+      await this.show('result', p.name + ' 现金不足，开始变卖', 2450, {
+        title: p.name + ' 还差 ' + cash(n - startingCash), zoom: lot,
+        note: reason + cash(n) + '，按需变卖',
+      })
+    }
+    const interval = Math.min(1200, Math.floor(6500 / sales.length))
     for (const { t, refund } of sales) {
       const floor = t.level
       t.costs.pop()
@@ -402,22 +689,26 @@ export class Game {
         interval,
         {
           scene: 'sell',
+          salesCount: sales.length,
           target: p.i,
           zoom: t.i,
           refund,
           gap,
           floor,
           title: (floor ? '拆除第' + floor + '层' : '卖出土地') + ' · ' + t.name + ' +' + cash(refund),
-          note: p.name + ' · ' + (gap ? '还差 ' + cash(gap) : '已凑足 ' + cash(n)),
+          note: p.name + (to ? ' 筹租金 · ' : ' 筹款 · ') + (gap ? '还差 ' + cash(gap) : '已凑足 ' + cash(n)),
         },
       )
     }
     const paid = Math.min(p.cash, n)
     p.cash -= paid
-    if (to && (to !== p || paid === n)) to.cash += paid
-    const title = p.name + ' 付给 ' + (to?.name || '银行')
-    await this.show('result', title + ' ' + cash(paid), to ? (n >= this.highRent ? 1500 : 1000) : 950, {
+    if (to) to.cash += paid
+    if (this.std && to && paid>=this.highRent) this.recentRent.add(to.i)
+    const title = detail.includes('医药费') ? p.name+' 支付医药费' : p.name + ' 付给 ' + (to?.name || '银行')
+    await this.show('result', title + ' ' + cash(paid), to ? duration : 1150, {
+      ...bill, due: n, raised: p.cash + paid - startingCash,
       scene: to ? 'rent' : undefined,
+      rentSeats: to ? [...new Set([p.i,to.i,bill.visitor ?? p.i])] : undefined,
       target: p.i,
       transfer: to?.i,
       zoom: lot,
@@ -426,7 +717,16 @@ export class Game {
       note: detail,
       large: n >= this.highRent,
     })
+    if(to?.debt && paid>=4){
+      const repayment=Math.min(to.debt,Math.floor(paid/4))
+      to.cash-=repayment
+      to.debt-=repayment
+      await this.show('result',to.name+' 用租金还贷 '+cash(repayment)+' · 待还 '+cash(to.debt),1100,{repayment})
+    }
     if (paid >= n) return
+    await this.eliminate(p)
+  }
+  async eliminate(p) {
     p.out = this.round
     p.exitOrder = ++this.eliminations
     await this.show('broke', p.name + ' 破产出局', 4600, {
@@ -435,10 +735,6 @@ export class Game {
       target: p.i,
       victim: p.i,
     })
-    if (!this.std && this.alive.length === 2 && !this.final) {
-      this.final = this.round
-      await this.show('news', '决赛开始，每五轮租金再翻倍', 1700)
-    }
   }
   target(p) {
     return this.lots
@@ -450,41 +746,57 @@ export class Game {
     t.costs.pop()
     t.level--
     if (!t.level) t.building = null
-    await this.show('result', t.name + ' 被拆掉一层', 1150, { zoom: t.i })
+    const brief=this.io.bot?.(this.turn) && this.io.bot?.(t.owner)
+    await this.show('result', t.name + ' 被拆掉一层', brief?1500:2000, {
+      scene:'demolish',zoom:t.i,owner:t.owner,brief:!!brief,
+      title:'拆迁队 · '+this.players[t.owner].name+' 的'+t.name,
+      note:'拆掉一层',
+    })
   }
   paths(p, n) {
     const paths = []
     const visit = (i, from, path) => {
       if (path.length === n || (path.length && i === p.block)) return paths.push(path)
+      if (this.std && i === 3 && from !== 2 && n - path.length === 3 && (path.length || p.reverse == null)) visit(2, i, [...path, 2])
       for (const j of !path.length && p.reverse != null ? [p.reverse] : this.m.next(i, from))
         visit(j, i, [...path, j])
     }
     visit(p.pos, p.from, [])
     return paths
   }
-  score(p, path) {
+  bankInterest(balance) {
+    return Math.min(guideData.interest*this.index, Math.floor(balance/10))
+  }
+  routeFunds(p,path) {
+    const reward=path.reduce((sum,i)=>sum+(this.lot(i).type==='bank'?this.bankAward:0),0)
+    const interest=this.lot(path.at(-1)).type==='bank'?this.bankInterest(p.cash+reward):0
+    return {reward,interest,balance:p.cash+reward+interest}
+  }
+  capped(t) {
+    return !this.std && t.owner>=0 && t.type==='prop' && t.level<4 && this.rent(t,1,t.owner,t.level+1)<=this.rent(t)
+  }
+  score(p, path, funds=this.routeFunds(p,path)) {
     const t = this.lot(path.at(-1))
+    const {reward,interest,balance}=funds
     if (t.price) {
-      if (t.owner < 0) return p.cash >= this.price(t) ? t.price * 0.55 : 0
-      if (t.owner === p.i) return this.cost(t) && p.cash >= this.cost(t) ? t.price * 0.8 : 0
-      return -this.rent(t, path.length)
+      if (t.owner < 0) return reward+(balance >= this.price(t) ? t.price * 0.55 : 0)
+      if (t.owner === p.i) return reward+(this.cost(t) && !this.capped(t) && balance >= this.cost(t) ? t.price * 0.8 : 0)
+      return reward+(this.allied(p, this.players[t.owner]) ? 0 : -this.rent(t, path.length))
     }
-    return (
-      {
-        cash5000: 5000 * this.mult,
-        cash10000: 10000 * this.mult,
-        shop: 700,
-        bank: 600,
-        tax: -t.amount,
-        jail: -500,
-        gotojail: -500,
-      }[t.type] || 0
-    )
+    return reward+interest+({
+      cash5000: this.cashTile,
+      cash10000: 10000 * this.index,
+      shop: 700,
+      tax: -t.amount * this.market,
+      card2: 2400, card3: 3600,
+      jail: 0,
+      gotojail: -500,
+    }[t.type] || 0)
   }
   shopChoice(p, stock) {
     const rivals = this.alive.filter((q) => q !== p)
     const reserve = Math.max(
-      this.std ? 4500 : 2500,
+      this.std ? 4500 : 2500 * this.market,
       ...this.lots.filter((t) => t.owner >= 0 && t.owner !== p.i).map((t) => this.rent(t)),
     )
     const wants = [
@@ -500,19 +812,32 @@ export class Game {
       'coup',
     ]
     return (
-      wants.find((k) => k && stock.includes(k) && !p.items.includes(k) && p.cash - priceOf(k) >= reserve) || 0
+      wants.find((k) => k && stock.includes(k) && !p.items.includes(k) && p.cash - this.cardPrice(k) >= reserve) || 0
     )
   }
-  async roll(p) {
+  async roll(p,until=0,retry=null) {
+    const resume=(card=null)=>{
+      if(this.closed||!this.io.online(p.i)||this.phase?.kind==='ask'&&this.phase.end<=Date.now())return [randomInt(1,7),randomInt(1,7)]
+      return this.roll(p,this.phase?.kind==='ask'?this.phase.end:until,card)
+    }
     const targets = this.alive.filter((q) => q !== p).sort((a, b) => b.cash - a.cash)
     const buildings = this.lots
       .filter((t) => t.level && t.owner !== p.i)
       .sort((a, b) => this.rent(b) - this.rent(a))
+    const eligibleFor = k => targets.filter(q => {
+      if (k === 'steal') return q.items.length > 0
+      if (k === 'equal') return Math.abs(q.cash - p.cash) > 1
+      if (k === 'ally') return !this.allied(p, q)
+      if (k === 'slow') return !q.slow && !q.slowGuard
+      if (k === 'block') return q.block == null
+      return true
+    })
     const available = [...new Set(p.items)].filter(
       (k) =>
-        !['pardon', 'revenge', 'redirect', 'coup'].includes(k) &&
+        !(k==='reverse' && this.std && (p.pos===57 && p.from===58 || p.pos===3 && p.from===2)) &&
+        !['pardon', 'revenge', 'redirect', 'coup', 'free'].includes(k) &&
         (k !== 'monster' || buildings.length) &&
-        (k !== 'steal' || targets.some((q) => q.items.length)),
+        eligibleFor(k).length,
     )
     const use = [
       'equal',
@@ -523,18 +848,18 @@ export class Game {
       'ally',
       'slow',
       'block',
-      'free',
       'reverse',
     ].find((k) => available.includes(k) && (k !== 'equal' || targets[0].cash > p.cash + 1000))
-    const k = await this.choose(
+    const k = retry ?? await this.choose(
       '准备出发',
       [...available.map((k) => [items[k], k]), ['掷骰子', 'roll']],
       use || 'roll',
-      {},
+      {until},
       'roll',
     )
+    const deadline=this.phase?.kind==='ask'?this.phase.end:until
     if (k === 'remote') {
-      const opts = Array.from({ length: 12 }, (_, i) => {
+      const opts = Array.from({ length: guideData.remote }, (_, i) => {
         const routes = this.paths(p, i + 1)
         return [
           i + 1 + '步',
@@ -547,21 +872,23 @@ export class Game {
         '遥控骰子 · 选步数',
         [...opts, ['取消', 0]],
         opts.reduce((a, b) => (a[3] >= b[3] ? a : b))[1],
-        { remote: true },
+        { remote: true, until:until||0 },
         0,
       )
       if (n) {
         spend(p, k)
         return [n, 0]
       }
+      return resume()
     } else if (k === 'monster') {
       const id = await this.choose(
         '怪兽 · 拆光建筑',
         [...buildings.map((t) => [label(t) + ' · ' + this.players[t.owner].name, t.i]), ['取消', -1]],
         buildings[0].i,
-        {},
+        {until:deadline},
         -1,
       )
+      if(id<0)return resume()
       if (id >= 0) {
         const t = this.lots[id]
         spend(p, k)
@@ -578,32 +905,41 @@ export class Game {
       }
     } else if (k !== 'roll') {
       let q = p
-      if (!['free', 'reverse'].includes(k)) {
-        const eligible = targets.filter((q) => k !== 'steal' || q.items.length)
+      if (k !== 'reverse') {
+        const eligible = eligibleFor(k)
         if (k === 'steal') {
-          const value = (q) => q.items.reduce((sum, key) => sum + priceOf(key), 0) / q.items.length
+          const value = (q) => q.items.reduce((sum, key) => sum + this.cardPrice(key), 0) / q.items.length
           eligible.sort((a, b) => value(b) - value(a))
         }
         const id = await this.choose(
           items[k] + ' · 选择对手',
           [...eligible.map((q) => [q.name, q.i]), ['取消', -1]],
           eligible[0].i,
-          k === 'frame' ? { portraits: 'frame' } : {},
+          { until:deadline, portraits:k==='frame'?'frame':undefined, turtle:k==='slow' },
           -1,
         )
+        if(id<0)return resume()
         q = this.players[id]
       }
       if (q) {
+        if (k === 'block') {
+          const exits = this.m.next(q.pos, q.from)
+          const destination = exits.length === 1 ? exits[0] : await this.choose(
+            '路障 · 选择' + q.name + '前方的格子',
+            [...exits.map(i => [this.lot(i).name + ' · ' + (i + 1) + '号', i]), ['取消', -1]],
+            exits[0], {until:this.phase?.end}, -1,
+          )
+          if (destination < 0) return resume('block')
+          q.block = destination
+        }
         spend(p, k)
-        if (k === 'slow') q.slow = 3
-        if (k === 'block') q.block = sample(this.m.next(q.pos, q.from))
+        if (k === 'slow') q.slow = guideData.slow
         let transfer
         if (k === 'steal') {
           const slot = randomInt(q.items.length)
           transfer = { from: q.i, to: p.i, slot, key: q.items[slot] }
           p.items.push(...q.items.splice(slot, 1))
         }
-        if (k === 'free') p.shield = true
         if (k === 'reverse') {
           p.reverse = p.from
           p.from = this.m.next(p.pos, p.from)[0]
@@ -613,10 +949,11 @@ export class Game {
           p.cash += n
           q.cash -= n
         }
-        if (k === 'ally') this.treaties.set(this.pair(p, q), this.round + 2)
+        if (k === 'ally') this.treaties.set(this.pair(p, q), this.round + guideData.alliance-1)
         if (k === 'frame') this.treaties.delete(this.pair(p, q))
         if (k !== 'frame')
-          await this.show('result', p.name + ' 使用' + items[k] + (q === p ? '' : ' → ' + q.name), 1000, {
+          await this.show('result', p.name + ' 使用' + items[k] + (q === p ? '' : ' → ' + q.name) +
+            (k === 'block' ? ' · ' + this.lot(q.block).name + (q.block + 1) + '号' : ''), 1000, {
             transferCard: transfer,
           })
         if (k === 'frame') await this.penalty(q, p)
@@ -624,19 +961,26 @@ export class Game {
     }
     return [randomInt(1, 7), randomInt(1, 7)]
   }
+  get bankAward() { return this.std ? 3000*this.index : 0 }
+  tickTurtle(p) {
+    if (p.slow) {
+      if (!--p.slow) p.slowGuard=guideData.guard
+    } else if (p.slowGuard) p.slowGuard--
+  }
   async move(p, dice) {
     const sum = dice[0] + dice[1]
     let steps = sum
     const slowed = p.slow > 0
-    if (slowed) p.slow--
+    this.tickTurtle(p)
     if (slowed && dice[1]) {
       steps = 1
-      await this.show('result', '乌龟 · 只走一步', 650)
+
     }
     const paths = this.paths(p, steps)
     let path = paths[0]
     if (paths.length > 1) {
-      const scores = paths.map((r) => this.score(p, r))
+      const funds = paths.map(r=>this.routeFunds(p,r))
+      const scores = paths.map((r,i) => this.score(p, r, funds[i]))
       const fork = paths.map((_, j) => j)
       path =
         paths[
@@ -644,74 +988,78 @@ export class Game {
             '选择路线 · ' + steps + ' 步',
             fork.map((j) => [this.lot(paths[j].at(-1)).name, j]),
             scores.indexOf(Math.max(...scores)),
-            { paths, fork },
+            { paths, fork, steps, funds },
           )
         ]
     }
-    await this.show('walk', '走 ' + path.length + ' 步', path.length * 215 + 160, { path })
+    const reason = path.length < steps ? '路障拦截'
+      : slowed && dice[1] ? '乌龟限行'
+      : !dice[1] ? '遥控骰子' : ''
+    await this.show('walk', (reason ? reason + '，实际' : '') + '走 ' + path.length + ' 步',
+      path.length * 215 + 160, { path, reason })
+    if (path.length < steps)
+      await this.show('result', '遇到路障 · ' + path.length + ' 步', 1750, {zoom:path.at(-1)})
     p.from = path.at(-2) ?? p.pos
     p.pos = path.at(-1)
     delete p.reverse
     delete p.block
     for (const i of path) {
       const t = this.lot(i)
+      const payout = t.type==='bank'?this.bankAward:0
+      if (payout) {
+        p.cash += payout
+        await this.show('result', p.name + ' 经过银行 +' + cash(payout), 1100, { bankAt: i, payout, zoom: i })
+      }
       if (!i && this.bonus) {
         p.cash += this.bonus
-        await this.show('result', p.name + ' 经过起点 +' + cash(this.bonus), 750)
-      }
-      if (t.type.startsWith('card')) {
-        const count = Number(t.type.at(-1))
-        for (let j = 0; j < count; j++) p.items.push(draw())
-        if (count) await this.show('result', p.name + ' 抽到' + count + '张卡', 550)
+        await this.show('result', p.name + ' 经过起点 +' + cash(this.bonus), 1100, { bankAt: 0, zoom: 0 })
       }
     }
-    await this.land(p, path.length)
-    p.shield = false
+    await this.land(p, this.lot(p.pos).type === 'util' ? sum : path.length)
   }
   quote(t, p) {
     const n = this.rent(t, 1, p.i)
     if (this.std) return '租金 ' + cash(n) + (t.type === 'big' ? ' · 双格共用' : ' · 同街相邻相加')
     if (t.type === 'util') return '租金是骰子点数 × ' + n
     if (t.type !== 'prop') return '租金 ' + cash(n) + '，同类越多越贵'
-    const g = this.group(t),
-      own = g.filter((x) => x.owner === p.i).length + 1
-    return '租金 ' + cash(n) + (own === g.length ? '，买下就集齐同组' : '，同组 ' + own + ' / ' + g.length)
+    const missing=this.group(t).filter(x=>x!==t && x.owner!==p.i).map(x=>x.name)
+    return '租金 ' + cash(n) + (missing.length ? ' · 还差'+missing.join('、') : '，买下就集齐同组')
   }
   async property(p, t, d) {
     const price = this.price(t)
     if (t.owner < 0) {
-      if (p.cash < price) return
+      if (p.cash < price) return this.show('result', t.name + ' 地价 ' + cash(price) + ' · 现金不足，未购买', 1100)
       const buy = await this.choose(
         t.name + ' · ' + cash(price),
         [
           ['放弃', 0],
           ['买下', 1],
         ],
-        Number(p.cash - price > 1200 || !randomInt(3)),
+        Number(p.cash - price > 1200 * this.market || !randomInt(3)),
         { title: '买下 ' + t.name + '？', amt: price, plain: true, note: this.quote(t, p) },
       )
       if (!buy) return
       p.cash -= price
       t.costs = [price]
       t.owner = p.i
-      return this.show('result', p.name + ' 点亮 ' + t.name + (this.full(t) ? '，集齐同组，租金翻倍' : ''))
+      return this.show('result', p.name + ' 买下' + t.name + ' · ' + cash(price) + (this.full(t) ? '，集齐同组，租金翻倍' : ''), 1100)
     }
     if (t.owner !== p.i) {
       const other = this.players[t.owner],
-        factor = t.level && t.type === 'big' ? randomInt(1, 4) : 1,
+        factor = t.level && t.type === 'big' && t.building !== '大饭店' ? randomInt(1, 4) : 1,
         n = this.rent(t, d) * factor
-      const total = 2 * t.costs.reduce((a, b) => a + b, 0)
+      const total = p.items.includes('coup') ? this.coupPrice(t) : 0
       if (
         total &&
         p.cash >= total &&
-        p.items.includes('coup') &&
         (await this.choose(
-          t.name + ' · 政变含建筑，免租 ' + cash(n),
+          other.name + ' 的' + t.name + ' · 地楼现价两倍，免租 ' + cash(n),
           [
             ['不用', 0],
-            ['政变 ' + cash(total), 1],
+            ['政变', 1, '付 '+cash(total)],
           ],
           Number(n >= total / 2),
+          {coup:true},
         ))
       ) {
         spend(p, 'coup')
@@ -725,56 +1073,110 @@ export class Game {
           { scene: 'coup', zoom: p.pos, source: other.i, target: p.i },
         )
       }
-      if (this.allied(p, other)) return this.show('result', '同盟免租 ' + cash(n))
-      if (p.shield) return this.show('result', p.name + ' 免租，省下 ' + cash(n))
-      if (t.building === '大饭店') p.skip += factor
+      const reasons = []
+      if(total>p.cash)reasons.push('政变需 '+cash(total)+'，现金不足')
+      if (this.std && t.type === 'prop') {
+        const street = this.group(t)
+        let left = street.indexOf(t), right = left
+        while (street[left - 1]?.owner === other.i) left--
+        while (street[right + 1]?.owner === other.i) right++
+        if (right > left) reasons.push('同街' + (right - left + 1) + '块连片合收')
+      } else if (this.full(t)) reasons.push('集齐同组 ×2')
+      if (t.building) reasons.push(t.building + (t.building === '大饭店' ? ' 住' + factor + '天' : ' ×' + factor))
+      else if (t.level) reasons.push(t.level + '级')
+      if (t.type === 'util') reasons.push('骰子 ' + d + ' 步')
+      if (this.mult > 1) reasons.push('租金 ×' + this.mult)
+      const bill = { visitor: p.i, place: t.name, reason: reasons.join(' · ') }
+      const landing = p.name + ' 踩到 ' + other.name + ' 的' + t.name
+      const waive = reason => this.show('result', landing + ' · ' + reason, 1500, {
+        rentSeats: [p.i,other.i],
+        title: reason + ' · 实付 $0', note: landing + '，省下 ' + cash(n), zoom: p.pos,
+      })
+      if (n <= 0) return
+      if (this.allied(p, other)) return waive('同盟免租')
+      const free = p.items.includes('free')
+      const redirect = n >= this.highRent && p.items.includes('redirect')
+      const hotel = t.building === '大饭店'
       let payer = p
-      if (n >= this.highRent && p.items.includes('redirect')) {
-        const targets = this.alive.filter((x) => x !== p)
-        const id = await this.choose(
-          t.name + ' · 租金 ' + cash(n),
-          [['自己付', -1], ...targets.map((x) => [x.name, x.i])],
-          other.i,
-          { portraits: 'redirect' },
-          -1,
+      if (free || redirect) {
+        const options = [['付钱', -1]]
+        if (free) options.unshift(['用免租', 'free'])
+        if (redirect) for (const q of this.alive) if (q !== p) options.push(['嫁祸给' + q.name, q.i])
+        const protect = free && p.cash < n
+        const useFree = free && (hotel || protect || n >= this.cardPrice('free') || n >= p.cash / 4)
+        const action = await this.choose(
+          other.name + ' 的' + t.name + ' · 租金 ' + cash(n),
+          options,
+          redirect && !(hotel && free) ? other.i : useFree ? 'free' : -1,
+          {
+            title: other.name + ' 的' + t.name + ' · 租金', amt: n, plain: true,
+            note: [...reasons, free ? (protect ? '现金不足，超时自动免租' : '超时付钱') : ''].filter(Boolean).join(' · '),
+            portraits: redirect ? 'redirect' : undefined,
+          },
+          protect ? 'free' : -1,
           p.i,
         )
-        if (id >= 0) {
+        if (action === 'free') {
+          spend(p, 'free')
+          return waive('免租卡生效')
+        }
+        if (action >= 0) {
           spend(p, 'redirect')
-          payer = this.players[id]
-          await this.show('result', p.name + ' 嫁祸给 ' + payer.name + ' · 租金 ' + cash(n), 2400, {
+          payer = this.players[action]
+          if (hotel) p.skip += factor
+          const waived = payer === other || this.allied(payer, other)
+          const title = payer === other ? '嫁祸给房东 · 实付 $0'
+            : waived ? payer.name + ' 与房东同盟 · 实付 $0' : '嫁祸 · ' + payer.name + ' 代付'
+          await this.show('result', landing + ' · ' + title, waived ? 2000 : 1450, {
+            rentSeats: [p.i,other.i,payer.i],
+            title, waived, note: landing + ' · 原租金 ' + cash(n),
             scene: 'point',
             target: p.i,
-            dest: id,
+            dest: action,
             zoom: p.pos,
           })
+          if (waived) return
+          if (payer.items.includes('free')) {
+            const use = await this.choose(
+              p.name + ' 嫁祸给你 · ' + other.name + ' 的' + t.name + '租金 ' + cash(n),
+              [['用免租', 'free'], ['付钱', -1]], 'free',
+              { title: '代付' + other.name + ' 的' + t.name + '租金', amt: n, plain: true,
+                note: p.name + ' 嫁祸 · ' + (payer.cash < n ? '现金不足，超时自动免租' : '超时付钱') },
+              payer.cash < n ? 'free' : -1, payer.i,
+            )
+            if (use === 'free') {
+              spend(payer, 'free')
+              return waive(payer.name + ' 用免租卡挡住代付')
+            }
+          }
         }
       }
-      return this.charge(
-        payer,
-        n,
-        other,
-        p.pos,
-        t.name +
-          (t.building
-            ? ' · ' + t.building + (t.building === '大饭店' ? ' 住 ' + factor + ' 天' : ' ×' + factor)
-            : ''),
-      )
+      if (hotel && payer === p) p.skip += factor
+      return this.charge(payer, n, other, p.pos, bill.reason, bill)
     }
+    if (this.capped(t)) return this.show('result',t.name+' · 租金已到顶',1150,{
+      title:t.name+' · '+cash(this.rent(t)),capped:true,
+    })
     const cost = this.cost(t)
     if (t.type === 'big' && cost && p.cash >= cost) {
       const types = t.level ? [t.building] : ['商业中心', '大饭店']
+      const safe = p.cash-cost<12000*this.index || this.ranking().slice(0,Math.ceil(this.alive.length/3)).includes(p)
+      const preferred = t.level ? t.building : (safe?'大饭店':'商业中心')
       const choice = await this.choose(
-        t.name + ' · ' + cash(cost) + ' · 转盘或住店 1–3 天',
-        [['不盖', 0], ...types.map((k) => [(t.level ? '升级' : '') + k, k])],
-        p.cash > cost + 1500 ? sample(types) : 0,
+        t.name + ' · ' + cash(cost) + ' · ' + (t.building==='大饭店'?'只住一天':t.building?'转盘 1–3 倍':'转盘 1–3 倍或住一天'),
+        [['不盖', 0], ...types.map(k=>{
+          const due=this.rent({...t,building:k},1,p.i,t.level+1)
+          return [(t.level?'升级':'')+k,k,'收 '+cash(due)+(k==='大饭店'?'，对方停一天':'～'+cash(due*3)+'，看转盘')]
+        })],
+        p.cash > cost + 1500 ? preferred : 0,
+        {construction:true},
       )
       if (choice) {
         t.costs.push(cost)
         p.cash -= cost
         t.level++
         t.building = choice
-        return this.show('result', t.name + choice + ' ' + t.level + '级')
+        return this.show('result', p.name + ' · ' + t.name + choice + ' ' + t.level + '级 · ' + cash(cost), 1150, {scene:'build',zoom:t.i})
       }
     }
     if (
@@ -787,7 +1189,7 @@ export class Game {
           ['不盖', 0],
           ['盖房', 1],
         ],
-        Number(p.cash - cost > 2000),
+        Number(p.cash - cost > 2000 * this.market),
         {
           title: t.name + (!this.std && t.level === 3 ? ' 升级成酒店？' : ' 加盖一层？'),
           amt: cost,
@@ -801,10 +1203,35 @@ export class Game {
       t.level++
       return this.show(
         'result',
-        t.name + (!this.std && t.level === 4 ? ' 酒店开业' : ' 升到 ' + t.level + ' 级'),
+        p.name + ' · ' + t.name + (!this.std && t.level === 4 ? ' 酒店开业' : ' 升到 ' + t.level + ' 级') + ' · ' + cash(cost), 1150, {scene:'build',zoom:t.i},
       )
     }
     return this.show('result', p.name + ' 回到 ' + t.name, 680)
+  }
+  async hospital(p) {
+    p.skip++
+    await this.admit([p],'hospital')
+    return this.charge(p,guideData.fee*this.index,null,p.pos,'住院一天 · 医药费')
+  }
+  drawCards(p,count,source) {
+    for(let j=0;j<count;j++)p.items.push(draw())
+    return this.show('result',p.name+' '+source+' · 抽到'+count+'张卡',1550,{drawn:count})
+  }
+  chanceReason(key,p) {
+    const stack=this.reasonDecks?.get(key)
+    if (!stack) return
+    if (key==='住院') {
+      const roll=randomInt(10)
+      const line=roll<3 && this.alive.every(q=>p.cash>=q.cash) ? '数钱数到手抽筋'
+        : roll>=3 && roll<6 && this.recentRent.has(p.i) ? '收租笑得太大声' : null
+      if (line && !this.usedSpecials.has(line)) {
+        this.usedSpecials.add(line)
+        return line
+      }
+    }
+    const line=stack.pop()
+    if (!stack.length) this.reasonDecks.set(key,shuffled(reasons[key],line))
+    return line
   }
   async event(p) {
     const cards = ['劫富济贫', '拆迁队', '横财', '停车罚单']
@@ -818,19 +1245,24 @@ export class Game {
       randomInt(cards.length),
       { cards: true },
     )
-    const key = cards[pick],
+    const key = this.std ? sample(chancePool) : cards[pick],
       a = this.alive.sort((x, y) => this.worth(y) - this.worth(x))
-    await this.show('card', key, 1230, { pick, key })
+    const limit=(this.std ? 8000 : 1500)*this.index
+    const n=Math.min(a[0].cash,limit)
+    const reason=this.chanceReason(key,p)
+    await this.show('card', key, reason?2100:1150, { pick, key, reason, ...(key==='劫富济贫'?{limit,subsidy:n}:{}) })
+    if(key==='抽卡')return this.drawCards(p,1,'机会')
+    if(key==='坐牢')return this.penalty(p)
+    if(key==='住院')return this.hospital(p)
     if (key === '劫富济贫') {
-      const n = Math.min(a[0].cash, 1500 * this.index)
       a[0].cash -= n
       a.at(-1).cash += n
-      return this.show('result', a[0].name + ' 补贴 ' + a.at(-1).name + ' ' + cash(n))
+      return this.show('result', a[0].name + ' 补贴 ' + a.at(-1).name + ' ' + cash(n), 1100)
     }
     if (key === '拆迁队') return this.demolish(this.target())
-    if (key === '停车罚单') return this.penalty(p, null, 800 * this.index)
+    if (key === '罚单' || key === '停车罚单') return this.penalty(p, null, 800 * this.index)
     p.cash += 2000 * this.index
-    return this.show('result', p.name + ' 捡到 ' + cash(2000 * this.index))
+    return this.show('result', p.name + ' 捡到 ' + cash(2000 * this.index), 1100)
   }
   async news() {
     const q = this.alive.sort((a, b) => this.worth(b) - this.worth(a))[0]
@@ -838,25 +1270,29 @@ export class Game {
     const [text, apply] = sample(
       [
         [
-          '楼市大涨，本轮和下轮租金翻倍',
+          '楼市大涨，今天和明天租金翻倍',
           () => {
             this.boom = this.round + 1
           },
         ],
         [
           '全城发红包，每人领 ' + cash(1000 * this.index),
-          () => this.alive.forEach((x) => (x.cash += 1000 * this.index)),
+          () => {
+            this.alive.forEach((x) => (x.cash += 1000 * this.index))
+            return this.show('result', '红包到账 · 每人 +' + cash(1000 * this.index), 1100)
+          },
         ],
         [
           '首富 ' + q.name + ' 补税 ' + cash(n),
           () => {
-            if (n >= 750) return this.penalty(q, null, n)
+            if (n >= guideData.fine) return this.penalty(q, null, n)
             q.cash -= n
+            return this.show('result', q.name + ' 已补税 ' + cash(n), 1100)
           },
         ],
       ].slice(this.std ? 1 : 0),
     )
-    await this.show('news', text, 1700)
+    await this.show('news', text, 1450)
     await apply()
   }
   async land(p, d) {
@@ -864,9 +1300,13 @@ export class Game {
     if (t.price) return this.property(p, t, d)
     let msg = t.name
     switch (t.type) {
+      case 'card1':
+      case 'card2':
+      case 'card3':
+        return this.drawCards(p,Number(t.type.at(-1)),'停在抽卡格')
       case 'cash5000':
       case 'cash10000': {
-        const n = Number(t.type.slice(4)) * this.mult
+        const n = t.type==='cash5000' ? this.cashTile : 10000*this.index
         p.cash += n
         msg = '领取 ' + cash(n)
         break
@@ -880,37 +1320,38 @@ export class Game {
       case 'news':
         return this.news()
       case 'tax':
-        return this.penalty(p, null, t.amount)
+        return this.penalty(p, null, t.amount * this.market)
       case 'hospital':
-        p.skip++
-        await this.charge(p, 500 * this.index)
-        if (p.out) return
-        msg = '住院休息一回合'
-        break
+        return this.hospital(p)
       case 'gotojail':
-      case 'jail':
-        return this.penalty(p, null, 0, t.type === 'gotojail')
+        return this.penalty(p, null, 0, true)
+      case 'jail': {
+        const inmate = this.alive.find(q => q !== p && (q.jailed || q.stay==='jail'))
+        return this.show('result', p.name + ' 探监 · ' + (inmate ? '和' + inmate.name + '打招呼' : '空无一人'), 1050,
+          { scene: 'visit', zoom: p.pos, target: p.i, inmate: inmate?.i, note: '只是探监，不用停留' })
+      }
       case 'metro':
         p.pos = this.lots.find((x) => x.type === 'metro' && x.i !== p.pos).i
         msg = '坐地铁到下一站'
         break
       case 'magic': {
-        const other = sample(this.alive.filter((q) => q !== p))
+        const mobile=this.alive.filter(q=>q!==p && !q.stay)
+        if(!mobile.length)return this.show('result','没有可换位的玩家')
+        const other = sample(mobile)
         ;[p.from, other.from] = [other.from, p.from]
         ;[p.pos, other.pos] = [other.pos, p.pos]
         msg = '和 ' + other.name + ' 互换位置'
         break
       }
       case 'bank': {
-        const n = Math.min(1500 * this.index, Math.round(p.cash / 100) * 10)
-        p.cash += n
-        msg = '领取利息 ' + cash(n)
-        break
+        const interest = this.bankInterest(p.cash)
+        p.cash += interest
+        return this.show('result','利息 +'+cash(interest),1100,{interest,zoom:p.pos})
       }
       case 'shop': {
-        const stock = Array.from({ length: 4 }, () => draw())
+        const stock = Array.from({ length: guideData.stock }, () => draw())
         while (stock.length) {
-          const cards = stock.map((k) => [items[k], k, cash(priceOf(k)), priceOf(k) > p.cash])
+          const cards = stock.map((k) => [items[k], k, cash(this.cardPrice(k)), this.cardPrice(k) > p.cash])
           const options = [...cards.filter((o) => !o[3]), ['离开', 0]]
           const k = await this.choose(
             '商店 · 剩 ' + stock.length + ' 张',
@@ -921,53 +1362,114 @@ export class Game {
           )
           if (!k) break
           stock.splice(stock.indexOf(k), 1)
-          p.cash -= priceOf(k)
+          p.cash -= this.cardPrice(k)
           p.items.push(k)
           msg = '已购卡'
         }
         break
       }
     }
-    return this.show('result', p.name + ' · ' + msg)
+    return this.show('result', p.name + ' · ' + msg, t.type.startsWith('cash') ? 1100 : 1050)
+  }
+  openingDice() {
+    return {dice:[randomInt(1,7),randomInt(1,7)],at:Date.now()}
+  }
+  async start() {
+    // Keep seat indices stable. Split each tied group without crossing its boundaries.
+    let groups=[this.turnOrder], attempt=0
+    const rolls=this.turnOrder.map(()=>null)
+    while(groups.some(group=>group.length>1)){
+      const active=groups.filter(group=>group.length>1).flat()
+      for(const i of active) rolls[i]=this.io.online(i)?null:this.openingDice()
+      const data={rolls:[...rolls],active,attempt:++attempt}
+      const label=attempt===1?'掷骰子定先后':'同点加掷'
+      if(active.some(i=>!rolls[i])){
+        await this.show('opening',label,attempt===1?2000:540,data)
+        for(const i of active) rolls[i]=data.rolls[i]
+      }
+      for(const i of active) rolls[i]??=this.openingDice()
+      await this.show('openingResult',label,attempt===1?965:830,{...data,rolls:[...rolls]})
+      groups=groups.flatMap(group=>{
+        const buckets=new Map()
+        for(const i of group){
+          const [a,b]=rolls[i].dice
+          if(!buckets.has(a+b)) buckets.set(a+b,[])
+          buckets.get(a+b).push(i)
+        }
+        return [...buckets.keys()].sort((a,b)=>b-a).map(sum=>buckets.get(sum))
+      })
+      this.turnOrder=groups.flat()
+    }
+    this.turn=this.turnOrder[0]
+    await this.show('lineup',this.players[this.turn].name+' 先走',1130,{rolls,attempt})
+    return this.run()
   }
   async run() {
     while (!this.closed) {
       const p = this.players[this.turn]
       if (!p.out) {
         if (p.skip) {
+          this.tickTurtle(p)
           p.skip--
-          await this.show('result', p.name + ' 休息一回合', 760)
+          const jail = p.jailed > 0
+          if (jail) p.jailed--
+          await this.show('result', p.name + (jail ? ' 服刑一天' : ' 休息一天'), 1250)
         } else {
+          if(p.stay)await this.release(p)
           const dice = await this.roll(p)
-          if (!dice[1]) await this.show('result', '遥控骰子 · ' + dice[0] + ' 步', 1100)
-          else await this.show('dice', dice.join(' + ') + ' = ' + (dice[0] + dice[1]) + ' 步', 1500, { dice })
+          if (p.skip) {
+            this.tickTurtle(p)
+            p.skip--
+            if (p.jailed) p.jailed--
+            await this.show('result', p.name + ' 已入狱 · 本次不能掷骰', 1650)
+          } else {
+          const restricted = p.slow > 0 && !!dice[1]
+          const intended = restricted ? 1 : dice[0]+dice[1]
+          const paths = p.block == null ? null : this.paths(p,intended)
+          const steps = paths && paths.every(r=>r.length===paths[0].length) ? paths[0].length : intended
+          const why = restricted ? '乌龟限行' : steps<intended ? '路障拦截' : ''
+          if (!dice[1]) await this.show('result', '遥控骰子 · ' + steps + ' 步', 1750, { title: '遥控骰子 · ' + steps + ' 步', note: why || (p.slow ? '本次解除乌龟限行' : ''), controlled: true })
+          else await this.show('dice', steps+' 步'+(why?' · '+why:''), 3200, { dice, restricted,steps,why })
           await this.move(p, dice)
+          }
         }
       }
       if (this.alive.length === 1) break
-      this.turn = (this.turn + 1) % this.players.length
-      if (this.turn === 0) {
-        if (this.expired) break
+      this.recentRent?.delete(p.i)
+      const next=(this.turnOrder.indexOf(this.turn)+1)%this.turnOrder.length
+      this.turn=this.turnOrder[next]
+      if (next===0) {
+        const begin = !this.final && this.expired
         const old = this.mult,
           bonus = this.bonus
         this.round++
-        if (old !== this.mult || bonus !== this.bonus)
+        if (begin) {
+          this.final = this.round
+          this.baseRent = old
+        }
+        if (this.final) {
+          const info=this.raise==null?'租金已封顶':this.raise+' 天后涨租'
+          await this.show('news', (begin ? '决战开始' : '决战第 ' + this.duel + ' 天') + ' · 租金 ×' + this.mult + ' · ' + info, begin ? 3900 : 2550,
+            { showdown: begin, title: begin ? '决战开始' : '决战第 ' + this.duel + ' 天', note: '租金 ×' + this.mult + ' · ' + info })
+        } else if (old !== this.mult || bonus !== this.bonus)
           await this.show(
             'news',
-            '第 ' + this.round + ' 轮 · 租金 ×' + this.mult + (bonus && !this.bonus ? ' · 起点停发奖励' : ''),
-            1500,
+            '第 ' + this.round + ' 天 · 租金 ×' + this.mult + (this.std ? ' · 银行 ' + cash(this.bankAward) : ' · 起点 ' + cash(this.bonus)),
+            1300,
           )
       }
     }
     if (this.closed) return
-    const [winner] = this.ranking()
+    const winners = this.alive
+    const [winner] = winners
     this.turn = winner.i
     this.phase = {
       id: ++this.seq,
       kind: 'end',
-      timed: this.alive.length > 1,
+      showdown: !!this.final,
       order: this.ranking().map((p) => p.i),
-      text: winner.name + ' 获胜',
+      text: winner.name+' 获胜',
+      winners: winners.map(p=>p.i),
       winner: winner.i,
     }
     this.io.publish(this)

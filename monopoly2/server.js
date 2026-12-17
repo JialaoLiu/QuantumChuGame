@@ -1,8 +1,8 @@
 import { createServer } from 'node:http'
-import { randomBytes, randomInt } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 import { readFileSync, createReadStream, statSync } from 'node:fs'
 import { WebSocketServer, WebSocket } from 'ws'
-import { Game } from './game.js'
+import { Game, guideData, showdownRules, choices, defaultLimit, funds } from './game.js'
 import { MODES } from './board.js'
 
 const port = Number(process.env.PORT || 8080)
@@ -17,6 +17,7 @@ const maps = Object.fromEntries(
   ]),
 )
 const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8')
+  .replace('"__GUIDE__"',()=>JSON.stringify(guideData))
   .replace('"__MAPS__"', () => JSON.stringify(maps))
   .replace('/* PLAY_STYLE */', () => readFileSync(new URL('./public/play.css', import.meta.url), 'utf8'))
   .replace('/* LOUNGE */', () => readFileSync(new URL('./public/lounge.js', import.meta.url), 'utf8'))
@@ -25,15 +26,13 @@ const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8
 const rooms = new Map()
 const LOOKS = 8,
   SEATS = 8
-const id = (n) => randomBytes(n).toString('hex')
 const send = (ws, event) => {
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(event))
 }
 const error = (ws, message) => send(ws, { type: 'error', message })
-const profile = (req) => req.headers.cookie?.match(/(?:^|; *)citySeat=([a-f0-9]{48})(?:;|$)/)?.[1]
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0]
-  const audio = path.match(/\/audio\/(table|velvet|lobby|cafe)\.mp3$/)
+  const audio = path.match(/\/audio\/(table|velvet|lobby|cafe|finale|blue|barbara|walk)\.mp3$/)
   if (req.method === 'GET' && audio) {
     const file = new URL('./public/audio/' + audio[1] + '.mp3', import.meta.url)
     res.writeHead(200, {
@@ -50,9 +49,6 @@ const server = createServer((req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
-      ...(!profile(req)
-        ? { 'Set-Cookie': 'citySeat=' + id(24) + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000' }
-        : {}),
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
     })
@@ -75,10 +71,7 @@ server.on('upgrade', (req, socket, head) => {
       return socket.destroy()
     }
   }
-  const device = profile(req)
-  if (!device) return socket.destroy()
   wss.handleUpgrade(req, socket, head, (ws) => {
-    ws.device = device
     wss.emit('connection', ws)
   })
 })
@@ -94,12 +87,23 @@ function table(name) {
   const key = typeof name === 'string' && /^[\w-]{1,24}$/.test(name) ? name : 'main'
   if (!rooms.has(key)) {
     if (rooms.size >= 200) return null
-    rooms.set(key, { id: key, minutes: 60, mode: 'std', owner: null, seats: [], active: Date.now() })
+    rooms.set(key, { id: key, mode: 'std', owner: null, seats: [], active: Date.now() })
   }
   return rooms.get(key)
 }
+const idleDelay = 120000 / rate
+const abandoned = r => !!r.seats.length && !r.seats.some(s=>s.ws) && Date.now()-r.active>=idleDelay
 function preview(ws, room) {
-  send(ws, { type: 'preview', mode: room.mode, seats: seats(room), playing: !!room.game })
+  send(ws, { type: 'preview', mode: room.mode, seats: seats(room), playing: !!room.game,
+    ended: room.game?.phase?.kind==='end', idle: abandoned(room) })
+}
+function resetTable(room) {
+  clearTimeout(room.idleTimer)
+  clearTimeout(room.vote?.timer)
+  room.game?.close()
+  const fresh={id:room.id,mode:'std',owner:null,seats:[],active:Date.now()}
+  rooms.set(room.id,fresh)
+  for(const ws of wss.clients)if(ws.watch===room)preview(ws,ws.watch=fresh)
 }
 // Restarting and pausing need more than half of the people who are online.
 const need = (room) => Math.floor(room.seats.filter((s) => s.ws).length / 2) + 1
@@ -144,15 +148,39 @@ function tally(room) {
   room.game.close()
   room.game = null
 }
+// Median full-game minutes, including human decisions and showdown.
+const estimates = {
+  fast: [[31,45,59],[35,46,60],[29,48,62],[31,50,63],[33,53,66],[34,54,67],[34,56,69]],
+  std: [[32,49,70],[42,76,114],[57,95,134],[63,97,131],[73,107,139],[77,111,141],[77,110,139]],
+}
+function roundOptions(mode,count,manual) {
+  const n=Math.max(2,count), rounds=choices(mode,n)
+  const times=estimates[mode][n-2]
+  const options=rounds.map((r,i)=>[r,times[i]])
+  if(manual && !rounds.includes(manual)){
+    const i=rounds.findIndex(r=>r>manual)
+    const a=i<0?2:i, b=Math.max(0,a-1)
+    const ratio=(manual-rounds[b])/(rounds[a]-rounds[b]||rounds[b])
+    const t=a?times[b]+ratio*(times[a]-times[b]):times[b]*manual/rounds[b]
+    options.splice(i<0?3:i,0,[manual,Math.round(Math.min(t, times[2]*1.25))])
+  }
+  return options
+}
+function selectedDay(room) {
+  if(room.mode==='fast')return choices('fast',room.seats.length)[room.fastTier??0]
+  return room.stdRounds??defaultLimit('std',room.seats.length)
+}
 function info(room) {
   tally(room)
   if (!room.owner?.ws) room.owner = room.seats.find((s) => s.ws) || room.owner
   room.active = Date.now()
   const event = {
     type: 'seats',
-    minutes: room.minutes,
+    opening: room.opening || MODES.std.cash,
+    duelRound: selectedDay(room),
+    rules: showdownRules(room.mode,room.seats.length,selectedDay(room)),
     pausedAt: room.game?.pausedAt,
-    deadline: room.game?.deadline,
+    options: roundOptions(room.mode,room.seats.length,room[room.mode+'Rounds']),
     mode: room.mode,
     seats: seats(room),
     owner: room.seats.indexOf(room.owner),
@@ -180,6 +208,18 @@ function info(room) {
 }
 function state(room, ws) {
   const event = { type: 'state', now: Date.now(), ...room.game.snapshot() }
+  // Keep the previous public values for clients joining mid-animation.
+  const phase=event.phase
+  if(room.lastView?.id!==phase?.id){
+    const before=[]
+    if(room.lastView?.match===event.matchId && ['sell','build','demolish','monster','coup'].includes(phase?.scene)){
+      room.lastView.lots.forEach((prior,i)=>{
+        if(prior.some((x,j)=>x!==event.lots[i][j]))before.push([i,prior])
+      })
+    }
+    room.lastView={match:event.matchId,id:phase?.id,lots:event.lots,before}
+  }
+  if(room.lastView?.before.length)event.phase={...phase,before:room.lastView.before}
   room.seats.forEach((seat, i) => {
     if (!seat.ws || (ws && seat.ws !== ws)) return
     const phase = event.phase
@@ -202,19 +242,19 @@ function state(room, ws) {
     })
   })
 }
-function enter(ws, room, s) {
-  const old = s.ws
+function enter(ws, room, s, takeover=false) {
+  clearTimeout(room.idleTimer)
   s.ws = ws
   ws.watch = null
   ws.room = room
   ws.seat = s
-  if (old && old !== ws) {
-    send(old, { type: 'replaced' })
-    old.close()
+  send(ws, { type: 'joined', name:s.name })
+  if(room.autoPaused){
+    room.autoPaused=false
+    room.game?.resume()
   }
-  send(ws, { type: 'joined', token: s.token, code: s.code })
   info(room)
-  if (room.game) state(room, ws)
+  if (room.game) state(room, takeover?null:ws)
 }
 function start(room) {
   const game = (room.game = new Game(
@@ -222,7 +262,8 @@ function start(room) {
     room.seats.map((s) => s.name),
     {
       rate,
-      minutes: room.minutes,
+      opening: room.opening || MODES.std.cash,
+      duelRound: selectedDay(room),
       online: (i) => !!room.seats[i].ws,
       bot: (i) => room.seats[i].bot,
       publish: () => {
@@ -232,7 +273,7 @@ function start(room) {
     },
   ))
   info(room)
-  game.run().catch((e) => {
+  game.start().catch((e) => {
     if (game.closed) return
     console.error(e)
     broadcast(room, { type: 'error', message: '这局出错中断了，刷新页面重来' })
@@ -244,10 +285,20 @@ function handle(ws, msg) {
     const room = table(msg.id)
     if (!room) return error(ws, '服务器上的桌子满了')
     if (msg.type === 'peek') {
-      const s = room.seats.find((s) => !s.bot && s.device === ws.device && s.token === msg.token)
-      if (s) return enter(ws, room, s)
       ws.watch = room
+      if (!abandoned(room)) {
+        const seat=room.seats.find(s=>!s.bot && !s.ws && s.name===msg.resume)
+        if(seat)return enter(ws,room,seat)
+      }
       return preview(ws, room)
+    }
+    if (msg.type==='resetTable' && ws.watch===room) {
+      if (!abandoned(room)) return error(ws,'还有人在线或离线未满两分钟')
+      return resetTable(room)
+    }
+    if (msg.type==='continueTable' && ws.watch===room && abandoned(room)){
+      const seat=room.seats.find(s=>!s.bot && s.name===msg.name) || room.seats.find(s=>!s.bot)
+      if(seat)return enter(ws,room,seat)
     }
     if (msg.type !== 'join') return
     const look = msg.look,
@@ -255,34 +306,32 @@ function handle(ws, msg) {
     if (!name || [...name].length > 6 || /[\x00-\x1f<>&\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(name))
       return error(ws, '名字要 1 到 6 个字，不能有特殊符号')
     const same = room.seats.find((s) => s.name === name)
-    if (room.seats.some((s) => s.device === ws.device && s !== same))
-      return error(ws, '本浏览器已入座，请刷新回座')
-    if (same && !same.bot && !same.ws) {
-      if (typeof msg.code !== 'string' || msg.code !== same.code)
-        return error(ws, '请使用原浏览器或正确的回座码')
-      Object.assign(same, { device: ws.device, token: id(24), code: id(8) })
-      return enter(ws, room, same)
-    }
-    if (same) return error(ws, '这个名字有人用了，换一个')
+    if (same?.ws) return error(ws, '这个名字正在游戏中，请换个名字或开新桌')
+    if (same && !same.bot) return enter(ws,room,same)
+    if (same) return error(ws, '这个名字已分给电脑，请换个名字')
     if (!Number.isInteger(look) || look < 0 || look >= LOOKS) return error(ws, '先选一个角色')
     const taken = room.seats.find((s) => s.look === look)
     if (room.game) {
       if (room.game.phase?.kind === 'end') return error(ws, '本局已结束，请等下一局')
       // Latecomers take over a bot, keeping its money and land.
       if (!taken?.bot) return error(ws, '这局已经开始，只能接手电脑的角色')
-      Object.assign(taken, { name, bot: false, device: ws.device, code: id(8), token: id(24) })
+      Object.assign(taken, { name, bot: false })
       room.game.players[room.seats.indexOf(taken)].name = name
-      return enter(ws, room, taken)
+      return enter(ws, room, taken, true)
     }
     if (taken) return error(ws, '这个角色刚被选走了，换一个')
     if (room.seats.length >= SEATS) return error(ws, '这桌满了，最多 ' + SEATS + ' 人')
-    const s = { name, look, bot: false, device: ws.device, code: id(8), token: id(24) }
+    const s = { name, look, bot: false }
     room.seats.push(s)
     room.owner ||= s
     return enter(ws, room, s)
   }
   const r = ws.room
   if (ws.seat.ws !== ws || !r.seats.includes(ws.seat)) return
+  if (msg.type === 'skipRent' || msg.type === 'openingRoll') {
+    r.game?.submit(r.seats.indexOf(ws.seat), msg)
+    return
+  }
   if (msg.type === 'answer') {
     if (!r.game?.submit(r.seats.indexOf(ws.seat), msg)) send(ws, { type: 'stale' })
     return
@@ -321,8 +370,13 @@ function handle(ws, msg) {
     r.seats.splice(msg.i, 1)
     info(r)
   }
-  if (msg.type === 'limit' && [0, 30, 60].includes(msg.minutes)) {
-    r.minutes = msg.minutes
+  if (msg.type === 'opening' && r.mode === 'std' && funds.includes(msg.value)) {
+    r.opening = msg.value
+    return info(r)
+  }
+  if (msg.type === 'limit' && choices(r.mode,r.seats.length).includes(msg.duelRound)) {
+    if(r.mode==='fast')r.fastTier=choices('fast',r.seats.length).indexOf(msg.duelRound)
+    else r.stdRounds=msg.duelRound
     return info(r)
   }
   if (msg.type === 'mode' && ['std', 'fast'].includes(msg.mode)) {
@@ -352,6 +406,15 @@ wss.on('connection', (ws) => {
       ws.seat.ws = null
       ws.seat.left = Date.now()
       info(r)
+      if(!r.seats.some(s=>s.ws)){
+        if(r.game && !r.game.paused && r.game.phase?.kind!=='end'){
+          r.autoPaused=true
+          r.game.pause()
+        }
+        r.idleTimer=setTimeout(()=>{
+          for(const client of wss.clients)if(client.watch===r)preview(client,r)
+        },idleDelay+20)
+      }
     }
   })
 })
@@ -366,18 +429,12 @@ setInterval(() => {
   }
   for (const [key, r] of rooms) {
     const empty = !r.seats.some((s) => s.ws)
-    // Nobody left at the table: clear it so the next group starts fresh.
-    if (empty && Date.now() - r.active > 5 * 60000) {
+    // Release unused tables after a day. Keep watched tables available.
+    if (empty && Date.now()-r.active > (r.seats.length ? 86400000 : 300000) &&
+        ![...wss.clients].some(ws=>ws.watch===r)) {
       clearTimeout(r.vote?.timer)
       r.game?.close()
       rooms.delete(key)
-      for (const ws of wss.clients) if (ws.watch === r) preview(ws, (ws.watch = table(key)))
-    } else if (!r.game && !empty) {
-      const stay = r.seats.filter((s) => s.bot || s.ws || Date.now() - s.left < 2 * 60000)
-      if (stay.length !== r.seats.length) {
-        r.seats = stay
-        info(r)
-      }
     }
   }
 }, 10000).unref()

@@ -52,6 +52,8 @@ button:disabled { cursor: default; }
 #tip .rents { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 8px; text-align: center; }
 #tip .rents span { font-size: 11px; line-height: 1.35; padding: 3px 0; border-radius: 5px; background: #00000012; }
 #tip .rents b { display: block; font: 700 13px var(--num); }
+#tip .rents.quick { grid-template-columns:repeat(3,1fr); }
+#tip .rents.quick b { font-size:11px; }
 #tip .rents .on { background: var(--tc); }
 .nm, .vl { text-anchor: middle; paint-order: stroke; stroke: #080c18; stroke-width: 3.5px; stroke-linejoin: round; fill: #fff; }
 .nm { font: 700 16px var(--disp); }
@@ -193,6 +195,11 @@ button.flip:not(:disabled):hover { transform: translateY(-10px); }
 .panel { pointer-events: auto; container-type: inline-size; background: var(--c); color: var(--ink); transition: background 0.35s; overflow: auto; display: flex; flex-direction: column; justify-content: safe center; padding: calc(28px + var(--st)) clamp(24px, 2.6vw, 52px) calc(28px + var(--sb)); }
 .panel h1 { font: 700 19.4cqi/1.05 var(--disp); white-space: nowrap; margin-bottom: 7cqi; }
 .panel h2 { font: 700 11cqi/1.15 var(--disp); margin-bottom: 5cqi; overflow-wrap: anywhere; }
+#tableState:not(:empty){font:700 15px/1.45 var(--disp);margin:0 0 16px;overflow-wrap:anywhere}
+#idleChoices:not([hidden]){display:flex;gap:8px;margin:0 0 14px}
+#idleChoices button{background:var(--ink);color:white;border-radius:12px;height:44px;flex:1;font-weight:700}
+#newTable{order:5;margin:10px 0 0;flex-shrink:0}
+#intro{min-height:0}
 .panel label { display: block; font: 700 16px var(--disp); }
 #nick { display: block; width: 100%; height: 58px; margin: 6px 0 20px; padding: 0 16px; border: 0; border-radius: 12px; background: #fff; color: var(--ink); font: 700 22px var(--disp); user-select: text; }
 #nick::placeholder { color: #8b91a5; font-weight: 400; }
@@ -281,7 +288,9 @@ body.phone.lobby::after { display: none; }
 .phone .flip .ft { padding: 8px; gap: 6px; }
 .phone .flip .ft b { font-size: 21px; }
 .phone .flip .ft small { font-size: 12px; }
-.phone .screen { grid-template: 1fr auto / 1fr; }
+.phone .screen { grid-template: minmax(0,1fr) auto / 1fr; }
+.phone #menu .cast.solo {min-height:0;align-self:stretch;container-type:size}
+.phone #menu .cast.solo .who > svg{height:min(34dvh,270px,max(0px,100cqh - 34px))}
 .phone .panel { order: 2; padding: 20px 18px calc(18px + var(--sb)); max-height: 78dvh; }
 .phone .panel h1 { font-size: 17cqi; margin-bottom: 14px; }
 .phone .panel h2 { font-size: 34px; margin-bottom: 12px; }
@@ -299,7 +308,7 @@ body.phone.lobby::after { display: none; }
 .phone .who { flex: 0 1 21vw; }
 .phone .who > svg { max-height: 13vh; }
 .phone .cast.solo .who > svg { height: min(34dvh, 270px); margin-bottom: -2px; }
-.phone .cast.solo .who { margin-bottom: -8px; }
+.phone .cast.solo .who { margin-bottom: 0; }
 .phone #end .cast .who > svg { height: min(26dvh, 220px); }
 .phone .rank { font-size: 16px; margin-bottom: 14px; }
 .phone .rank li { padding: 5px 0; }
@@ -383,6 +392,7 @@ body.phone #tl .card .delta {left:104%;right:auto;top:5px;bottom:auto;padding:0 
 #news {top:auto;bottom:calc(48px + var(--sb));left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:90vw;border-radius:16px;font-size:clamp(17px,2vw,26px)}
 #pick {justify-content:flex-end;gap:12px;padding-bottom:calc(28px + var(--sb));background:linear-gradient(transparent 42%,#070a14ec 81%);pointer-events:none}
 #pick h2 {font-size:22px}
+#pick h2.reason {max-width:92vw;text-align:center;text-wrap:balance;font-size:clamp(16px,5vw,23px);line-height:1.35;color:#fff5d4;text-shadow:0 2px 5px #000,0 0 10px #000}
 #pick .flip {pointer-events:auto;width:min(15vw,116px);height:min(21vw,162px)}
 #pick .ft {padding:6px}
 #pick .ft b {font-size:19px}
@@ -419,7 +429,7 @@ body.cinema #btns:empty {min-height:0}
   <body class="lobby">
     <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs id="faces"></defs></svg>
     <svg id="board" aria-label="棋盘">
-      <g id="gSlab"></g>
+      <defs id="skylines"></defs><g id="gSlab"></g>
       <g id="gLots"></g>
       <g id="gBld"></g>
       <g id="gLab" class="labels"></g>
@@ -428,18 +438,22 @@ body.cinema #btns:empty {min-height:0}
       <g id="gFork"></g><g id="scene"></g>
     </svg>
 
-    <div id="pins"></div><div id="inspect" hidden></div><div id="tl" class="col"></div>
+    <div id="dawn"></div><div id="pins"></div><div id="inspect" hidden></div><div id="tl" class="col"></div>
     <div id="tr" class="col">
       <div id="round"></div>
       <div id="tools"><button id="music" class="audioKey"><svg viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="15" rx="3" ry="2.6"/><path class="slash" d="M3 3l18 18"/></svg></button><button id="mute" class="audioKey"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path class="waves" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="slash" d="M3 3l18 18"/></svg></button><button id="guide">说明</button><button id="tPause">申请暂停</button><button id="tAgain">申请重开</button></div>
     </div>
     <div id="bl" class="col"><div id="log"></div></div>
 
+    <div id="lineup" hidden></div>
+    <div id="leftSteps" hidden></div>
     <div id="dice">
+      <div id="rollTotal" hidden></div>
       <div class="cube"></div>
       <div class="cube"></div>
     </div>
     <div id="dock">
+
       <div id="stage">
         <div id="who"></div>
         <div id="what"></div>
@@ -448,19 +462,7 @@ body.cinema #btns:empty {min-height:0}
       </div>
       <div id="btns"></div>
     </div>
-    <aside id="rules" hidden>
-      <h3>手牌与出牌</h3>
-      <p>开局空手，手牌不限张数。经过抽卡格拿牌留用，停在商店可买四张随机上架的牌，允许重复。每次独立抽取，以下为每种卡的概率和单价。</p>
-      <p>$800　路障 14%、抢夺 11%、免租 11%、免罪 11%、转向 9%、乌龟 8%</p>
-      <p>$1,500　遥控骰子 14%、嫁祸 4%、复仇 4%、均贫 2%、同盟 2%</p>
-      <p>$3,000　政变 4%、陷害 4%<br>$5,000　怪兽 2%</p>
-      <p>机会格当场翻牌结算，不加入手牌。普通骰子独立随机。点头像或牌叠看全手牌和说明。</p>
-      <p>到点走完当前一圈，按现金与现有地、楼实付成本之和排名，破产者排在后面。只剩一人提前结束。</p>
-      <p>掷前可主动出一张。路障截停，乌龟三次各走一步，转向掉头，抢夺随机取卡，免租保护本次落点。遥控选 1 至 12 步并解除当次乌龟限制，均贫平分两人现金，怪兽拆光一地建筑。</p>
-      <p>同盟含当轮共三轮免租，陷害盟友立即解盟。陷害坐牢两回合，可选免罪抵消、复仇一起坐牢或嫁祸转给别人。嫁祸也能转移入狱和至少 $750 的罚款。</p>
-      <p>政变在落地时按地和现有楼层投入的两倍强购，免本次租金。嫁祸还可转移标准满 $10,000、快速满 $5,000 的租金。</p>
-      <button class="btn main">知道了</button>
-    </aside>
+    <aside id="rules" hidden><header><b>玩法图解</b><button class="closeBook">关闭</button><nav></nav></header><section></section></aside>
     <div id="tip"></div>
     <div id="pick">
       <h2></h2>
@@ -474,18 +476,26 @@ body.cinema #btns:empty {min-height:0}
       <section class="panel">
         <h1>环球地产棋</h1>
         <form id="join">
+          <div id="tableState"></div>
+          <div id="idleChoices" hidden>
+            <button type="button" id="continueTable">继续这局</button>
+            <button type="button" id="resetTable">重新开始</button>
+          </div>
           <div id="roles"></div>
           <label>你的名字<input id="nick" maxlength="6" autocomplete="off" placeholder="最多 6 个字" required /></label>
-          <input id="code" hidden placeholder="换设备请填写回座码" autocomplete="off">
           <button class="cta" id="enter" disabled>进入游戏</button>
           <div class="hint" id="intro"></div>
         </form>
+        <button type="button" class="alt" id="newTable">开新桌</button>
         <div id="room" hidden>
           <div class="modes">
             <button type="button" data-mode="fast"><b>快速</b><svg></svg><small>环球 40 格 · 集齐同组</small></button>
             <button type="button" data-mode="std"><b>标准</b><svg></svg><small>上海 83 格 · 岔路选线</small></button>
           </div>
-          <div id="limits"><button data-min="30">30 分钟</button><button data-min="60">60 分钟</button><button data-min="0">不限时</button></div>
+          <div id="funds"><label>开局的钱 <select aria-label="开局的钱"></select></label></div>
+          <div class="limitTitle">第几天进决战</div>
+          <div id="limits"></div>
+          <div class="limitTitle" id="duelRule"></div>
           <button class="alt" id="addBot">加一个电脑</button>
           <button class="cta" id="begin">开始游戏</button>
           <div class="hint" id="notice"></div>
@@ -532,10 +542,11 @@ body.cinema #btns:empty {min-height:0}
       }
 
       /* ================= 数据 ================= */
+      const G = "__GUIDE__"
       const MAPS = "__MAPS__"
       // 角色只是外形和颜色，名字由玩家自己起
-      const HUE = ['#ff5a5f', '#2dd4bf', '#ffc53d', '#4c9aff', '#b07cff', '#8fdc4a', '#ff7cc4', '#e6ebfa']
-      const SKIN = ['#ffd9b8', '#f2c49c', '#ffcfa6', '#ffd9b8', '#f2c49c', '#ffd9b8', '#ffd9b8', '#e8b48a']
+      const HUE = ['#ff5a5f', '#2dd4bf', '#ffc53d', '#4c9aff', '#b07cff', '#8fdc4a', '#ff7cc4', '#ff9145']
+      const SKIN = ['#ffd9b8', '#f2c49c', '#ffcfa6', '#ffd9b8', '#f2c49c', '#ffd9b8', '#ffd9b8', '#f7c298']
       let M,
         DATA,
         my = 0,
@@ -552,6 +563,25 @@ body.cinema #btns:empty {min-height:0}
         utilMult = rent,
         goBonus = () => snapshot.bonus
 
+      const curls = [[8,22,4],[6,16,5],[8,11,5],[12,7,5],[18,6,5],[24,6,5],[29,9,5],[33,14,5],[33,20,4],[31,24,4]]
+      const landlady = {
+        face: `<path d="M6 40Q8 30 20 30T34 40Z" fill="#ff812b"/>
+          <ellipse cx="20" cy="17" rx="16" ry="14" fill="#432337"/>
+          ${curls.map(([x,y,r])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#432337"/>').join('')}
+          <ellipse cx="20" cy="22" rx="11.8" ry="11.4" fill="#f7c298"/>
+          <path d="M7 20Q7 7 20 7T33 20Q25 19 22 12Q18 18 7 20" fill="#432337"/>
+          <path d="M6 15Q5 11 9 11M11 9Q10 5 15 6M18 6Q21 2 24 6M28 9Q32 8 32 12" fill="none" stroke="#905057" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M8 19L18 20Q20 20 19 23C18 28 10 27 10 22ZM32 19L22 20Q20 20 21 23C22 28 30 27 30 22Z" fill="#191932" stroke="#ffe28b" stroke-width=".8"/>
+          <path d="M19 21H21" stroke="#321e30" stroke-width="1.5"/>
+          <path d="M12 23L14 21M24 23L26 21" stroke="#adc9ef" stroke-width="1.4"/>
+          <path d="M17 28Q20 31 24 27" fill="none" stroke="#be3745" stroke-width="1.6" stroke-linecap="round"/>
+          <g fill="#ffe07b"><circle cx="8.5" cy="26" r="2"/><circle cx="31.5" cy="26" r="2"/></g>`,
+        shirt: `<path d="M-12 -29Q0 -34 12 -29L10 -20L13 -10Q0 -7 -13 -10L-10 -20Z" fill="#ff7929"/>
+          <path d="M-7 -30L0 -20L7 -30Z" fill="#fff0ce"/>
+          <path d="M-10 -27L-5 -22L-3 -26M10 -27L5 -22L3 -26" fill="#da4635"/>
+          ${[[-6,-17,1],[6,-21,.87],[4,-12,.7]].map(([x,y,k])=>'<g transform="translate('+x+' '+y+') scale('+k+')"><path d="M0 -1Q-4 -6 -2 -1Q-7 -1 -2 1Q-4 6 0 2Q4 6 2 1Q7 -2 2 -1Q4 -6 0 -1" fill="#fff8d8"/><circle r="1.35" fill="#e64347"/></g>').join('')}
+          <path d="M-4 -12Q-1 -16 0 -12M6 -17Q9 -20 10 -17" stroke="#116b66" fill="none" stroke-width="2"/>`
+      }
       const FACE = [
         '<circle cx="20" cy="23" r="11" fill="#ffd9b8"/><path d="M8 16h24v2.6H8z" fill="#3d4570"/><path d="M12 16c0-12 16-12 16 0z" fill="#3d4570"/><path d="M12 13.500h16v2.500H12z" fill="#ffd0d2"/><circle cx="16" cy="22" r="1.6"/><circle cx="24" cy="22" r="1.6"/><path d="M13.5 19.4l4-.8M26.500 19.4l-4-.8" stroke="#14182a" stroke-width="1.4"/><path d="M20 26c-2-1.800-4.500-1-5.500.6-.8 1.200-2.300 1.200-3 .1.300 2.600 2.700 3.500 4.900 2.800 1.600-.5 2.900-1.400 3.600-2.300.7.900 2 1.800 3.600 2.300 2.200.7 4.600-.2 4.900-2.800-.7 1.100-2.200 1.100-3-.1-1-1.600-3.500-2.400-5.500-.6z" fill="#3a2a35"/><path d="M18 30.800c1.300 1 2.700 1 4 0" stroke="#b5483f" stroke-width="1.300" fill="none"/><path d="M10 40c0-8 20-8 20 0z" fill="#14182a"/><path d="M20 36l-4-2v4zM20 36l4-2v4z" fill="#fff"/>',
         '<path d="M6 40c0-11 28-11 28 0z" fill="#0f3d42"/><circle cx="20" cy="21" r="11" fill="#f2c49c"/><path d="M9 19C9 6 31 6 31 19c-4-5-18-5-22 0z" fill="#26314f"/><path d="M11 19h8v4.500c-2 2-6 2-8 0zM21 19h8v4.500c-2 2-6 2-8 0zM18 19.500h4v1.500h-4z" fill="#10142a"/><path d="M7.500 20a12.500 12.500 0 0 1 25 0" fill="none" stroke="#fff" stroke-width="2.400"/><rect x="5.500" y="18" width="4.500" height="8" rx="2" fill="#fff"/><rect x="30" y="18" width="4.500" height="8" rx="2" fill="#fff"/><path d="M16.500 28c2 1.600 5 1.600 7 0" stroke="#8c4a35" stroke-width="1.500" fill="none"/>',
@@ -560,7 +590,7 @@ body.cinema #btns:empty {min-height:0}
         '<path d="M6 40c0-11 28-11 28 0z" fill="#14182a"/><path d="M16 32l4 5 4-5z" fill="#f2c49c"/><circle cx="20" cy="22" r="10.500" fill="#f2c49c"/><path d="M8 19C3 7 16 1 26 4c8 1 9 9 4.500 14-5-4-13-5-18-3-1 1.500-2 2.500-4.500 4z" fill="#ff8fc0"/><path d="M12 9c5-4 12-3 16-1" stroke="#ffd0e4" stroke-width="1.800" fill="none"/><circle cx="16" cy="22" r="1.500"/><circle cx="24" cy="22" r="1.500"/><path d="M17 27.500c2 1.400 4 1.400 6 0" stroke="#8c4a35" stroke-width="1.500" fill="none"/><path d="M18.500 30h3l-1.500 4z" fill="#4b2b3d"/>',
         '<path d="M6 40c0-11 28-11 28 0z" fill="#2f7d32"/><circle cx="20" cy="20" r="13.500" fill="#3f9c43"/><circle cx="12.500" cy="8.500" r="5.500" fill="#3f9c43"/><circle cx="27.500" cy="8.500" r="5.500" fill="#3f9c43"/><circle cx="12.500" cy="8" r="3.400" fill="#fff"/><circle cx="27.500" cy="8" r="3.400" fill="#fff"/><circle cx="13" cy="8.300" r="1.700"/><circle cx="27" cy="8.300" r="1.700"/><circle cx="20" cy="22" r="9.300" fill="#ffd9b8"/><path d="M12 18c4-3.500 12-3.500 16 0-1-6-15-6-16 0z" fill="#5a3826"/><circle cx="16.300" cy="22" r="1.500"/><circle cx="23.700" cy="22" r="1.500"/><circle cx="13.800" cy="25" r="1.600" fill="#ff9c8a"/><circle cx="26.200" cy="25" r="1.600" fill="#ff9c8a"/><path d="M17.500 26c1.500 2.200 3.500 2.200 5 0z" fill="#a83a3a"/>',
         '<path d="M6 40c0-11 28-11 28 0z" fill="#fff"/><circle cx="8.500" cy="9.500" r="5.500" fill="#6a3f63"/><circle cx="31.500" cy="9.500" r="5.500" fill="#6a3f63"/><path d="M8 25C5 8 13 6 20 6s15 2 12 19z" fill="#6a3f63"/><circle cx="20" cy="22" r="10.300" fill="#ffd9b8"/><path d="M9.500 21C10 11 30 11 30.500 21c-3-4-5-4.500-7-4.500l-1.500 2-1.500-2c-4 0-8 .5-11 4.500z" fill="#6a3f63"/><circle cx="15.800" cy="22.500" r="1.700"/><circle cx="24.200" cy="22.500" r="1.700"/><circle cx="13.200" cy="26" r="1.800" fill="#ff9fb4"/><circle cx="26.800" cy="26" r="1.800" fill="#ff9fb4"/><path d="M17.500 27c1.500 1.600 3.500 1.600 5 0" stroke="#c23b55" stroke-width="1.700" fill="none"/>',
-        '<path d="M6 40c0-11 28-11 28 0z" fill="#ff8a2b"/><circle cx="20" cy="22" r="11" fill="#e8b48a"/><path d="M9 23c1 13 21 13 22 0-3 3-5 2.500-7 1.500-2-1-6-1-8 0s-4 1.500-7-1.500z" fill="#6b3f22"/><path d="M16.500 27.500h7c-.5 3-6.500 3-7 0z" fill="#fff"/><circle cx="16" cy="20.500" r="1.600"/><circle cx="24" cy="20.500" r="1.600"/><path d="M13.500 17.800l4 .6M26.500 17.800l-4 .6" stroke="#6b3f22" stroke-width="1.700"/><path d="M9 16C9 3 31 3 31 16z" fill="#ffc21f"/><path d="M6.500 15h27v2.800h-27z" fill="#e39a00"/><path d="M18 5.500h4V15h-4z" fill="#ffe07a"/>',
+        landlady.face,
       ]
       $('faces').innerHTML = FACE.map(
         (f, i) =>
@@ -772,7 +802,9 @@ body.cinema #btns:empty {min-height:0}
       }
       const DIM = (g, x, y, w, h, s) => {
         const d = S('g', { opacity: 0.5 }, g)
-        box(d, x, y, w, h, '#33406a', s * 977 + h, 0.12)
+        box(d,x,y,w,h,['#33406a','#49527c','#315171'][Math.abs(s)%3]||'#33406a',s*977+h,0.12)
+        if(s%4===1)box(d,x,y-h,w*.55,h*.16,'#445589',s,.2)
+        if(s%5===2)S('path',{d:'M'+x+' '+(y-h)+'v-14',stroke:'#8e9bbe','stroke-width':2},d)
       }
       function box(g, x, y, w, h, col, seed, lit = 0.68) {
         const d = w / 2,
@@ -846,53 +878,37 @@ body.cinema #btns:empty {min-height:0}
           g,
         )
       }
-      function building(g, t) {
-        const c = hue(t.owner),
-          s = t.i * 7919 + 13,
-          b = S('g', {}, g)
-        if (t.type !== 'prop') {
-          special(b, t)
-          flag(b, t.type === 'big' ? -(40+10*t.level) : -52, t.owner)
+      function building(g,t) {
+        const custom=drawDistrict(g,t,mode,hue(t.owner),flag)
+        if(custom)return custom
+        const b=S('g',{},g), c=hue(t.owner)
+        if(!['big','prop'].includes(t.type)){
+          special(b,t)
+          flag(b,-52,t.owner)
           return b
         }
-        if (t.level === 0) {
-          box(b, 0, -8, 9, 9, c, s, 0.5)
-          flag(b, -18, t.owner)
+        const n=t.level, side=t.i%2?1:-1, v=t.i%3
+        if(n===0){
+          S('path',{d:'M-21 -8L0 -18 21 -8 0 2Z',fill:c,opacity:.58},b)
+          flag(b,-11,t.owner)
+          return b
         }
-        if (t.level === 1) {
-          box(b, 0, -8, 18, 24, c, s)
-          flag(b, -34, t.owner)
+        if(n===1){
+          box(b,0,-9,16,17+v*3,c,t.i)
+          S('path',{d:'M-18 -28L0 -42 18 -28 0 -20Z',fill:c,transform:'translate(0 '+(-v*3)+')'},b)
+          flag(b,-39-v*3,t.owner)
+          return b
         }
-        if (t.level === 2) {
-          box(b, 12, -13, 13, 24, c, s)
-          box(b, -9, -7, 15, 46, c, s + 5)
-          flag(b, -57, t.owner)
-        }
-        if (t.level === 3) {
-          box(b, -15, -13, 13, 40, c, s)
-          box(b, 14, -13, 13, 30, c, s + 3)
-          box(b, 0, -5, 15, 68, c, s + 9)
-          flag(b, -76, t.owner)
-        }
-        if (t.level >= 4) {
-          box(b, 0, -7, 23, 72, c, s, 0.85)
-          box(b, 0, -79, 13, 15, c, s + 3, 1)
-          S('rect', { x: 20, y: -76, width: 19, height: 44, rx: 2, fill: '#fff0cf' }, b)
-          ;['酒', '店'].forEach((w, k) => {
-            const x = S(
-              'text',
-              {
-                x: 29.5,
-                y: -58 + k * 19,
-                'text-anchor': 'middle',
-                style: 'font:700 15px var(--disp);fill:#d6343c',
-              },
-              b,
-            )
-            x.textContent = w
-          })
-          flag(b, -98, t.owner)
-        }
+        const district=['东园','西园'].includes(t.name)?'中心公园':t.name
+        const id='district-'+district
+        if(!$(id))S('g',{id},$('skylines')).innerHTML=landmark(district)
+        const k=(mode==='std'?[0,0,.47,.62,.78,.94]:[0,0,.5,.71,.94])[n]
+        const offset=(v-1)*4
+        box(b,0,-11,24,6,c,t.i)
+        if(v!==1||n>=3)box(b,side*19,-14,9,9+4*n+v*3,c,t.i)
+        S('use',{href:'#'+id,transform:'translate('+offset+' -13) scale('+k+')'},b)
+        if(t.building==='大饭店')S('circle',{cx:-19,cy:-15,r:5,fill:'#ffda79'},b)
+        flag(b,-12-($(id).childNodes.length?Math.max(30,Math.abs(b.querySelector('use').getBBox().y)*k):30),t.owner)
         return b
       }
       function special(g, t) {
@@ -972,13 +988,11 @@ body.cinema #btns:empty {min-height:0}
             }
             break
           case 'bank':
-            a('path', { d: 'M-27 -8h54v8h-54z', fill: '#8e9ac4' })
-            a('path', {
-              d: 'M-22 -33h7v25h-7zM-9 -33h7v25h-7zM4 -33h7v25h-7zM16 -33h7v25h-7z',
-              fill: '#e8ecfa',
-            })
-            a('path', { d: 'M-30 -33L0 -53 30 -33z', fill: '#c9d3f0' })
-            a('circle', { cx: 0, cy: -40, r: 5, fill: '#d6343c' })
+            a('path',{d:'M-30 0v-8h5v-31h50v31h5v8z',fill:'#127e78'})
+            a('path',{d:'M-23 -37h7v29h-7zM-10 -37h7v29h-7zM3 -37h7v29H3zM16 -37h7v29h-7z',fill:'#fff5ce'})
+            a('path',{d:'M-34 -37L0 -61 34 -37zM-31 -8h62v6h-62z',fill:'#ffd267'})
+            a('circle',{cx:0,cy:-46,r:8,fill:'#16716b'})
+            a('text',{y:-42,'text-anchor':'middle',fill:'#fff6be',style:'font:bold 13px sans-serif;stroke:none'}).textContent='$'
             break
           case 'news':
             a('path', { d: 'M-3 4h6v-14h-6z', fill: D })
@@ -1026,10 +1040,10 @@ body.cinema #btns:empty {min-height:0}
             })
             break
           case 'big':
-            box(g,0,-5,21,24+t.level*10,t.owner<0?'#68769c':hue(t.owner),t.i)
+            a('path',{d:'M-24 -9L0 -21 24 -9 0 3Z',fill:'#43557c'})
             if(t.building==='大饭店')a('circle',{cy:-36-t.level*10,r:7,fill:M})
             break
-          case 'card1': case 'card2':
+          case 'card1': case 'card2': case 'card3':
             a('rect',{x:-18,y:-38,width:27,height:36,rx:4,fill:'#459dcb',stroke:'#b8eaff',transform:'rotate(-14 0 -19)'})
             a('rect',{x:-10,y:-42,width:28,height:37,rx:4,fill:'#eaffff',stroke:'#65c5ee',transform:'rotate(7 4 -24)'})
             a('path',{d:'M4 -35L12 -24 4 -13 -4 -24Z',fill:'#2083b4'})
@@ -1123,30 +1137,32 @@ body.cinema #btns:empty {min-height:0}
         o.l.setAttribute('fill', own ? mix(c, '#0b1020', 0.42) : '#141c33')
         o.r.setAttribute('fill', own ? mix(c, '#0b1020', 0.27) : '#10172b')
         o.n.setAttribute('class', 'piece' + (t.price && !own ? ' free' : ''))
-        o.n1.textContent = t.building ? t.building+t.level+'级' : t.name+(t.type==='big'?' · 大':'')
-        o.n2.textContent = own
-          ? (t.building?'底租 ':'租 ') + (t.type === 'util' ? '骰×' + utilMult(t) : rent(t).toLocaleString())
+        o.n1.textContent = t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?'·大':'')
+        o.n2.textContent = t.type==='bank' ? '经过领 '+money(snapshot?.bankAward||3000) : own
+          ? (t.building==='商业中心'?'底租 ':'租 ') + (t.type === 'util' ? '骰×' + utilMult(t) : rent(t).toLocaleString())
           : t.price
             ? money(t.price)
             : t.type === 'tax'
-              ? '缴 ' + money(t.amount)
-              : t.type === 'start'
+              ? '缴 ' + shortCash(t.amount*indexValue())
+              : t.type.startsWith('cash') ? '+'+shortCash(t.type==='cash5000'?(snapshot?.cashTile??5000):10000*indexValue()) : t.type === 'start'
                 ? goBonus()
                   ? '+' + money(goBonus())
-                  : '已停发'
+                  : '经过领奖'
                 : ''
         for (const node of [o.n1,o.n2]) {
-          node.removeAttribute('textLength')
-          if(node.textContent && node.getComputedTextLength()>57){
-            node.setAttribute('lengthAdjust','spacingAndGlyphs')
-            node.setAttribute('textLength',57)
-          }
+          node.style.removeProperty('font-size')
+          if (!node.textContent) continue
+          const width=node.getComputedTextLength()
+          if(t.type==='bank'){node.style.fontSize=node===o.n1?'15px':'12px';node.style.fill='#ffdf88';continue}
+          if (width>60) node.style.fontSize=(parseFloat(getComputedStyle(node).fontSize)*60/width).toFixed(2)+'px'
         }
         o.b.innerHTML = ''
         if (own) {
           const b = building(o.b, t)
           if (fx) b.setAttribute('class', 'grow')
-        } else if (t.type !== 'prop') special(o.b, t)
+        } else if (['prop','big','rail','util'].includes(t.type)) {
+          drawDistrict(o.b,t,mode,null,flag)
+        } else special(o.b, t)
         if (fx && own) {
           const r = S(
             'polygon',
@@ -1233,6 +1249,10 @@ body.cinema #btns:empty {min-height:0}
           aim.x = phone ? 0 : -box.width / 2 / k
           aim.y = CY + (phone ? box.height / 2 / k : 0)
         } else if (free) return
+        else if(snapshot?.phase?.kind==='intro' && pl[my]){
+          const [x,y]=spot(pl[my]),k=followK()*1.16
+          aim.w=W/k;aim.h=H/k;aim.x=x;aim.y=y-26
+        }
         else if (overview || fits()) {
           const k = fits()?Math.min(fullK(),(H-170)/FULL.h):fullK()
           aim.w = W / k
@@ -1251,11 +1271,13 @@ body.cinema #btns:empty {min-height:0}
           if (f) {
             const at=[q,...f.paths.flat().map(i=>P[i])]
             const xs=at.map(e=>e.x),ys=at.map(e=>e.y)
-            const left=phone?64:370,right=phone?64:115,top=phone?$('tl').offsetHeight+120:155,bottom=phone?(f.paths.length>2?275:190):235
+            const left=phone?62:370,right=phone?62:115,top=phone?$('tl').getBoundingClientRect().bottom+80:155,bottom=H-$('dock').getBoundingClientRect().top+44
             const z=Math.min(phone?1.2:1.85,Math.max(90,W-left-right)/Math.max(1,Math.max(...xs)-Math.min(...xs)),Math.max(100,H-top-bottom)/Math.max(1,Math.max(...ys)-Math.min(...ys)))
             aim.w=W/z;aim.h=H/z
             aim.x=(Math.min(...xs)+Math.max(...xs))/2+(right-left)/2/z
             aim.y=(Math.min(...ys)+Math.max(...ys))/2+(bottom-top)/2/z
+          } else if(phone&&snapshot?.phase?.payout){
+            aim.x=q.x;aim.y=q.y-52/k
           } else {
           aim.x = phone?q.x-22/k:q.x*.74
           aim.y = phone?q.y+24/k:CY+(q.y-CY)*.76+aim.h*.1
@@ -1286,7 +1308,8 @@ body.cinema #btns:empty {min-height:0}
         view()
       }
       function view() {
-        const rect = [cam.x - cam.w / 2, cam.y - cam.h / 2, cam.w, cam.h]
+        const bleed = pins.length ? 96 * cam.w / innerWidth : 0
+        const rect = [cam.x - cam.w / 2 - bleed, cam.y - cam.h / 2 - bleed, cam.w+2*bleed, cam.h+2*bleed]
         if($('board').getAttribute('viewBox')!==rect.join(' '))$('board').setAttribute('viewBox',rect.join(' '))
         if(pins.length)alignPins()
         const small = innerWidth / cam.w < 0.5
@@ -1366,24 +1389,26 @@ body.cinema #btns:empty {min-height:0}
         if (t.price) {
           h += row(own ? '业主' : '状态', own ? pl[t.owner].name : '可买')
           h += row('地价', money(t.price))
-          if (own) h += row(t.building?'底租':'当前租金', t.type === 'util' ? '骰子 ×' + utilMult(t) : money(rent(t)))
+          if(own && t.owner!==my && pl[my]?.goods?.includes('政变'))
+            h+=row('政变需付',money(t.coupPrice)+(pl[my].cash<t.coupPrice?' · 不足':''))
+          if (own) h += row(t.building==='商业中心'?'底租':'当前租金', t.type === 'util' ? '骰子 ×' + utilMult(t) : money(rent(t)))
           if(snapshot?.mode==='std'){
             h+=row('加盖',t.cost?money(t.cost):'满级')
-            if(t.type==='big')h+=row(t.building||'双格共用',t.level?t.level+'级 · 底租 × 1–3':'商业中心或大饭店')
+            if(t.type==='big')h+=row(t.building||'双格共用',t.level?t.level+'级 · '+(t.building==='大饭店'?'住一天':'底租 × 1–3'):'商业中心或大饭店')
             else {
               h+=row('同街相邻相加',t.level+' 级')
-              h+='<div class="rents">'+[.5,1,2.5,5,10,15].map((r,k)=>`<span class="${own&&k===t.level?'on':''}">${k}级<b>${Math.round(DATA[i][2]*r*snapshot.mult)}</b></span>`).join('')+'</div>'
+              h+='<div class="rents">'+[.5,1,1.75,3,5,8].map((r,k)=>`<span class="${own&&k===t.level?'on':''}">${k}级<b>${Math.round(DATA[i][2]*r*snapshot.mult)}</b></span>`).join('')+'</div>'
             }
           }else if (t.type === 'prop') {
-            const G = L.filter((x) => x.type === 'prop' && x.group === t.group)
+            const group = L.filter((x) => x.type === 'prop' && x.group === t.group)
             h += row('房屋', t.level >= 4 ? '酒店' : t.level + ' 栋')
-            h += row('盖房', money(t.price / 2))
-            h += row('同组', G.map((x) => x.name).join('、'))
-            h += `<div class="rents">${[0.3, 0.9, 1.8, 3, 4.5].map((r, k) => `<span class="${own && k === t.level ? 'on' : ''}">${['空地', '1 层', '2 层', '3 层', '酒店'][k]}<b>${Math.round(t.price * r * snapshot.mult).toLocaleString()}</b></span>`).join('')}</div>`
-            if (own) h += row('集齐', `${G.filter((x) => x.owner === t.owner).length} / ${G.length}`)
+            h += row('盖房', t.level>=4?'满级':own && rent(t)>=G.maxRent?'租金已到顶':money(t.cost))
+            h += row('同组', group.map((x) => x.name).join('、'))
+            h += `<div class="rents quick">${G.quick.map((r, k) => `<span class="${own && k === t.level ? 'on' : ''}">${['空地', '1 层', '2 层', '3 层', '酒店'][k]}<b>${Math.min(G.maxRent,Math.round(DATA[i][2] * r * (own && group.every(x=>x.owner===t.owner)?2:1) * snapshot.mult)).toLocaleString()}</b></span>`).join('')}</div>`
+            if (own) h += row('集齐', `${group.filter((x) => x.owner === t.owner).length} / ${group.length}`)
           }
         } else
-          h += `<div>${{ start: `经过领 $2,000，第 ${M.pay} 轮起停发。`, jail: '停在这里休息一回合。', parking: '安全区，什么都不发生。', gotojail: '直接送进监狱，休息一回合。', chance: '当场翻一张事件卡。', fate: '当场翻一张事件卡。', fortune: '当场翻一张事件卡。', tax: '交给银行 ' + money(t.amount || 0), bank: '领现金 10% 的利息，最多 '+money(1500*indexValue()), shop:'随机四张，$800 至 $5,000，手牌不限张数。',path:'安全通行',cash5000:'领取 5000 × 物价',cash10000:'领取 10000 × 物价',card1:'经过抽一张卡',card2:'经过抽两张卡',quiz:'当场翻一张事件卡',minigame:'当场翻一张事件卡', metro: '直达另一座地铁站。', magic: '和随机一名玩家互换位置。', hospital: '交 '+money(500*indexValue())+'，休息一回合。', news: '触发一条影响全城的新闻。' }[t.type]}</div>`
+          h += `<div>${{ start: `经过或停下领 ${money(snapshot.bonus)}。`, jail: '只是探监，不用停留。', parking: '安全区，什么都不发生。', gotojail: '送进监狱一天，免罪可挡，超时自动用。', chance: '当场翻一张事件卡。', fate: '当场翻一张事件卡。', fortune: '当场翻一张事件卡。', tax: '交给银行 ' + money(t.amount*indexValue()), bank: '经过领 '+money(snapshot.bankAward)+'，停下领10%利息，最多 '+money(1500*indexValue())+'', shop:'随机四张，'+money(800*snapshot.shopScale)+' 至 '+money(5000*snapshot.shopScale),path:'安全通行',cash5000:'领取 '+money(snapshot.cashTile),cash10000:'领取 '+money(10000*indexValue()),card1:'停下抽一张卡',card2:'停下抽两张卡',card3:'停下抽三张卡',quiz:'当场翻一张事件卡',minigame:'当场翻一张事件卡', metro: '直达另一座地铁站。', magic: '和随机一名玩家互换位置。', hospital: '交 '+money(500*indexValue())+'，休息一天。', news: '触发一条影响全城的新闻。' }[t.type]}</div>`
         el.innerHTML = h
         el.style.setProperty('--tc', own ? pl[t.owner].c : '#8a8265')
         const [x, y] = toScreen(P[i].x, P[i].y),
@@ -1411,7 +1436,7 @@ body.cinema #btns:empty {min-height:0}
         '<path fill="#211a3e" d="M-10 -30H10V-12H-10Z"/><path fill="#a46eff" d="M-12 -32L0 -21L12 -32L13 -10L2 -14V-20L-11 -10Z"/><path stroke="#ffd683" fill="none" stroke-width="2" d="M-5 -28Q0 -16 5 -28"/><circle cy="-21" r="2" fill="#ffd683"/>',
         '<path fill="#3f9c43" d="M-11 -30H11V-12H-11Z"/><path fill="#c9f0a0" d="M-6 -27Q0 -31 6 -27L5 -14H-5Z"/><path stroke="#2f7d32" stroke-width="2" d="M-11 -13H11"/>',
         '<path fill="#fff" d="M-10 -30H10V-18H-10Z"/><path fill="#ff5fae" d="M-9 -22H9L14 -8H-14Z"/><path fill="#ff5fae" d="M-7 -30h3v9h-3zM4 -30h3v9h-3z"/><circle cx="0" cy="-18" r="2" fill="#fff"/>',
-        '<path fill="#ff8a2b" d="M-11 -30H11V-12H-11Z"/><path fill="#33406a" d="M-3 -30H3V-12H-3Z"/><path stroke="#fff3b0" stroke-width="3" d="M-11 -19H11"/><path stroke="#fff3b0" stroke-width="2.500" d="M-7 -30V-12M7 -30V-12"/>',
+        landlady.shirt,
       ]
       function figure(i) {
         const c = HUE[i],
@@ -1423,7 +1448,7 @@ body.cinema #btns:empty {min-height:0}
           )
           .join('')
         const arm = (s, j) =>
-          `<g transform="translate(${s * 10} -25)"><g class="arm a${j}"><path d="M0 0L${s * 4} 9" stroke="${{ 0: '#222a47', 3: '#fff', 5: '#3f9c43', 6: '#ffd9b8', 7: '#ff8a2b' }[i] || c}" stroke-width="8" stroke-linecap="round"/><path d="M${s * 2} 9h${s * 5}" stroke="${i === 0 ? c : '#fff'}" stroke-width="2"/><circle cx="${s * 4}" cy="13" r="4.3" fill="${skin}"/></g></g>`
+          `<g transform="translate(${s * 10} -25)"><g class="arm a${j}"><path d="M0 0L${s * 4} 9" stroke="${{ 0: '#222a47', 3: '#fff', 5: '#3f9c43', 6: '#ffd9b8', 7: '#ff7929' }[i] || c}" stroke-width="8" stroke-linecap="round"/><path d="M${s * 2} 9h${s * 5}" stroke="${i === 0 ? c : '#fff'}" stroke-width="2"/><circle cx="${s * 4}" cy="13" r="4.3" fill="${skin}"/></g></g>`
         const head = FACE[i]
           .replace(/<path d="M(?:5 |6 |10 )40[^>]+>/g, '')
           .replace(/<path d="M(?:15 3[23]|16 32|20 36|18\.500 33)[^>]+>/g, '')
@@ -1519,28 +1544,8 @@ body.cinema #btns:empty {min-height:0}
             sy: 0.95 + 0.12 * hop,
           })
         }
-        if (g.mode === 'spend')
-          return Object.assign(o, {
-            up: 4,
-            lean: 5 + 10 * Math.sin(e * 21) * Math.exp(-e * 4.5),
-            head: 15,
-            aL: -12,
-            aR: 12,
-            sx: 1.03,
-            sy: 0.93,
-          })
-        if (g.mode === 'broke') {
-          const f = bounce(Math.min(1, e / 0.62))
-          return Object.assign(o, {
-            rot: -88 * f,
-            y: -5 * f,
-            aL: 70 * f,
-            aR: -95 * f,
-            lL: 14 * f,
-            head: -8 * f,
-            fade: Math.max(0, Math.min(1, (1.5 - e) / 0.4)),
-          })
-        }
+        if (g.mode === 'exchange' || g.mode === 'broke')
+          return Object.assign(o, { head: 3*Math.sin(Math.PI*Math.min(1,e/.65)) })
         if (calm) return o
         const b = Math.sin(s * 2.5),
           w = Math.sin(s * 1.15)
@@ -1554,10 +1559,10 @@ body.cinema #btns:empty {min-height:0}
           sy: 1 - 0.015 * b,
         })
       }
-      const LAG = { walk: 16, throw: 42, earn: 38, spend: 45, broke: 12 }
+      const LAG = { walk: 16, throw: 42, earn: 38, exchange: 45, broke: 12 }
       let rigTime = 0
       function rigLoop(now) {
-        if(snapshot?.phase?.scene || document.hidden){requestAnimationFrame(rigLoop);return}
+        if(snapshot?.phase?.scene || document.hidden || pins.length){requestAnimationFrame(rigLoop);return}
         const dt = Math.min(60, now - rigTime)
         rigTime = now
         for (const g of rigs) {
@@ -1600,7 +1605,7 @@ body.cinema #btns:empty {min-height:0}
       requestAnimationFrame(rigLoop)
       function react(p, delta) {
         if (!delta || !p.rig) return
-        pose(p.rig, delta > 0 ? 'earn' : 'spend', 900)
+        pose(p.rig, 'exchange', 900)
         const fx = p.fx
         fx.replaceChildren()
         for (let i = 0; i < 3; i++) {
@@ -1717,6 +1722,16 @@ body.cinema #btns:empty {min-height:0}
         }
         return (rollIndex+i)%2
       }
+      function diceRotation(face,i,time,start,rest,drift,variant,flat){
+          const side=i?1:-1
+          const [rx,ry]=ROT[face]
+          const remaining=1-clamp((time-start)/(rest-start),0,1)
+          const spin=remaining**1.64
+          const yaw=(side*(8+variant*3+spin*153-10*drift)+side*6)*(1-flat)
+          return new DOMMatrix().rotateAxisAngle(1,0,0,-16*(1-flat)).rotateAxisAngle(0,1,0,side*9*(1-flat))
+            .rotateAxisAngle(0,0,1,yaw).rotateAxisAngle(1,0,0,(i?440:535)*spin)
+            .rotateAxisAngle(0,1,0,side*296*spin).rotateAxisAngle(1,0,0,rx).rotateAxisAngle(0,1,0,ry)
+      }
       function projectDice() {
         if (!flight) return
         const {p,d,t}=flight, time=t*1.5
@@ -1727,6 +1742,19 @@ body.cinema #btns:empty {min-height:0}
         const bx=(innerWidth+pad())/2
         const by=fits()?innerHeight*.44:innerHeight-(phone?180:160*scale)
         const variant=diceSample(snapshot.phase,0)
+        const flat=t===1 ? 1 : clamp((time-1.31)/.19,0,1)
+        const result=$('rollTotal')
+        result.hidden=flat<1
+        if(!result.hidden){
+          result.style.left=bx+'px'
+          result.style.top=(by+15*scale)+'px'
+          result.textContent=(snapshot.phase.steps??d[0]+d[1])+' 步'
+          if(snapshot.phase.why){
+            const note=document.createElement('small')
+            note.textContent=snapshot.phase.why
+            result.append(note)
+          }
+        }
         const hit=.71
         cubes.forEach((c,i)=>{
           const side=i?1:-1
@@ -1741,7 +1769,7 @@ body.cinema #btns:empty {min-height:0}
           const r=scale*(.34+.66*air)
           const reach=33+Math.sin(approach*Math.PI)*28+drift*(i?24+variant*13:38-variant*10)
           const x=ax+(bx-ax)*approach+side*reach*scale*approach
-          const ground=ay+(by-ay)*approach+side*(4*approach+drift*9)*scale
+          const ground=ay+(by-ay)*approach+side*(4*approach+drift*9)*scale*(1-flat)
           let lift=4*air*(1-air)*(i?92:70)
           if(elapsed>=0){
             const j=beats.findIndex(v=>v>elapsed)
@@ -1750,17 +1778,13 @@ body.cinema #btns:empty {min-height:0}
               lift=4*u*(1-u)*[0,16,7,3.5,2,1,.5,.2][j]
             }
           }
-          const [rx,ry]=ROT[d[i]]
-          const remaining=1-clamp((time-start)/(rest-start),0,1)
-          const spin=remaining**1.64
-          const yaw=side*(8+variant*3+spin*153-10*drift)+side*6
-          const rot=new DOMMatrix().rotateAxisAngle(1,0,0,-16).rotateAxisAngle(0,1,0,side*9)
-            .rotateAxisAngle(0,0,1,yaw).rotateAxisAngle(1,0,0,(i?440:535)*spin)
-            .rotateAxisAngle(0,1,0,side*296*spin).rotateAxisAngle(1,0,0,rx).rotateAxisAngle(0,1,0,ry)
+          const rot=diceRotation(d[i],i,time,start,rest,drift,variant,flat)
           const bottom=27*r*(Math.abs(rot.m12)+Math.abs(rot.m22)+Math.abs(rot.m32))
           const y=ground-bottom-lift*scale
           shadows[i].style.transform='translate('+x+'px,'+ground+'px) scale('+r*(1+lift/150)+')'
           shadows[i].style.opacity=String(.88/(1+lift/19))
+          c.classList.toggle('flat',flat===1)
+          if(flat===1)c.dataset.face=d[i]
           c.style.transform='translate('+x+'px,'+y+'px) scale('+r+') '+rot.toString()
         })
       }
@@ -1778,6 +1802,8 @@ body.cinema #btns:empty {min-height:0}
           if (flight.p.rig.mode === 'throw') pose(flight.p.rig)
         }
         flight = null
+        $('rollTotal').hidden=true
+        $('leftSteps').hidden=true
         $('dice').style.display = 'none'
       }
 
@@ -1823,7 +1849,13 @@ body.cinema #btns:empty {min-height:0}
       {
         const pts = new Map(),
           bd = $('board')
-        let moved = false
+        let moved = false, panX = 0, panY = 0
+        const commitPan = () => {
+          if(!panX && !panY)return
+          bd.style.transform=$('pins').style.transform=''
+          if(pins.length)zoom(0,0,1,panX,panY)
+          panX=panY=0
+        }
         const mid = () => {
           const [a, b = a] = pts.values()
           return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1])]
@@ -1853,15 +1885,26 @@ body.cinema #btns:empty {min-height:0}
           const [a, b, d] = mid()
           pts.set(e.pointerId, [e.clientX, e.clientY])
           const [x, y, r] = mid()
+          if(pins.length && pts.size===1){
+            clearTimeout(backTimer)
+            panX+=x-a
+            panY+=y-b
+            bd.style.transform=$('pins').style.transform='translate3d('+panX+'px,'+panY+'px,0)'
+            if(Math.max(Math.abs(panX),Math.abs(panY))>=90)commitPan()
+            return
+          }
+          commitPan()
           zoom(x, y, d && r ? r / d : 1, x - a, y - b)
         })
         const up = (e) => {
+          commitPan()
           pts.delete(e.pointerId)
           if (!pts.size) bd.classList.remove('drag')
         }
         addEventListener('pointerup', up)
         addEventListener('pointercancel', up)
         addEventListener('blur', () => {
+          commitPan()
           pts.clear()
           bd.classList.remove('drag')
         })
@@ -1880,7 +1923,6 @@ body.cinema #btns:empty {min-height:0}
 
       // 首页：真实棋盘当背景，按座位颜色一盏盏亮灯
       let socket,
-        halt = false,
         mode = 'std',
         role = Math.floor(Math.random() * 8),
         seated = false,
@@ -1916,7 +1958,8 @@ body.cinema #btns:empty {min-height:0}
         clearInterval(lampTimer)
         M = MODES[mode]
         pl = seats.map((s, i) => ({ i, c: HUE[s.look] }))
-        snapshot = { bonus: 0 }
+        hideDice()
+        snapshot = { bonus: 0,index:1,shopScale:1 }
         layout()
         L = freshLots()
         drawBoard()
@@ -1957,7 +2000,18 @@ body.cinema #btns:empty {min-height:0}
         $('status').textContent = text
         if (delay) annTimer = setTimeout(() => ($('status').textContent = ''), delay)
       }
-      const key = 'night-city/' + location.pathname + '/' + tableId
+      let resumeName='', ended=false, idle=false
+      const sessionKey='table/'+tableId
+      try{
+        if(performance.getEntriesByType('navigation')[0]?.type==='reload')
+          resumeName=sessionStorage.getItem(sessionKey)||''
+      }catch{}
+      $('newTable').onclick=()=>{
+        const url=new URL(location.href)
+        url.searchParams.set('room',Array.from(crypto.getRandomValues(new Uint8Array(9)),v=>v.toString(16).padStart(2,'0')).join(''))
+        location.assign(url.href)
+      }
+      for(const type of ['resetTable','continueTable']) $(type).onclick=()=>send({type,id:tableId,name:$('nick').value.trim()})
       function send(data) {
         if (socket?.readyState === 1) socket.send(JSON.stringify(data))
       }
@@ -1967,7 +2021,7 @@ body.cinema #btns:empty {min-height:0}
       }
       function rolePicker() {
         const free = HUE.map((_, i) => i).filter((i) => !taken(i))
-        if (taken(role)) role = free.length ? free[0] : -1
+        if (role<0 || taken(role)) role = free.length ? free[0] : -1
         $('roles').replaceChildren(
           ...HUE.map((_, i) => {
             const b = document.createElement('button')
@@ -1995,48 +2049,64 @@ body.cinema #btns:empty {min-height:0}
       }
       let hero
       function gate() {
-        const full = role < 0 || (!playing && roster.length >= 8),
-          names = roster.filter((s) => !s.bot).map((s) => s.name)
-
-        const back = roster.some((s) => !s.bot && !s.online && s.name === $('nick').value.trim())
-        $('code').hidden=!back
-        $('enter').disabled = (full && !back) || socket?.readyState !== 1
-        $('enter').textContent = back ? '回到座位' : playing ? '接手电脑，中途加入' : '进入游戏'
-        $('intro').textContent = back
-          ? '你的座位还留着'
-          : full
-          ? playing
-            ? roster.some((s) => !s.bot && !s.online)
-              ? '这局正在打。换设备请用原名和回座码'
-              : '这局正在打，没有空位，等这局结束'
-            : '这桌满了，最多 8 人'
-          : names.length
-            ? names.join('、') + (playing ? ' 正在玩' : ' 已经在等了')
-            : ''
+        const name=$('nick').value.trim(), same=roster.find(s=>s.name===name)
+        const back=same && !same.bot && !same.online
+        const online=roster.filter(s=>s.online).map(s=>s.name)
+        const away=roster.filter(s=>!s.bot&&!s.online).map(s=>s.name)
+        const full=role<0||ended
+        $('idleChoices').hidden=!idle
+        $('tableState').textContent=[
+          online.length?'在线 · '+online.join('、'):'',
+          away.length?'离线 · '+away.join('、'):'',
+          idle?'已空桌两分钟，可按原名继续或重新开始':'',
+          ended?'这局已结束':''
+        ].filter(Boolean).join('　')
+        $('enter').disabled=socket?.readyState!==1 || (!back && (full||!!same))
+        $('enter').textContent=back?'回到座位':ended?'本局已结束':playing?(full?'没有可接手的电脑':'接手电脑，中途加入'):(full?'本桌已满':'进入游戏')
+        $('intro').textContent=same?.online?'这个名字正在线，请换名字或开新桌':same?.bot?'这个名字已分给电脑，请换名字':back?'用原名直接回到座位':away.length?'输入离线玩家的原名可回座':full?'可以另开一桌':''
         const tag = document.querySelector('#cast.solo strong')
         if (tag) tag.textContent = $('nick').value.trim() || '你叫什么？'
       }
       $('nick').value = store('night-city/name') || ''
       if (store('night-city/look')) role = clamp(Number(store('night-city/look')) || 0, 0, 7)
       $('nick').oninput = gate
-      function showLobby() {
+      function showLobby(rules) {
         $('menu').classList.add('on')
         document.body.classList.add('lobby')
         document.body.classList.remove('cinema')
         cancelAnimationFrame(animationId)
         $('scene').replaceChildren()
+
         $('rules').hidden=true
         $('join').hidden = true
         $('room').hidden = false
         for (const id of ['end', 'pick', 'news']) $(id).classList.remove('on')
         const host = my === owner
         $('menu').style.setProperty('--c', HUE[roster[my].look])
-        for(const b of document.querySelectorAll('[data-min]')){
+        document.body.classList.remove('collecting','cinema')
+        syncMusic(false)
+        $('funds').hidden=mode!=='std'
+        const field=$('funds').querySelector('select')
+        if(!field.options.length)for(const n of [20000,40000,60000])field.add(new Option(money(n),n))
+        field.disabled=!host
+        field.value=opening
+        field.onchange=()=>send({type:'opening',value:+field.value})
+
+        const count=roster.length
+        const late=rules.growth===1.75?'之后每天涨 75%':rules.rentInterval===2?'之后每两天涨五成':rules.rentInterval?'之后每天涨五成':'之后不涨'
+        $('duelRule').textContent=(mode==='fast'?'开局 '+money(count>=7?12000:10000)+'。':'')+
+          (duelRound?'每人走一次算一天。决战第八天租金达五倍，'+late+'。':'不限天数，不进入决战。')
+        $('limits').replaceChildren()
+        for(const [r,estimate] of roundOptions){
+          const b=document.createElement('button')
+          b.dataset.round=r
+          b.innerHTML=r?'第 '+r+' 天<span class="split"> · </span><small>约 '+estimate+' 分钟</small>':'不限'
+          $('limits').append(b)
           b.disabled=!host
-          b.classList.toggle('chosen',+b.dataset.min===limitMinutes)
-          b.onclick=()=>send({type:'limit',minutes:+b.dataset.min})
+          b.classList.toggle('chosen',+b.dataset.round===duelRound)
+          b.onclick=()=>send({type:'limit',duelRound:r})
         }
-        $('pins').replaceChildren()
+        forkUI(null)
         $('inspect').hidden=true
         document.body.classList.remove('routing')
         document.querySelectorAll('[data-mode]').forEach((b) => {
@@ -2076,7 +2146,7 @@ body.cinema #btns:empty {min-height:0}
         e.preventDefault()
         const name = $('nick').value.trim()
         store('night-city/name', name)
-        send({ type: 'join', id: tableId, name, look: role,code:$('code').value.trim() })
+        send({ type: 'join', id: tableId, name, look: role })
       }
       rolePicker()
       cityLights()
@@ -2088,10 +2158,10 @@ body.cinema #btns:empty {min-height:0}
           statusText('')
           latest = Date.now()
           send({ type: 'ping', time: Date.now() })
-          send({ type: 'peek', id: tableId, token: store(key) || '' })
+          send({ type: 'peek', id: tableId, resume: resumeName })
         }
         ws.onclose = () => {
-          if (ws !== socket || halt) return
+          if (ws !== socket) return
           $('enter').disabled = true
           statusText('断线了，正在重连…', 0)
           setTimeout(connect, 1000)
@@ -2109,14 +2179,12 @@ body.cinema #btns:empty {min-height:0}
             if (!seated) send({ type: 'peek', id: tableId })
             return
           }
-          if (m.type === 'replaced') {
-            halt = true
-            statusText('此座位已在另一个窗口打开', 0)
-            return
-          }
           if (m.type === 'preview') {
-            // 座位已经被清掉：回到起名页面
+            idle=!!m.idle
+            ended=!!m.ended
             if (seated) return location.reload()
+            resumeName=""
+            try{sessionStorage.removeItem(sessionKey)}catch{}
             roster = m.seats
             playing = m.playing
             mode = m.mode
@@ -2125,22 +2193,26 @@ body.cinema #btns:empty {min-height:0}
           }
           if (m.type === 'joined') {
             seated = true
-            store(key, m.token)
-            seatCode=m.code
+            resumeName=m.name
+            try{sessionStorage.setItem(sessionKey,m.name)}catch{}
+            store('night-city/name',m.name)
             fresh = true
           }
           if (m.type === 'seats') {
             roster = m.seats
             owner = m.owner
-            limitMinutes=m.minutes
-            if(snapshot?.players){snapshot.deadline=m.deadline;snapshot.pausedAt=m.pausedAt}
+            opening=m.opening
+            duelRound=m.duelRound
+            roundOptions=m.options
+            if(snapshot?.players){snapshot.pausedAt=m.pausedAt}
             my = m.i
             mode = m.mode
             playing = m.playing
             voteUI(m)
             if (!m.playing) {
               fresh = true
-              showLobby()
+              clearLineup()
+              showLobby(m.rules)
             } else if (!fresh) {
               refreshHud()
               if (snapshot.phase.kind === 'end') results(snapshot.phase)
@@ -2149,6 +2221,8 @@ body.cinema #btns:empty {min-height:0}
           if (m.type === 'state') renderState(m)
         }
       }
+      addEventListener('pagehide',()=>socket?.close())
+      addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
       onlineTimer = setInterval(() => {
         if (socket?.readyState !== 1) return
         if (Date.now() - latest > 22000) socket.close()
@@ -2156,11 +2230,12 @@ body.cinema #btns:empty {min-height:0}
       }, 5000)
       // Keep every balance change inside its own row.
       function rankCards() {
-        const order = [...pl].sort((a, b) => !!a.out - !!b.out || b.cash - a.cash || a.i - b.i)
+        const order = snapshot.turnOrder.map(i=>pl[i])
         if (order.every((p, k) => p.card.style.order === String(k))) return
         order.forEach((p,k)=>p.card.style.order=k)
       }
       function voteUI(m) {
+        pauseAudio(!!(m.playing && m.paused))
         $('paused').hidden = !m.playing || !m.paused
         $('tPause').hidden = !!m.paused
         const v = m.playing && m.vote,
@@ -2202,21 +2277,30 @@ body.cinema #btns:empty {min-height:0}
       function refreshHud() {
         rankCards()
         pl.forEach((p) => {
-          p.card.classList.toggle('turn', p.i === turn && !p.out)
+          p.card.classList.toggle('turn', p.i === turn && !p.out && !snapshot.phase.rolls)
+          p.card.dataset.seat=snapshot.turnOrder.indexOf(p.i)+1
           p.card.classList.toggle('out', !!p.out)
-          p.card.querySelector('.m').textContent = money(p.cash)
+          p.card.querySelector('.m').textContent = shortCash(p.cash)
           const s = roster[p.i],
             lots = L.filter((t) => t.owner === p.i && (t.type!=='big'||L.find(x=>x.group===t.group)===t)).length + ' 块地'
           p.card.querySelector('.k').textContent = p.out
             ? '破产了'
             : !s.bot && !s.online
               ? '掉线，电脑代打'
-              : lots
+              : p.jailed ? '服刑 '+p.jailed+' 天' : lots
         })
         document.documentElement.style.setProperty('--top', $('tl').offsetHeight + 'px')
-        $('round').innerHTML =
-          `<span>第 <b>${round}</b> 轮</span><span>租金 <b>×${snapshot.mult}</b></span><span id="clock"></span>` +
-          (snapshot.raise < 99 ? `<small>${snapshot.raise} 轮后涨租</small>` : '')
+        const day=$('round')
+        if(!day.firstChild)day.innerHTML='<strong></strong><span id="clock"></span>'
+        if(day.dataset.date!==String(round)){
+          if(day.dataset.date && +day.dataset.date===round-1){
+            day.firstChild.animate([{transform:'rotateX(78deg)',color:'#fff'}, {transform:'rotateX(0deg)'}],210)
+            if(!snapshot.duel)$('dawn').animate([{opacity:0},{opacity:.14},{opacity:0}],240)
+          }
+          day.firstChild.textContent='第 '+round+' 天'
+          day.dataset.date=round
+        }
+        $('round').title='第 '+round+' 天 · '+rentTiming(snapshot)
         updateClock()
         $('log').replaceChildren(
           ...snapshot.log.map((text) => {
@@ -2229,7 +2313,8 @@ body.cinema #btns:empty {min-height:0}
       function results(h) {
         $('rules').hidden=true
         const e = $('end'),
-          w = pl[h.winner],
+          winners = h.winners.map(i=>pl[i]),
+          w = winners[0],
           again = e.classList.contains('on')
         overview = free = false
         clearSel()
@@ -2237,7 +2322,7 @@ body.cinema #btns:empty {min-height:0}
         $('news').classList.remove('on')
         e.classList.add('on')
         e.style.setProperty('--c', w.c)
-        e.querySelector('h2').textContent = (h.timed?'到点结算\n':'')+w.name+' 赢了'
+        e.querySelector('h2').textContent = (h.showdown?'决战胜出\n':'')+w.name+' 赢了'
         e.querySelector('.rank').replaceChildren(
           ...h.order.map(i=>pl[i])
             .map((q) => {
@@ -2246,21 +2331,25 @@ body.cinema #btns:empty {min-height:0}
               li.innerHTML = faceHTML(q.look) + '<span></span><b></b>'
               li.querySelector('span').textContent = q.name
               li.querySelector('b').textContent=money(q.worth)
-              if(q.out){const info=document.createElement('small');info.textContent='第'+q.out+'轮破产';li.append(info)}
+              if(q.out){const info=document.createElement('small');info.textContent='第'+q.out+'天破产';li.append(info)}
               return li
             }),
         )
         if (!again) {
           celebrate()
-          e.querySelector('.cast').innerHTML = `<div class="who"><strong></strong>${bigFigure(w.look)}</div>`
-          e.querySelector('strong').textContent = w.name
-          const rig = addRig(e.querySelector('.act'), 0)
-          const cheer = () => {
-            if (!rig.el.isConnected) return
-            pose(rig, 'earn', 900)
-            setTimeout(cheer, 2400)
-          }
-          cheer()
+          const cast=e.querySelector('.cast')
+          cast.className='cast solo'
+          cast.innerHTML=winners.map(q=>`<div class="who"><strong></strong>${bigFigure(q.look)}</div>`).join('')
+          cast.querySelectorAll('.who').forEach((node,i)=>{
+            node.querySelector('strong').textContent=winners[i].name
+            const rig=addRig(node.querySelector('.act'),0)
+            const cheer=()=>{
+              if(!rig.el.isConnected)return
+              pose(rig,'earn',900)
+              setTimeout(cheer,2400)
+            }
+            cheer()
+          })
         }
         const b = e.querySelector('.cta')
         b.hidden = owner !== my
@@ -2268,27 +2357,36 @@ body.cinema #btns:empty {min-height:0}
         e.querySelector('.hint').textContent = owner === my ? '' : '等 ' + roster[owner].name + ' 开下一局'
         look()
       }
-      const indexValue=()=>M===MODES.std?snapshot.mult:1
+      function indexValue(){return snapshot?.index||1}
       const CARD = {
-        劫富济贫: '最有钱的给最穷的 $1500',
+        抽卡: '抽一张道具卡，留在手里用',
+        坐牢: '监狱停两天',
+        住院: '停一天，医药费 $500',
         拆迁队: '全场租金最高的楼拆一层',
         横财: '捡到 $2,000',
+        罚单: '交 $800',
         停车罚单: '交 $800',
       }
-      $('guide').onclick=()=>$('rules').hidden=!$('rules').hidden
+      $('guide').onclick=()=>{if($('rules').hidden)openBook();else $('rules').hidden=true}
       $('rules').querySelector('button').onclick=()=>$('rules').hidden=true
       function promptUI(h, p) {
         pl.forEach(q=>{q.pickTarget=null;q.card.classList.remove('targetable')})
         if(h.kind==='ask' && h.actor===my)$('rules').hidden=true
+        $('shopRead')?.remove()
         const actions = $('btns'),
           cards = $('cards'),
           mine = (h.actor??turn) === my,
           ask = h.kind === 'ask',
           start = ask && h.options.some((o) => o[1] === 'roll'),
           left = Math.max(0, h.end - (Date.now() + offset))
+
+        document.body.classList.toggle('collecting',h.scene==='rent')
         actions.replaceChildren()
+        actions.classList.toggle('market', !!h.shop && mine)
         actions.classList.toggle('remote',!!h.remote)
-        actions.classList.toggle('many',start && h.options.length>4)
+        actions.classList.toggle('many',(start && h.options.length>4) || !!h.sale || !!h.turtle)
+        actions.classList.toggle('assetPick',!!h.sale || !!h.turtle)
+        actions.classList.toggle('construction',!!h.construction)
         actions.scrollTop=0
         $('pick').classList.toggle('on', !!h.cards || h.kind === 'card')
         const reply = (v) => {
@@ -2296,8 +2394,19 @@ body.cinema #btns:empty {min-height:0}
 
           for (const b of document.querySelectorAll('#btns button,#cards button')) b.disabled = true
         }
-        if (h.cards || h.kind === 'card') {
-          $('pick').querySelector('h2').textContent = mine ? '翻一张' : p.name + ' 在翻牌'
+        if(h.rolls) {
+          if(h.kind==='opening' && h.active.includes(my) && !h.rolls[my]){
+            const b=document.createElement('button')
+            b.className='btn main'
+            b.id='openingRoll'
+            b.textContent=h.attempt>1?'再掷一次':'掷骰子'
+            b.onclick=()=>{b.disabled=true;send({type:'openingRoll',id:h.id})}
+            actions.append(b)
+          }
+        } else if (h.cards || h.kind === 'card') {
+          const heading=$('pick').querySelector('h2')
+          heading.classList.toggle('reason',!!h.reason)
+          heading.textContent=h.reason || (mine ? '翻一张' : p.name + ' 在翻牌')
           cards.replaceChildren()
           for (let i = 0; i < 4; i++) {
             const b = document.createElement('button')
@@ -2306,7 +2415,7 @@ body.cinema #btns:empty {min-height:0}
             if (h.kind === 'card') {
               if (h.pick === i) {
                 b.querySelector('b').textContent = h.key
-                b.querySelector('small').textContent = CARD[h.key].replace(/\$[0-9,]+/,m=>money(Number(m.replace(/[^0-9]/g,''))*indexValue()))
+                b.querySelector('small').textContent = h.key==='劫富济贫' ? '资产第一补贴末位，最多 '+money(h.limit)+'，实转 '+money(h.subsidy) : CARD[h.key].replace(/\$[0-9,]+/,m=>money(Number(m.replace(/[^0-9]/g,''))*indexValue()))
               }
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => b.classList.add(h.pick === i ? 'open' : 'gone')),
@@ -2322,13 +2431,13 @@ body.cinema #btns:empty {min-height:0}
             return n>1?name+' ×'+n:name
           }
           if(start && new Set(p.goods).size<=3)for(const name of new Set(p.goods)){
-            if(h.options.some(o=>o[0]===name))continue
+            if(name==='免租'||h.options.some(o=>o[0]===name))continue
             const b=document.createElement('button')
             b.disabled=true
             b.className='btn'
             b.textContent=cardLabel(name)
             const hint=document.createElement('small')
-            hint.textContent=({政变:'落地强购',免罪:'抵消陷害',嫁祸:'转移处罚',复仇:'一起坐牢'})[name]||'暂不可用'
+            hint.textContent=({乌龟:'无人可选',政变:'落地强购',免罪:'免坐牢',嫁祸:'转移处罚',复仇:'一起坐牢'})[name]||'暂不可用'
             b.append(hint)
             actions.append(b)
           }
@@ -2338,16 +2447,20 @@ body.cinema #btns:empty {min-height:0}
             use.className='btn main';use.textContent='嫁祸'
             use.onclick=()=>{
               actions.replaceChildren()
-              say(h.text,'点头像选择嫁祸对象')
+              say(h.text,'点头像选择嫁祸对象','',h.text.includes('租金')?'选房东本人，实付 $0':'')
               for(const [,i] of h.options)if(Number.isInteger(i)&&i>=0){
                 pl[i].pickTarget=()=>reply(i);pl[i].card.classList.add('targetable')
               }
               const back=document.createElement('button')
-              back.className='btn';back.textContent='返回';back.onclick=()=>promptUI(h,p);actions.append(back)
+              back.className='btn';back.textContent='取消';back.onclick=()=>{if(snapshot.phase===h)promptUI(h,p)};actions.append(back)
             }
             actions.append(use)
           }
-          const available=h.shop?[...h.stock,['离开',0]]:h.options
+          const unavailable=h.turtle?pl.filter(q=>q.i!==my&&!q.out&&(q.slow||q.slowGuard)).map(q=>[
+            q.name,null,q.slow?'限行 '+q.slow+' 天':'冷却 '+q.slowGuard+' 天',true
+          ]):[]
+          const available=h.shop?[...h.stock,['离开',0]]:h.turtle?
+            [...h.options.slice(0,-1),...unavailable,h.options.at(-1)]:h.options
           available.forEach(([label, value, detail, disabled], j) => {
             if(h.portraits && Number.isInteger(value) && value>=0){
               if(redirect)return
@@ -2358,11 +2471,16 @@ body.cinema #btns:empty {min-height:0}
             }
             const b = document.createElement('button'),
               main = j === available.length - 1 && available.length <= 4 && !h.portraits
-            b.disabled=!!h.shop && !!disabled
+            b.disabled=!!(h.shop||h.turtle) && !!disabled
             b.className = 'btn' + (main ? ' main' : '')
             b.textContent = start?cardLabel(label):label
-            if(start && value!=='roll')b.prepend(miniCard(label).firstChild)
-            const hint=detail || (start?({ally:'三轮免租',remote:'自选步数',equal:'平分现金',monster:'夷平建筑',frame:'坐牢两轮',block:'前方设障',slow:'限行三次',steal:'抽对手卡',reverse:'掉头走',free:'本次免租'})[value]:'')
+            if(h.shop && value){
+              b.classList.add('offer')
+              b.replaceChildren(miniCard(label))
+              b.setAttribute('aria-label',label+' '+detail)
+            }else if(start && value!=='roll')b.prepend(miniCard(label).firstChild)
+            if(h.coup && value)b.setAttribute('aria-label','政变，'+detail)
+            const hint=detail || (start?({ally:'三天免租',remote:'自选步数',equal:'平分现金',monster:'夷平建筑',frame:'坐牢两天',block:'前方设障',slow:'限行两天',steal:'抽对手卡',reverse:'掉头走',free:'落地免租'})[value]:'')
             if(hint){
               const small=document.createElement('small')
               small.textContent=hint
@@ -2371,9 +2489,30 @@ body.cinema #btns:empty {min-height:0}
 
             if(start && value==='roll')b.classList.add('rollNow','main')
             if (main) b.insertAdjacentHTML('beforeend', `<em style="animation-duration:${left}ms"></em>`)
-            b.onclick = () => reply(value)
+            if(h.shop&&value){
+              b.disabled=false
+              b.onclick=()=>{
+                $('shopRead')?.remove()
+                const strip=document.createElement('div')
+                strip.id='shopRead'
+                strip.append(guideBox(guideCards().find(r=>r[0]===label),true))
+                const buy=document.createElement('button'),cancel=document.createElement('button')
+                buy.textContent=disabled?'现金不足':'买下 '+detail;buy.disabled=disabled
+                buy.onclick=()=>{strip.remove();reply(value)}
+                cancel.textContent='取消';cancel.onclick=()=>strip.remove()
+                strip.append(cancel,buy);actions.before(strip)
+              }
+            }else if(!b.disabled)b.onclick = () => reply(value)
             actions.append(b)
           })
+        }
+        if(h.capped){
+          const b=document.createElement('button')
+          b.className='btn'
+          b.disabled=true
+          b.style.opacity='1'
+          b.textContent='租金已到顶'
+          actions.append(b)
         }
         forkUI(myFork(), reply)
         const band = h.kind==='news',
@@ -2383,13 +2522,16 @@ body.cinema #btns:empty {min-height:0}
           news.textContent = h.text
           news.style.setProperty('--nc', h.kind === 'broke' ? p.c : 'var(--moon)')
         }
-        const who = mine ? '轮到你了' : p.name
-        if (band || h.cards || ['card', 'end'].includes(h.kind)) say('')
+        const who = mine ? '轮到你了' : pl[h.actor??turn].name
+        if(h.rolls) say('',h.kind==='lineup'?pl[turn].name+' 先走':h.text,'',h.kind==='lineup'?(snapshot.mode==='std'?'按此顺序行动 · 每次经过银行都领钱':'每天按这个顺序行动'):h.attempt>1?'只重掷同点玩家，其他名次不变':'点数大先走 · 未点自动掷')
+        else if (band || h.cards || ['card', 'end'].includes(h.kind)) say('')
         // 点数等骰子落定再显示，免得提前剧透
         else if (h.kind === 'dice') say('')
         else if (h.kind === 'auto' && h.text.includes('掷骰子')) say('', p.name + ' 掷骰子')
 
-        else if (start) say('', mine ? '轮到你了'+(p.allies.length?' · 同盟 '+p.allies.join('、'):'')+(p.slow?' · 乌龟剩 '+p.slow:'') : p.name + ' 准备掷骰子')
+        else if(h.kind==='intro')say(pl[my].name+'，你在这里',h.text)
+        else if (start) say('', mine ? '轮到你了'+(p.allies.length?' · 同盟 '+p.treaties.join('、'):'')+(p.slow?' · 乌龟还剩 '+p.slow+'天':'') : p.name + ' 准备掷骰子')
+        else if(mine && h.turtle)say('轮到你了','乌龟 · 选择对手','','限行两天，随后两天不能再中')
         else if(mine && h.portraits==='frame')say(h.text,'点头像选择陷害对象')
         else if (h.title)
           say(
@@ -2420,11 +2562,13 @@ body.cinema #btns:empty {min-height:0}
           const now = Date.now() + offset,
             t = clamp((now - h.start) / (h.end - h.start), 0, 1)
           if (h.kind === 'dice') {
-            dieFrame(p, h.dice, t)
-            if (t > 0.84 && !$('what').textContent) say('', h.dice[0] + h.dice[1] + ' 步')
+            const rollTime = Math.min(1, t * 3200 / 1500)
+            dieFrame(p, h.dice, rollTime)
+            if(rollTime===1)return
           } else if (h.kind === 'walk') {
             // 起步和停下都有缓冲，中间匀速
-            const n = h.path.length * (t - (0.5 * Math.sin(2 * Math.PI * t)) / (2 * Math.PI)),
+            const progress = Math.min(1,t * (215 * h.path.length + 160) / (215 * h.path.length))
+            const n = h.path.length * (progress - (0.5 * Math.sin(2 * Math.PI * progress)) / (2 * Math.PI)),
               j = Math.min(h.path.length - 1, Math.floor(n)),
               [a, b] = [pts[j], pts[j + 1]]
             p.rig.n = n
@@ -2433,6 +2577,12 @@ body.cinema #btns:empty {min-height:0}
             p.y = p.ty = a[1] + (b[1] - a[1]) * (n - j)
             p.sc += (1 - p.sc) * 0.2
             putTok(p)
+            const badge=$('leftSteps')
+            badge.hidden=!!h.release
+            const [x,y]=toScreen(p.x,p.y)
+            const left=h.path.length-Math.floor(n)
+            badge.textContent='剩 '+left+' 步'
+            badge.style.transform='translate('+clamp(x+(x>innerWidth-118?-103:36),6,innerWidth-82)+'px,'+clamp(y-65,8,innerHeight-50)+'px)'
             look()
           } else return
           if (t < 1) animationId = requestAnimationFrame(frame)
@@ -2445,17 +2595,28 @@ body.cinema #btns:empty {min-height:0}
       }
       function renderState(m) {
         cancelAnimationFrame(animationId)
+        restoreProperty()
         hideDice()
         const prev = snapshot,
           first = fresh || prev.players.some((p, i) => p.name !== m.players[i].name),
           h = m.phase
         snapshot = m
+        syncMusic(!!m.duel && h.kind!=='end')
+        if(!m.duel&&m.duelRound&&m.duelRound-m.round<=3)prepareFinale()
+        if(!first && !prev.duel && h.showdown && h.kind==='news' && !document.hidden){
+          announceFinale()
+          const elapsed=Date.now()+offset-h.start
+          if(elapsed<900)$('dawn').animate([
+            {background:'#fc3843',opacity:0},{background:'#fc3843',opacity:.22,offset:.16},
+            {background:'#fc3843',opacity:0}
+          ],{duration:900,delay:-Math.max(0,elapsed)})
+        }
         round = m.round
         turn = m.turn
 
         zoomAt = h.zoom ?? -1
         if (first) {
-          lastFive=store('night-city/warn/'+tableId)===String(m.matchId)
+          warned=store('night-city/warn/'+tableId)===String(m.matchId)
           fresh = false
           clearInterval(lampTimer)
           lampKey = ''
@@ -2470,12 +2631,12 @@ body.cinema #btns:empty {min-height:0}
           pl = m.players.map((p) => ({ ...p, look: roster[p.i].look, c: HUE[roster[p.i].look] }))
         }
         if (Math.abs(Date.now() + offset - m.now) > 2000) offset = m.now - Date.now()
-        m.lots.forEach(([owner, level, rent, price, cost, building], i) => {
+        m.lots.forEach(([owner, level, rent, price, cost, building, , coupPrice], i) => {
           const t = L[i],
             grow = owner >= 0 && (owner !== t.owner || level > t.level),
-            dirty = t.owner !== owner || t.level !== level || t.rent !== rent || t.price!==price || t.type === 'start'
-          Object.assign(t, { owner, level, rent, price, cost, building })
-          if (!first && dirty) paint(i, grow)
+            dirty = t.owner !== owner || t.level !== level || t.rent !== rent || t.price!==price || m.index!==prev.index || t.type === 'start'
+          Object.assign(t, { owner, level, rent, price, cost, building, coupPrice })
+          if (!first && dirty) paint(i, grow && !h.before)
         })
         pl.forEach((p, i) => {
           const delta = m.players[i].cash - p.cash
@@ -2484,10 +2645,15 @@ body.cinema #btns:empty {min-height:0}
             if (p.rig.mode === 'walk') pose(p.rig)
             if (delta && h.scene!=='rent') {
               react(p, delta)
-              if(h.scene!=='sell')emotion(p.tok,delta>0?'gain':Math.abs(delta)>=(M===MODES.std?10000:5000)?'big':'small',-116)
+              if(delta<0 && !h.scene){
+                const mark=paymentMark(p.tok,-delta/Math.max(1,p.cash-delta))
+                if(mark){
+                  fxMove(mark,-34,-60)
+                  mark.animate([{opacity:1},{opacity:1,offset:.7},{opacity:0}],1400).onfinish=()=>mark.remove()
+                }
+              }
               cashChange(p,delta)
-            }else if(delta<0 && h.scene==='rent'){
-              cashChange(p,delta)
+
             }
           }
         })
@@ -2503,13 +2669,24 @@ body.cinema #btns:empty {min-height:0}
         for(const q of pl)q.tok.style.visibility=''
         if (turn === my && h.kind === 'ask' && prev?.turn !== turn && (free || overview)) follow()
         if(h.fork){overview=free=false}
-        clearSel()
+        const viewing = pl.find(q=>q.card.classList.contains('sel'))
+        if(!first && viewing && h.kind!=='end' && !h.scene && !(h.kind==='ask' && h.actor===my)){
+          const scroll=$('inspect').scrollTop
+          explain(viewing)
+          $('inspect').scrollTop=scroll
+        }else clearSel()
         arrangeLabels()
         refreshHud()
+        if(!$('rules').hidden&&prev?.index!==m.index){
+          const page=[...$('rules').querySelectorAll('nav button')].findIndex(b=>b.classList.contains('selected'))
+          if(page>=0)openBook(page)
+        }
         hands(first?null:prev,h)
         playPhase(h,first?null:prev)
-        look()
         promptUI(h, pl[turn])
+        if(h.rolls) drawLineup(h)
+        else clearLineup()
+        look()
         if(h.scene){tip(-1);playScene(h,prev)}
         else animatePhase(h, pl[turn])
       }
@@ -2517,6 +2694,23 @@ body.cinema #btns:empty {min-height:0}
         size()
         if (snapshot?.players) refreshHud()
       })
+      // A tap can only dismiss the rent phase it started on.
+      let rentTap
+      addEventListener('pointerdown', e=>{
+        const h=snapshot?.phase
+        rentTap=playing && h?.rentSeats?.includes(my) && e.isPrimary && e.button===0 &&
+          !e.target.closest('button,#rules,#inspect,#vote,#paused,.screen') ?
+          {id:h.id,x:e.clientX,y:e.clientY}:null
+      },true)
+      addEventListener('pointercancel',()=>{rentTap=null},true)
+      addEventListener('click',e=>{
+        const tap=rentTap
+        rentTap=null
+        if(!tap || Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)return
+        e.stopImmediatePropagation()
+        e.preventDefault()
+        if(snapshot?.phase?.id===tap.id)send({type:'skipRent',id:tap.id})
+      },true)
       document.addEventListener('click', () => {
         tip(-1)
         clearSel()
