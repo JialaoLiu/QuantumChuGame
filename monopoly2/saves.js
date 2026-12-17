@@ -34,6 +34,7 @@ export function restoreGame(g,data) {
   })
   for(const key of fields)if(data[key]!=null)g[key]=data[key]
   g.players=restored
+  if(g.duel && !g.pairDay && g.alive.length===2)g.pairDay=g.duel
   g.lots=titles
   if(!Array.isArray(g.log)||!Array.isArray(g.discard)||!Array.isArray(g.pile))throw Error('Invalid arrays')
   g.treaties=new Map(data.treaties??[])

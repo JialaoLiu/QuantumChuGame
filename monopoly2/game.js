@@ -137,9 +137,9 @@ export const defaultLimit = (mode,n) => choices(mode,n)[mode==='std'?2:0]
 export const limits = Object.fromEntries(Object.entries(presets).map(([k,v])=>[k,[0,...v.flat()]]))
 
 export function showdownRules(mode,count,day) {
-  if (mode==='std') return {}
+  if (mode==='std') return {growthEvery:4,maxLevel:5,pairStep:10}
   const longer=day>defaultLimit(mode,count)
-  return { rentInterval:longer?1:2, lateCap:longer?300:guideData.lateCap, growth:longer?1.75:1.5 }
+  return { growthEvery:16,maxLevel:4,pairStep:.75,rentInterval:longer?1:2, lateCap:longer?300:guideData.lateCap, growth:longer?1.75:1.5 }
 }
 
 export class Game {
@@ -219,20 +219,19 @@ export class Game {
     return this.final ? this.round - this.final + 1 : 0
   }
   get creditLimit() { return this.players.length >= 7 ? 40000 : this.players.length <= 4 ? 150000 : 100000 }
-  get cityDuel() { return this.std && this.duel > 0 }
-  get showdownFactor() {
-    if (this.std) {
-      if (this.pairDay) return 20 + 10 * (this.duel-this.pairDay)
-      return this.duel === 1 ? 7.5 : 10
-    }
-    if(!this.rentInterval || this.duel<=8)return Math.min(guideData.cap,1+guideData.step*this.duel)
-    const raises=Math.floor((this.duel-8)/this.rentInterval)
-    return Math.min(this.lateCap,guideData.cap*this.growth**raises)
+  factorAt(day) {
+    const extra=this.pairDay ? (day-this.pairDay+1)*this.pairStep : 0
+    if(this.std)return (day===1 && !this.pairDay ? 7.5 : 10)+extra
+    const raises=Math.floor((day-8)/this.rentInterval)
+    const base=day<=8 ? 1+guideData.step*day : Math.min(this.lateCap,guideData.cap*this.growth**raises)
+    return base+extra
+  }
+  get showdownFactor() { return this.factorAt(this.duel) }
+  duelRent(day) {
+    return Math.round((this.std?1:this.baseRent)*this.factorAt(day)*100)/100
   }
   get mult() {
-    if(this.cityDuel)return this.showdownFactor
-    if(this.duel)return Math.round(this.baseRent*this.showdownFactor*100)/100
-    return this.regularRent
+    return this.duel ? this.duelRent(this.duel) : this.regularRent
   }
   get regularRent() {
     return this.rentAt(this.round)
@@ -246,7 +245,8 @@ export class Game {
   }
   get raise() {
     if (this.final) {
-      if(this.std)return this.pairDay || this.duel===1 ? 1 : null
+      if(this.pairDay)return 1
+      if(this.std)return this.duel===1 ? 1 : null
       if(this.duel<8)return 1
       if(!this.rentInterval || this.showdownFactor>=this.lateCap)return null
       return this.rentInterval-(this.duel-8)%this.rentInterval
@@ -263,7 +263,6 @@ export class Game {
     return Math.min(until ?? Infinity, day-this.round)
   }
   get cashTile() {
-    if(this.cityDuel)return 0
     return (!this.std && this.market >= 14 ? 4000 : 5000) * this.index
   }
   get bonus() {
@@ -273,7 +272,7 @@ export class Game {
     return this.lots[this.m.root?.[i] ?? i]
   }
   price(t) {
-    return Math.round(t.price * (this.std ? 1 + 0.2 * (this.index - 1) : this.market))
+    return this.std ? Math.round(t.price * (1 + 0.2 * (this.index - 1))) : t.price
   }
   cost(t,level=t.level) {
     if (!this.std) return this.price(t) / 2
@@ -291,7 +290,7 @@ export class Game {
     return this.lots.filter((t) => t.owner === p.i)
   }
   worth(p) {
-    return p.out ? 0 : p.cash - p.debt + this.mine(p).reduce((s, t) => s + (this.std ? t.costs.reduce((a, v) => a + v, 0) : this.price(t) + t.level * this.cost(t)), 0)
+    return p.out ? 0 : p.cash - p.debt + this.mine(p).reduce((s, t) => s + (this.saleCosts(t).reduce((a,v)=>a+v,0)), 0)
   }
   get expired() {
     return this.duelRound > 0 && this.round + 1 >= this.duelRound
@@ -332,13 +331,13 @@ export class Game {
     if (t.type === 'util') return d * Math.round((count > 1 ? 100 : 40) * this.mult)
     if (t.type === 'rail' || t.type === 'big')
       return Math.round((t.type === 'big' ? t.price * 0.3 : 250) * 2 ** (count - 1) * this.mult)
-    return Math.min(guideData.maxRent,Math.round(t.price * guideData.quick[level] * (this.full(t, owner) ? 2 : 1) * this.mult))
+    return Math.min(this.pairDay?Infinity:guideData.maxRent,Math.round(t.price * guideData.quick[level] * (this.full(t, owner) ? 2 : 1) * this.mult))
   }
   snapshot() {
     return {
       mode: this.mode,
       remaining:this.pile.length, discards:this.discard.map(k=>items[k]), shuffles:this.shuffles,
-      pairDay:this.pairDay,
+      pairDay:this.pairDay,growthEvery:this.growthEvery,pairStep:this.pairStep,nextMult:this.duel?this.duelRent(this.duel+1):null,
       matchId: this.matchId,
       duelRound: this.duelRound,
       speed: this.speed,
@@ -379,7 +378,9 @@ export class Game {
     }
     delete data.until
     const phase = (this.phase = { id: ++this.seq, kind, text, start, end: start + duration, ...data })
-    if (decision) phase.options = decision.options
+    if (decision) phase.options = data.routes
+      ? [...data.routes.map(r=>[r.steps+'步',r.key]),['取消',0]]
+      : decision.options
     return new Promise((resolve) => {
       const done = (v) => {
         clearTimeout(this.timer)
@@ -425,7 +426,7 @@ export class Game {
     if (this.paused || !pending?.decision || this.phase.id !== id || Date.now() >= this.phase.end)
       return false
     if ((this.phase.actor ?? this.turn) !== i) return false
-    if (!pending.decision.options.some((o) => o[1] === value)) return false
+    if (!this.phase.options.some(o=>o[1]===value))return false
     pending.done(value)
     return true
   }
@@ -622,7 +623,7 @@ export class Game {
     delete p.stay
   }
   saleCosts(t) {
-    return this.std ? [...t.costs] : [this.price(t), ...Array(t.level).fill(this.cost(t))]
+    return this.std ? [...t.costs] : [this.price(t), ...Array.from({length:t.level},(_,i)=>t.costs[i+1]===0?0:this.cost(t))]
   }
   recovery(p) {
     return this.mine(p).reduce((sum,t)=>sum+this.saleCosts(t).reduce((a,b)=>a+b,0)/2,0)
@@ -713,7 +714,7 @@ export class Game {
       }
     }
     const startingCash = p.cash
-    const inherit = this.cityDuel && to && n>p.cash && p.cash+this.recovery(p)<n
+    const inherit = this.duel && to && n>p.cash && p.cash+this.recovery(p)<n
     const sales = !inherit && n>p.cash ? await this.salePlan(p,n-p.cash,lot) : []
     if (sales.length) {
       const reason = to ? (bill.place || this.lot(lot).name) + ' · 应付' + to.name + '租金 ' : '应付银行 '
@@ -778,7 +779,7 @@ export class Game {
       p.debt=0
       if(titles.length)await this.show('result',p.name+' 的地归 '+to.name,2150,{
         scene:'inherit', roots:titles.map(t=>t.i), source:p.i, target:to.i,
-        note:titles.length+' 处地产连楼过户 · 贷款不转移',
+        note:titles.length+' 处地产连楼过户'+(this.std?' · 贷款不转移':''),
       })
     }
     await this.eliminate(p)
@@ -786,7 +787,7 @@ export class Game {
   async eliminate(p) {
     this.discard.push(...p.items.splice(0))
     p.out = this.round
-    if(this.cityDuel && this.alive.length===2)this.pairDay=this.duel
+    if(this.duel && this.alive.length===2)this.pairDay=this.duel
     p.exitOrder = ++this.eliminations
     await this.show('broke', p.name + ' 破产出局', 4600, {
       scene: 'broke',
@@ -828,7 +829,6 @@ export class Game {
     return paths
   }
   bankInterest(balance) {
-    if(this.cityDuel)return 0
     return Math.min(guideData.interest*this.index, Math.floor(balance/10))
   }
   routeFunds(p,path) {
@@ -849,7 +849,7 @@ export class Game {
     }
     return reward+interest+({
       cash5000: this.cashTile,
-      cash10000: this.cityDuel ? 0 : 10000 * this.index,
+      cash10000: 10000 * this.index,
       shop: 700,
       tax: -t.amount * this.market,
       card2: 2400, card3: 3600,
@@ -924,25 +924,34 @@ export class Game {
     )
     const deadline=this.phase?.kind==='ask'?this.phase.end:until
     if (k === 'remote') {
+      const routes=[]
       const opts = Array.from({ length: guideData.remote }, (_, i) => {
-        const routes = this.paths(p, i + 1)
+        const paths = this.paths(p, i + 1)
+        paths.forEach((path,index)=>{
+          const end=path.at(-1),steps=i+1
+          const funds=this.routeFunds(p,path)
+          const salary=path.includes(0)?this.bonus:0
+          funds.balance+=salary
+          routes.push({key:[steps,index,end].join('/'),steps,index,end,path,funds,salary})
+        })
         return [
           i + 1 + '步',
           i + 1,
-          [...new Set(routes.map((r) => this.lot(r.at(-1)).name))].join('/'),
-          Math.max(...routes.map((r) => this.score(p, r))),
+          [...new Set(paths.map((r) => this.lot(r.at(-1)).name))].join('/'),
+          Math.max(...paths.map((r) => this.score(p, r))),
         ]
       })
       const n = await this.choose(
-        '遥控骰子 · 选步数',
+        '遥控骰子 · 选落点',
         [...opts, ['取消', 0]],
         opts.reduce((a, b) => (a[3] >= b[3] ? a : b))[1],
-        { trustee: 0, remote: true, until:until||0 },
+        { trustee: 0, remote: true, routes, until:until||0 },
         0,
       )
       if (n) {
         this.spend(p, k)
-        return [n, 0]
+        const route=routes.find(r=>r.key===n)
+        return route ? [route.steps,0,route.index] : [n,0]
       }
       return resume()
     } else if (k === 'monster') {
@@ -1039,7 +1048,7 @@ export class Game {
     }
     return [randomInt(1, 7), randomInt(1, 7)]
   }
-  get bankAward() { return this.std && !this.cityDuel ? 3000*this.index : 0 }
+  get bankAward() { return this.std ? 3000*this.index : 0 }
   tickTurtle(p) {
     if (p.slow) {
       if (!--p.slow) p.slowGuard=guideData.guard
@@ -1055,8 +1064,8 @@ export class Game {
 
     }
     const paths = this.paths(p, steps)
-    let path = paths[0]
-    if (paths.length > 1) {
+    let path = paths[dice[2]??0]
+    if (paths.length > 1 && dice[2]==null) {
       const funds = paths.map(r=>this.routeFunds(p,r))
       const scores = paths.map((r,i) => this.score(p, r, funds[i]))
       const fork = paths.map((_, j) => j)
@@ -1416,9 +1425,8 @@ export class Game {
           },
         ],
         [
-          this.cityDuel ? '新闻红包 · 决战停发' : '全城发红包，每人领 ' + cash(1000 * this.index),
+          '全城发红包，每人领 ' + cash(1000 * this.index),
           () => {
-            if(this.cityDuel)return
             this.alive.forEach((x) => (x.cash += 1000 * this.index))
             return this.show('result', '红包到账 · 每人 +' + cash(1000 * this.index), 1100)
           },
@@ -1439,8 +1447,6 @@ export class Game {
   async land(p, d) {
     const t = this.lot(p.pos)
     if (t.price) return this.property(p, t, d)
-    if(this.cityDuel && (t.type==='bank'||t.type.startsWith('cash')))
-      return this.show('result',t.name+' · 决战停发',1000)
     let msg = t.name
     switch (t.type) {
       case 'card1':
@@ -1495,12 +1501,12 @@ export class Game {
     }
     return this.show('result', p.name + ' · ' + msg, t.type.startsWith('cash') ? 1100 : 1050)
   }
-  async cityDawn(begin) {
+  async showdownDawn(begin) {
     if (!this.pairDay && this.alive.length===2)this.pairDay=this.duel
-    if(this.duel%4===0){
+    if(this.duel%this.growthEvery===0){
       const roots=[]
       for(const t of this.lots){
-        if(t.owner<0 || this.lot(t.i)!==t || !['big','prop'].includes(t.type) || t.level>=5)continue
+        if(t.owner<0 || this.lot(t.i)!==t || !['big','prop'].includes(t.type) || t.level>=this.maxLevel)continue
         if(t.type==='big' && !t.level)t.building=sample(['商业中心','大饭店'])
         t.level++
         t.rubble=false
@@ -1508,10 +1514,10 @@ export class Game {
         roots.push(t.i)
       }
       this.io.checkpoint?.()
-      if(roots.length)return this.show('result',roots.length+' 处地产免费长一层',2480,{scene:'growth',roots})
+      if(roots.length)return this.show('result',roots.length+' 处地产免费长一层',2480,{scene:'growth',roots,note:'每 '+this.growthEvery+' 天长一层 · 最高 '+this.maxLevel+' 级'})
     }
-    if(this.duel%4!==0)this.io.checkpoint?.()
-    const info=this.pairDay?'明天 ×'+(this.mult+10):'每四天长一层'
+    if(this.duel%this.growthEvery!==0)this.io.checkpoint?.()
+    const info=this.pairDay?'明天 ×'+this.duelRent(this.duel+1):'每 '+this.growthEvery+' 天长一层'
     await this.show('news', (begin?'决战开始':'决战第 '+this.duel+' 天')+' · 房租 ×'+this.mult,begin?3900:1350,{
       showdown:begin,title:begin?'决战开始':'决战第 '+this.duel+' 天',note:'房租 ×'+this.mult+' · '+info,
     })
@@ -1597,12 +1603,8 @@ export class Game {
           this.final = this.round
           this.baseRent = old
         }
-        if(this.cityDuel)await this.cityDawn(begin)
-        else if (this.final) {
-          const info=this.raise==null?'租金已封顶':this.raise+' 天后涨租'
-          await this.show('news', (begin ? '决战开始' : '决战第 ' + this.duel + ' 天') + ' · 租金 ×' + this.mult + ' · ' + info, begin ? 3900 : 2550,
-            { showdown: begin, title: begin ? '决战开始' : '决战第 ' + this.duel + ' 天', note: '租金 ×' + this.mult + ' · ' + info })
-        } else if (old !== this.mult || bonus !== this.bonus)
+        if(this.final)await this.showdownDawn(begin)
+        else if (old !== this.mult || bonus !== this.bonus)
           await this.show(
             'news',
             '第 ' + this.round + ' 天 · 租金 ×' + this.mult + (this.std ? ' · 银行 ' + cash(this.bankAward) : ' · 起点 ' + cash(this.bonus)),

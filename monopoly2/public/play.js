@@ -129,7 +129,7 @@ function explain(p) {
   }
   if (M === MODES.std) {
     const track = document.createElement('div')
-    track.textContent = '钱 '+money(p.cash)+' · 待还 '+money(p.debt)+ (snapshot.duel?' · 银行决战停发':' · 经过银行领 ' + money(snapshot.bankAward))
+    track.textContent = '钱 '+money(p.cash)+' · 待还 '+money(p.debt)+ ' · 经过银行领 ' + money(snapshot.bankAward)
     strip.append(track)
   }
   for (const name of new Set(p.goods)) {
@@ -246,17 +246,16 @@ function updateClock() {
   if (!snapshot?.phase || !playing || !$('clock')) return
   const m=snapshot, remaining=m.duelRound?m.duelRound-m.round:Infinity
   $('clock').textContent=m.duel?'决战 · 房租 ×'+m.mult+(m.raise==null?' 已封顶':''):m.duelRound?'离决战 '+remaining+' 天':'不限'
-  const city=m.duel && m.mode==='std'
   $('round').classList.toggle('pairDay',!!m.pairDay)
-  if(city){
+  if(m.duel){
     $('round').firstChild.textContent='第 '+m.round+' 天'
-    $('clock').textContent='房租 ×'+m.mult+(m.pairDay?' 明天 ×'+(m.mult+10):'')
+    $('clock').textContent='房租 ×'+m.mult+(m.pairDay?' 明天 ×'+m.nextMult:'')
   }
   $('clock').classList.toggle('urgent', remaining<=3)
   if (!warned && remaining<=3 && remaining>0 && m.phase.kind!=='end') {
     warned = true
     store('night-city/warn/' + tableId, String(m.matchId))
-    statusText('还有 '+remaining+(' 天决战，'+(m.mode==='std'?'每四天免费长一层。':'前八天每天加开战前房租的一半。')), 3600)
+    statusText('还有 '+remaining+' 天决战，每 '+m.growthEvery+' 天免费长一层。', 3600)
     sfx('warn')
   }
 }
@@ -329,10 +328,8 @@ function arrangeLabels() {
     o.n.style.visibility=best?'':'hidden'
   }
 }
-const suspended=t=>snapshot?.mode==='std' && snapshot.duel && (t.type==='bank'||t.type.startsWith('cash'))
-const rentTiming=s=>s.mode==='std'&&s.duel?'还有 '+(4-s.duel%4)+' 天长楼':s.raise==null?'已封顶':'涨租还剩 '+s.raise+' 天'
+const rentTiming=s=>s.duel?'还有 '+(s.growthEvery-s.duel%s.growthEvery)+' 天长楼':s.raise==null?'已封顶':'涨租还剩 '+s.raise+' 天'
 function routeInfo(t, path, funds) {
-  if(suspended(t))return t.name+' · 决战停发'
   if(t.type==='bank')return '银行 +'+money(funds.reward)+'，利息 '+money(funds.interest)
   if(t.type.startsWith('cash'))return '现金 +'+money(t.type==='cash5000'?snapshot.cashTile:10000*indexValue())
   if (!t.price) return t.name
@@ -404,7 +401,119 @@ function alignPins() {
     boxes.push({left,right:left+w,top})
   })
 }
+// Route keys come from the server. The board only chooses between those offers.
+let remoteMap=null
+function remoteAim(){
+  const W=innerWidth,H=innerHeight,small=W<=760
+  const left=small?6:Math.min(388,W*.31),right=W-(small?6:W<=900?220:316)
+  const top=small?$('tl').getBoundingClientRect().bottom+48:H<500?57:95
+  const bottom=small?H-185:H-(H<500?110:135)
+  const points=[P[pl[my].pos],...remoteMap.entries.map(e=>P[e.r.end])]
+  const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
+  const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y
+  const z=Math.min(1.65,Math.max(100,right-left-12)/(w+128),Math.max(90,bottom-top-12)/(h+64))
+  Object.assign(aim,{w:W/z,h:H/z,x:x+w/2+(W-left-right)/2/z,y:y+h/2+(H-top-bottom)/2/z})
+  remoteMap.bounds={left,right,top,bottom}
+  remoteMap.layout=null
+}
+function alignRemote(){
+  const {entries,bounds}=remoteMap
+  if(!bounds)return
+  if(!remoteMap.layout){
+    // Spread touch targets around their projected tile centres. Keep stems attached.
+    const {left,right,top,bottom}=bounds
+    const placed=[]
+    const columns=Math.floor((right-left)/44),rows=Math.floor((bottom-top)/44)
+    const dense=entries.length>columns*rows*.47
+    for(const e of entries){
+      const pt=P[e.r.end],k=innerWidth/aim.w
+      const x=(pt.x-aim.x)*k+innerWidth/2,y=(pt.y-aim.y)*k+innerHeight/2
+      let best=Infinity
+      for(let radius=0;radius<400&&radius<best;radius+=4){
+        const n=radius?32:1
+        for(let j=0;j<n;j++){
+          const snap=(a,origin,count)=>dense?origin+22+44*clamp(Math.round((a-origin-22)/44),0,count-1):a
+          const u=snap(clamp(x+radius*Math.cos(j*2*Math.PI/n),left+22,right-22),left,columns)
+          const v=snap(clamp(y+radius*Math.sin(j*2*Math.PI/n),top+22,bottom-22),top,rows)
+          if(placed.some(p=>Math.abs(p.u-u)<44 && Math.abs(p.v-v)<44))continue
+          const d=Math.hypot(u-x,v-y)
+          if(d<best){best=d;e.u=u;e.v=v}
+        }
+      }
+      if(!Number.isFinite(best)){e.u=x;e.v=y}
+      placed.push(e)
+      e.dx=(e.u-x)/k;e.dy=(e.v-y)/k
+      e.stem.setAttribute('x2',pt.x+e.dx)
+      e.stem.setAttribute('y2',pt.y+e.dy)
+    }
+    remoteMap.layout=true
+  }
+  for(const e of entries){
+    const pt=P[e.r.end],[x,y]=toScreen(pt.x+e.dx,pt.y+e.dy)
+    e.button.style.transform='translate3d('+(x-22)+'px,'+(y-22)+'px,0)'
+  }
+}
+function openRemote(h,reply){
+  const layer=$('gFork'),entries=[],start=pl[my].pos
+  remoteMap={entries}
+  document.body.classList.add('remoteAim')
+  S('rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#050b20',opacity:.69},layer)
+  const tiles=S('g',{},layer)
+  const line=S('polyline',{fill:'none',stroke:'#ffda71','stroke-linejoin':'round','stroke-linecap':'round','stroke-width':5,'vector-effect':'non-scaling-stroke','pointer-events':'none'},layer)
+  S('polygon',{points:poly(dia()),transform:'translate('+P[start].x+' '+P[start].y+')',class:'homeGlow'},layer)
+  let picked,armed,done=false
+  function preview(e){
+    if(picked===e)return
+    picked=e
+    const r=e.r,t=L[r.end]
+    for(const a of entries){
+      a.button.classList.toggle('selected',e===a)
+      a.tile.setAttribute('fill',e===a?'#ffbb45':'#309ead')
+    }
+    line.setAttribute('points',[start,...r.path].map(i=>P[i].x+','+P[i].y).join(' '))
+    const info=t.type==='tax'?'缴税 '+money(DATA[r.end][2]*snapshot.index):
+      t.type==='util' && t.owner>=0 && t.owner!==my && !pl[my].allies.includes(pl[t.owner].name)
+      ? '付租 '+money(utilMult(t)*r.steps):routeInfo(t,r.path,r.funds).replace(/，余 .*/,'')
+    const due=t.owner>=0 && t.owner!==my ? info.replace(/^付租? /,'付'+pl[t.owner].name+' ') : info
+    const via=r.salary?'过起点 +'+money(r.salary):r.funds.reward && t.type!=='bank'?'过银行 +'+money(r.funds.reward):''
+    $('who').textContent=r.steps+' 步 · '+t.name
+    $('what').textContent=[via,due===t.name?'':due].filter(Boolean).join(phone?'\n':' · ')||'到达'+t.name
+  }
+  const seen=new Set()
+  for(const r of h.routes){
+    const signature=r.path.join('/')
+    if(seen.has(signature))continue
+    seen.add(signature)
+    const p=P[r.end]
+    const tile=S('polygon',{points:poly(dia(2)),transform:'translate('+p.x+' '+p.y+')',stroke:'#aff9ff','stroke-width':2,fill:'#309ead'},tiles)
+    const stem=S('line',{x1:p.x,y1:p.y,stroke:'#c2ffff','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'},tiles)
+    const button=document.createElement('button')
+    button.className='stepPin'
+    button.setAttribute('aria-label',r.steps+' 步到'+L[r.end].name)
+    const dot=document.createElement('b')
+    dot.textContent=r.steps
+    button.append(dot)
+    $('pins').append(button)
+    const e={r,button,tile,stem}
+    entries.push(e)
+    button.onfocus=()=>preview(e)
+    for(const node of [tile,button]){
+      node.onpointerenter=ev=>{if(ev.pointerType==='mouse')preview(e)}
+      node.onpointerdown=()=>preview(e)
+      node.onclick=ev=>{
+        ev.stopPropagation()
+        if(done || snapshot.phase.id!==h.id)return
+        preview(e)
+        if(ev.detail && (phone || ev.pointerType==='touch') && armed!==e){armed=e;return}
+        done=true
+        reply(r.key)
+      }
+    }
+  }
+}
 function forkUI(h, reply) {
+  remoteMap=null
+  document.body.classList.remove('remoteAim')
   const layer = $('gFork')
   layer.replaceChildren()
   $('pins').replaceChildren()
@@ -672,7 +781,7 @@ function guidePages(){
   const tiles={bank:['银行','经过领 '+money(s.bankAward),'停下另加现金一成，最多 '+money(G.interest*s.index)+'。出生、换位不领。'],
     start:['起点','经过领 '+money(s.bonus),'停下也领，出生不发。'],
     minigame:['机会','当场翻牌结算',std?Object.entries(G.shanghaiEvents).map(([name,pct])=>name+' '+pct+'%').join('，')+'。抽卡可留一张道具卡。':'可能得钱、付罚款、拆楼或补贴末位。'],
-    news:['新闻','全城一起看结果',std && s.duel?'决战停发红包，首富补税照常。':'可能发红包或让首富补税。'],
+    news:['新闻','全城一起看结果','可能发红包或让首富补税。'],
     jail:['监狱','停在这里是探监','探监不罚停。'+(std?'服刑结束自动回路口。':'')],
     gotojail:['进监狱','送到监狱停一天','免罪可挡，也可嫁祸。'],
     hospital:['医院','休息一天','付 '+money(s.index*G.fee)+'，期满自动回路口。住院和坐牢照收租。'],
@@ -683,24 +792,22 @@ function guidePages(){
     rail:['铁路','多买多收','每多一条铁路，租金翻倍。'],
     util:['公用事业','按骰子点数计租','两家都买下会提高租金。'],
     tax:['税格','按格子金额交税','两处税额不同，按当前倍率计算。']}
-  if(std && s.duel)for(const k of ['cash5000','cash10000','bank'])tiles[k]=[k==='bank'?'银行':'现金','决战停发','经过、停留和利息均停发。']
   tiles.chance=tiles.minigame
   for(const n of [2,3])tiles['card'+n]=['抽卡','抽 '+n+' 张留着用','停下才抽。全桌共用 100 张，每人最多 5 张。牌堆空了才洗回弃牌。']
   const floors=std?G.street:G.quick
   const buildings=std?[['商业中心','转盘决定租金','各级底租倍数 '+G.mall.slice(1).join('、')+'，转盘再乘 1～3。'],['大饭店','固定租金，停一天','各级倍数 '+G.hotel.slice(1).join('、')+'。只收一次。']]:[]
   return [
-    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线托管时，电脑先帮你走，牌给你留着。照常买地盖楼，免费抽卡，不买卡。只有付租会破产时用一张免租。重连自动回座。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'上海没有起点，经过银行领钱。':'经过起点领钱。')],['买地','踩到空地可以买','放弃就留空，不拍卖。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'同主同街相邻的地合收。':'凑齐同组，租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
+    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线托管时，电脑先帮你走，牌给你留着。照常买地盖楼，免费抽卡，不买卡。只有付租会破产时用一张免租。重连自动回座。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'上海没有起点，经过银行领钱。':'经过起点领钱。')],['买地',std?'踩到空地可以买':'地价全局固定',std?'放弃就留空，不拍卖。':'空地按标价购买，盖一层花地价的一半。两项都不随收入涨。放弃后仍是空地。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'同主同街相邻的地合收。':'凑齐同组，租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
     [['抽卡','共用 100 张，手牌最多 5 张','用掉、换掉、没买的和出局者的牌都进弃牌堆。牌堆空了洗回。满手抢牌也要选，超时或托管放弃新牌。点牌堆看弃牌。'],...guideCards(),['拆迁队','拆掉一层楼','这是机会事件，当场拆除租金最高的楼的一层。']],
     Object.entries(tiles).filter(([k])=>L.some(t=>t.type===k)).map(([k,row])=>[...row,'tile:'+k]),
-    [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),'基础租金 ×'+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'当前价格')+'退一半。超时尽量少损失本金。']],
+    [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),'基础租金 ×'+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'固定地价和建造费')+'退一半，免费层不退钱。超时尽量少损失本金。']],
     [['决战',s.duelRound?'第 '+s.duelRound+' 天开始':'本局不限','每人走一次算一天。进入决战后房租逐步上涨。'],
-      ...(std?[
-        ['长楼','每四天免费长一层','有主的地最高五层，免费层变卖不退钱。大地首层随机建饭店或商场。','楼',3],
-        ['涨租','首日 ×7.5，之后最高 ×10','只剩两人时当天改为 ×20，之后每天再加 10，不封顶。'],
-        ['过户','欠租出局，地归房东','卖光还不够就直接交出现金和地产，贷款不转移。银行、现金格和新闻红包停发。','收租']
-      ]:[['涨租','前八天每天加开战前的一半','首日 1.5 倍，第八天 5 倍。'+(s.rentInterval?'之后每'+(s.rentInterval===1?'天':'两天')+'涨 '+Math.round((s.growth-1)*100)+'%，上限 '+s.lateCap+' 倍。':'之后不再涨租。')]]),
+      ['长楼','每 '+s.growthEvery+' 天免费长一层','有主的可建地免费长楼，免费层变卖不退钱。'+(std?'最高五层，大地首层随机建饭店或商场。':'最高四级酒店。起点、现金格和新闻照常发钱。'),'楼',3],
+      std?['涨租','首日 ×7.5，之后最高 ×10','只剩两人时当天改为 ×20，之后每天再加 10，不封顶。']:
+        ['涨租','第八天涨到开战前的五倍','首日 1.5 倍，每天加 0.5 倍，第八天后每 '+s.rentInterval+' 天涨 '+Math.round((s.growth-1)*100)+'%，最高 '+s.lateCap+' 倍。剩两人当天起每天另加开战前的 '+s.pairStep+' 倍，不封顶。'],
+      ['过户','欠租出局，地归房东','卖光还不够就直接交出现金和地产。'+(std?'贷款不转移。':''),'收租'],
       ['变卖','不够就卖楼卖地','可挑先卖哪处，付不起就出局。'],
-      ...(std?[['贷款','决战前可救急','累计上限 '+money(s.creditLimit)+'，每次收租拿四分之一还。']]:[]),
+      ...(std?[['贷款','决战前可救急','决战期间银行、现金格和新闻红包照常发钱，不再新增贷款。累计上限 '+money(s.creditLimit)+'，每次收租拿四分之一还。']]:[]),
       ['获胜','剩一人获胜','其他人按出局先后倒排。']]
   ]
 }
@@ -850,41 +957,47 @@ function readChat(){
   chatNew.hidden=true
 }
 function chatBadge(n){
+  if(n>chatUnread && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    chatButton.animate([{translate:'0 0'},{translate:'0 -5px'},{translate:'0 0'}],{duration:280})
   chatUnread=n
   chatButton.classList.toggle('unread',n>0)
   chatButton.dataset.count=n>9?'9+':String(n)
   chatButton.setAttribute('aria-label',n?'聊天，未读 '+n+' 条':'聊天')
 }
+let chatKey=''
+function mountChat(){
+  const key=seated?'night-city/chat/'+chatName:'night-city/preview-chat'
+  if(chatKey===key)return
+  chatKey=key
+  toggleChat((store(key)??(seated?'open':'closed'))==='open')
+}
 function chatSize(){
-  if(chatPanel.hidden)return
+  if(!chatKey)return
+  const pinned=chatNearEnd()
   const v=window.visualViewport
   const offset=v?.offsetTop||0,height=v?.height||innerHeight
-  const keyboard=document.activeElement===chatText && (height<innerHeight-90 || height<490 && innerWidth<=520)
+  const typing=document.activeElement===chatText
+  const keyboard=typing && height<innerHeight-80
   const portrait=innerWidth<=760 && innerWidth<=innerHeight
-  const landscape=!portrait && (innerHeight<=500 || innerWidth<=900)
-  const pinned=chatNearEnd()
-  let top=Math.max(offset+6,$('tools').getBoundingClientRect().bottom+10)
-  let bottom=offset+height-10
-  if(portrait)top=Math.max(top,$('tl').getBoundingClientRect().bottom+9)
-  if(!keyboard){
-    const left=portrait?10:innerWidth-(landscape?310:356)
-    for(const id of ['begin','btns']){
-      const rect=$(id).getBoundingClientRect()
-      if(rect.height && rect.right>left && rect.top>top)bottom=Math.min(bottom,rect.top-9)
-    }
-  }else{
-    bottom=offset+height-5
-    top=Math.max(offset+4,Math.min(top,bottom-150))
+  const small=portrait || innerHeight<=500 || innerWidth<=900
+  const compact=small && (!typing || (!keyboard && (document.body.classList.contains('lobby') || !portrait)))
+  const width=small?Math.min(innerWidth-20,compact?202:310):284
+  const dock=$('dock').getBoundingClientRect()
+  chatPanel.classList.toggle('compact',small)
+  const inset=parseFloat(getComputedStyle(chatPanel).right)
+  const obstacle=dock.height && !document.body.classList.contains('remoteAim') && dock.right>innerWidth-width-inset-4
+  let bottom=keyboard?offset+height-4:innerHeight-(small?9:16)
+  if(!keyboard && obstacle)bottom=Math.min(bottom,dock.top-6)
+  if(!keyboard && portrait && document.body.classList.contains('routing'))bottom=Math.min(bottom,dock.top-10)
+  const top=keyboard?offset+4:Math.max(offset+4,$('tools').getBoundingClientRect().bottom+5,portrait?$('tl').getBoundingClientRect().bottom+4:0)
+  const size=Math.min(compact?162:typing?334:302,Math.max(112,bottom-top))
+  for(const el of [chatButton,chatPanel]){
+    el.style.bottom=keyboard?(innerHeight-bottom)+'px':'max('+ (innerHeight-bottom)+'px, calc(9px + var(--sb)))'
   }
-  const size=Math.min(460,bottom-top)
-  if(keyboard)top=bottom-size
-  chatPanel.classList.toggle('portrait',portrait)
-  chatPanel.classList.toggle('landscape',landscape)
-  chatPanel.classList.toggle('typing',keyboard)
-  chatPanel.classList.toggle('compact',size<365)
-  chatPanel.classList.toggle('short',size<(keyboard?222:322))
-  chatPanel.style.top=top+'px'
-  chatPanel.style.height=Math.max(0,size)+'px'
+  chatPanel.style.width=width+'px'
+  chatPanel.style.height=size+'px'
+  chatPanel.classList.toggle('short',compact||size<230)
+  chatPanel.classList.toggle('typing',typing)
   if(pinned)readChat()
 }
 for(const target of [window,window.visualViewport])target?.addEventListener('resize',chatSize)
@@ -892,23 +1005,21 @@ window.visualViewport?.addEventListener('scroll',chatSize)
 const chatLayout=new ResizeObserver(chatSize)
 for(const id of ['tl','tools','dock','btns','begin','menu'])chatLayout.observe($(id))
 function toggleChat(open){
+  chatButton.hidden=open
   chatPanel.hidden=!open
+  store(chatKey,open?'open':'closed')
   chatButton.setAttribute('aria-expanded',String(open))
   if(open){
     chatBadge(0)
     chatSize()
     readChat()
-  }else chatText.blur()
+  }else {chatText.blur();chatSize()}
 }
-chatButton.onclick=()=>toggleChat(chatPanel.hidden)
+chatButton.onclick=()=>toggleChat(true)
 $('chatClose').onclick=()=>toggleChat(false)
 chatNew.onclick=readChat
 chatLog.onscroll=()=>{if(chatNearEnd())chatNew.hidden=true}
-for(const node of [chatPanel,$('social')])node.addEventListener('click',e=>e.stopPropagation())
-document.addEventListener('pointerdown',e=>{
-  if(!chatPanel.hidden&&!e.target.closest('#chatPanel,#social'))toggleChat(false)
-},true)
-chatText.onkeydown=e=>{if(e.key==='Escape')toggleChat(false)}
+for(const node of [chatPanel,chatButton,$('social')])node.addEventListener('click',e=>e.stopPropagation())
 chatText.oninput=()=>chatSend.disabled=!chatText.value.trim()
 chatText.onfocus=chatText.onblur=()=>requestAnimationFrame(chatSize)
 function chatHint(message){
@@ -923,11 +1034,13 @@ function postChat(text){
   return true
 }
 chatSend.onpointerdown=e=>e.preventDefault()
+$('chatQuick').onmousedown=e=>e.preventDefault()
 $('chatForm').onsubmit=e=>{
   e.preventDefault()
   if(postChat(chatText.value.trim())){
     chatText.value=''
     chatSend.disabled=true
+    if(chatPanel.classList.contains('compact'))chatText.blur()
   }
 }
 $('chatQuick').addEventListener('wheel',e=>{
@@ -1008,7 +1121,6 @@ function boardChat(line){
 }
 function receiveChat(m){
   if(m.type==='chatError'){
-    if(seated)toggleChat(true)
     return chatHint(m.message)
   }
   const last=chatLines.at(-1),history=m.type==='history'
@@ -1031,7 +1143,7 @@ function receiveChat(m){
     }
     if(!m.line.system)boardChat(m.line)
   }
-  const incoming=history?(last?chatLines.filter(l=>l.id>last.id).length:0):1
+  const incoming=(history?chatLines.filter(l=>last && l.id>last.id):[m.line]).filter(l=>!l.system && !ownChat(l)).length
   if(chatPanel.hidden){
     if(incoming)chatBadge(chatUnread+incoming)
   }else if(pinned)readChat()
@@ -1139,8 +1251,8 @@ function updateDeck(prev){
     }
   }
   const grow=$('growClock')
-  grow.hidden=m.mode!=='std'||!m.duel
-  grow.textContent=m.phase.scene==='growth'?'今天长楼':'还有 '+(4-m.duel%4)+' 天长楼'
+  grow.hidden=!m.duel
+  grow.textContent=m.phase.scene==='growth'?'今天长楼':'还有 '+(m.growthEvery-m.duel%m.growthEvery)+' 天长楼'
 }
 function swapHand(h,actions,reply){
   const offer=document.createElement('div')

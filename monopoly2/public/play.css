@@ -99,7 +99,7 @@
   stroke-width: 5;
   fill: #ffe37d55;
  }
-.routing #board { inset: -96px; width: calc(100% + 192px); height: calc(100% + 192px); will-change: transform; }
+#board { inset:calc(-1 * var(--bleed,0px));width:calc(100% + 2 * var(--bleed,0px));height:calc(100% + 2 * var(--bleed,0px));transform-origin:50% 50%;will-change:transform }
 .routing #pins { will-change: transform; }
 .routing .tok.active .pointer { animation: none; }
 #pins button small { display: block; color: white; margin-top: 3px; }
@@ -109,27 +109,6 @@
 #btns.optionsGrid .btn.route { min-width: 0; padding: 0 2px; height: 51px; font-size: 14px; }
 .phone #btns.optionsGrid .btn.route small { font-size: 11px; }
 
-#btns.remote .btn small {
-  max-width: none;
-  white-space: normal;
-  overflow: visible;
-  line-height: 1.18;
-  overflow-wrap: anywhere;
-}
-#btns.remote {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-height: 55vh;
-}
-#btns.remote .btn {
-  height: auto;
-  min-height: 48px;
-  padding: 5px;
-}
-#btns.remote .btn:last-child {
-  grid-column: 1/-1;
-  min-height: 36px;
-}
 .confetti {
   position: fixed;
   width: 8px;
@@ -226,17 +205,6 @@ body.phone #inspect:not([hidden]) {
 .phone #pins button {
   font-size: 12px;
   padding: 4px;
-}
-.phone #btns.remote {
-  gap: 4px;
-  max-height: 47dvh;
-}
-.phone #btns.remote .btn {
-  font-size: 14px;
-  min-height: 42px;
-}
-.phone #btns.remote .btn small {
-  font-size: 11px;
 }
 .phone #end .panel {
   max-height: 76dvh;
@@ -746,11 +714,9 @@ body.starting #board{opacity:.31}
 #watchCount{white-space:nowrap;background:#141d38;color:#bcd4ee;border-radius:10px;padding:0 7px;font:700 12px/32px var(--disp)}
 body:has(.screen.on) #tools #social button{display:grid}
 body #tr:has(#social){z-index:17}
-body #tools #chatToggle{position:relative;display:grid;place-items:center;width:36px;padding:0}
 #chatToggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #tools #leave{align-items:center;white-space:nowrap}
 body.phone #social{gap:3px}
-body.phone #tools #chatToggle{width:29px}
 body.phone #chatToggle svg{width:18px;height:18px}
 body.phone #watchCount{font-size:10px;line-height:29px;padding:0 4px}
 body.phone:not(.lobby) #round{flex-direction:column;gap:0;line-height:14px}
@@ -762,7 +728,7 @@ body.phone:not(.lobby) #round{flex-direction:column;gap:0;line-height:14px}
 @media(max-width:380px){
   body.phone #tools button{font-size:10px;padding:0 2px}
   body.phone #tools,body.phone #social{gap:2px}
-  body.phone #tools .audioKey,body.phone #tools #chatToggle{width:24px}
+  body.phone #tools .audioKey{width:24px}
   body.phone #round{padding:0 2px}
   body.phone #clock{font-size:9px}
 }
@@ -802,11 +768,9 @@ body.phone:not(.lobby) #round{flex-direction:column;gap:0;line-height:14px}
 #chatPanel {
   position:fixed;z-index:19;right:calc(16px + var(--sr));width:340px;
   display:flex;flex-direction:column;padding:0 12px 12px;border-radius:20px;
-  background:#16223f;box-shadow:0 14px 40px #050a18a6;color:#fff;
-  text-align:left;transform-origin:85% top;pointer-events:auto
+  background:#14213edb;backdrop-filter:blur(6px);box-shadow:0 8px 25px #050a1870;color:#fff;
+  text-align:left;transform-origin:right bottom;pointer-events:auto
 }
-#chatPanel.portrait{left:10px;right:10px;width:auto}
-#chatPanel.landscape{width:min(300px,55vw);right:calc(10px + var(--sr))}
 #chatPanel svg:not(.chatFace){fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;width:21px;height:21px}
 #chatPanel header{display:flex;align-items:center;gap:10px;padding-left:4px;flex:none;height:44px;font-size:17px}
 #chatCount{color:#8fa0c4;font-size:12px;flex:1}
@@ -846,7 +810,7 @@ body.phone:not(.lobby) #round{flex-direction:column;gap:0;line-height:14px}
 #chatPanel.compact #chatQuick{margin:4px 0}
 #chatPanel.compact .chatBalloon{padding:4px 10px;font-size:14px}
 #chatPanel.compact .chatLine+.chatLine:not(.continued){margin-top:6px}
-#chatPanel.typing #chatQuick{display:none}
+#chatPanel.short #chatQuick{display:none}
 #chatPanel.typing #chatForm{margin-top:5px}
 .speech{position:absolute;left:calc(100% + 7px);top:50%;transform:translateY(-50%);width:max-content;max-width:195px;z-index:6;
   padding:6px 10px;border-radius:14px;pointer-events:none;font:600 14px/1.35 var(--disp);box-shadow:0 4px 14px #050a1866}
@@ -856,21 +820,20 @@ body.phone #social .speech{top:calc(var(--top) + 42px)}
 body.phone .speech{max-width:min(21vw,88px);font-size:12px;padding:4px 6px;border-radius:10px;left:calc(100% + 4px)}
 #social .speech{left:auto;right:0;top:calc(100% + 8px);transform:none;max-width:min(240px,55vw)}
 #social .speech:before{left:auto;right:24px;top:-4px}
-body:has(#chatPanel:not([hidden])) .speech{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
   #chatPanel:not([hidden]){animation:openTalk 180ms ease-out}
   .chatLine.fresh .chatBalloon,.speech>span{animation:arriveTalk 160ms ease-out}
 }
 @keyframes openTalk{from{opacity:0;transform:scale(.9)}}
 @keyframes arriveTalk{from{opacity:0;transform:translateY(6px) scale(.97)}70%{transform:translateY(-1px)}}
-#chatPanel.short.typing .chatLine:not(.mine,.continued){flex-direction:row;align-items:center;gap:6px;padding-left:32px}
-#chatPanel.short.typing .chatAvatar{width:26px;height:26px}
-#chatPanel.short.typing .chatFace{width:23px;height:23px}
-#chatPanel.short.typing .chatLine:not(.continued)>:not(.chatAvatar){margin-left:0}
-#chatPanel.short.typing .chatName{flex:none;max-width:30%;overflow-wrap:anywhere}
-#chatPanel.short.typing .chatBalloon{min-width:0;padding:4px 8px;line-height:1.25}
-#chatPanel.short.typing #chatLog{padding-block:0}
-#chatPanel.short.typing .chatBalloon{padding-block:2px}
+#chatPanel.short .chatLine:not(.mine,.continued){flex-direction:row;align-items:center;gap:6px;padding-left:32px}
+#chatPanel.short .chatAvatar{width:26px;height:26px}
+#chatPanel.short .chatFace{width:23px;height:23px}
+#chatPanel.short .chatLine:not(.continued)>:not(.chatAvatar){margin-left:0}
+#chatPanel.short .chatName{flex:none;max-width:30%;overflow-wrap:anywhere}
+#chatPanel.short .chatBalloon{min-width:0;padding:4px 8px;line-height:1.25}
+#chatPanel.short #chatLog{padding-block:0}
+#chatPanel.short .chatBalloon{padding-block:2px}
 @media(max-height:450px) and (orientation:landscape){
   #tl .speech{font-size:12px;padding:2px 8px;line-height:1.2;max-width:145px}
 }
@@ -923,7 +886,7 @@ body.phone #tl .card:is(.managed,.returned)::before {left:-3px;top:-2px;width:12
 }
 #linkNotice {position:fixed;inset:0;background:#05091855;z-index:22;pointer-events:none;transition:background .3s}
 #linkNotice>div {position:absolute;left:50%;top:61%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:6px;
-  padding:17px 24px;border-radius:22px;background:#16223f;box-shadow:0 14px 40px #050a18a6;white-space:nowrap}
+  padding:17px 24px;border-radius:22px;background:#14213edb;backdrop-filter:blur(6px);box-shadow:0 8px 25px #050a1870;white-space:nowrap}
 #linkNotice svg {width:32px;height:28px;stroke:#ffbf49;stroke-width:5;stroke-linecap:round}
 #linkNotice b {font:800 19px var(--disp)}
 #linkNotice small {font:14px var(--disp);color:#c9d8fa}
@@ -972,7 +935,7 @@ body.phone #growClock{left:8px;right:auto;padding:6px 9px}
 body.phone #deckKey{padding:4px 7px 4px 12px}
 body.phone #deckKey i{width:17px;height:23px}
 body.phone #round.pairDay #clock{font-size:9px;letter-spacing:-.4px}
-body:has(#chatPanel:not([hidden])) #shoe, body:has(#rules:not([hidden])) #shoe {visibility:hidden}
+body:has(#rules:not([hidden])) #shoe {visibility:hidden}
 body #btns.swap {display:flex;width:min(100%,445px);margin:9px auto 0;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;padding:10px;border-radius:18px;background:#131f3bf5}
 #btns.swap .newCard {flex:1 0 100%;display:flex;align-items:center;gap:14px;text-align:left;padding:0 6px 7px;color:#ffe0a0;border-bottom:1px solid #ffffff22}
 #btns.swap .newCard b {font:800 17px var(--disp)}
@@ -1003,3 +966,74 @@ body.phone #btns button.skipWave{flex:0 0 128px;height:39px;font-size:14px}
 body.phone #tr:has(.pairDay) #tools button {white-space:nowrap;font-size:10px;padding-inline:2px}
 body.phone #tr:has(.pairDay) #watchCount{position:absolute;right:0;top:calc(100% + 2px);line-height:16px;pointer-events:none}
 body.phone #tr:has(.pairDay) #tools{gap:2px}
+
+/* The chat dock shares one anchor with the collapsed button. */
+#chatToggle {position:fixed;z-index:19;right:calc(16px + var(--sr));width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:#192947f2;color:#ffe0a0;box-shadow:0 4px 16px #050a1880}
+#chatToggle.unread:after {font:700 13px/21px system-ui;min-width:21px;background:#f3324d;right:-3px;top:-4px}
+#chatPanel {padding:0 10px 9px;border-radius:17px}
+#chatPanel header{height:39px;font-size:15px}
+#chatCount{color:#bccbe5}
+#chatQuick{margin:5px 0}
+#chatQuick button{height:28px;padding:0 10px}
+.chatBalloon{font-size:14px;padding:5px 10px}
+.chatLine+.chatLine:not(.continued){margin-top:7px}
+#chatPanel.compact{right:calc(9px + var(--sr));padding-inline:7px}
+#chatPanel.short header{height:32px;font-size:13px;gap:5px}
+#chatPanel.short #chatCount{font-size:10px}
+#chatPanel.short #chatClose{height:30px;width:32px;margin-right:-4px;background:none}
+#chatPanel.short #chatForm{height:32px;padding:2px 2px 2px 10px;margin-top:4px}
+#chatPanel.short #chatSend,#chatPanel.short #chatForm button{height:28px;width:28px}
+#chatPanel.short #chatLog:empty + #chatEmpty{display:flex;align-items:center;justify-content:center;font-size:12px}
+#chatPanel.short #chatEmpty svg{width:23px;height:23px}
+#chatPanel.short .chatLine:not(.continued){min-height:27px}
+#chatPanel.short .chatLine+.chatLine:not(.continued){margin-top:4px}
+#chatPanel.short .chatBalloon{font-size:13px;padding:4px 7px}
+#chatPanel.short .chatName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatPanel.short .chatLine.continued:not(.mine) .chatBalloon{margin-left:32px}
+body #rules,body #inspect,#discardList:not([hidden]),body #shopRead {z-index:21}
+body:has(#discardList:not([hidden])) #shoe{z-index:21}
+body.phone:has(#chatPanel:not([hidden])) #menu.on{bottom:calc(178px + var(--sb))}
+body.phone:has(#chatPanel:not([hidden])) #menu.on .panel{max-height:56dvh}
+body.phone:has(#chatToggle:not([hidden])) #menu.on{bottom:calc(58px + var(--sb))}
+body.phone:has(#chatPanel:not([hidden])) #lineup:not([hidden]){bottom:calc(270px + var(--sb))}
+body.phone:has(#chatPanel:not([hidden])) #pick.on{padding-bottom:155px}
+body:has(#chatPanel:not([hidden])) #pick.on{z-index:18}
+@media(orientation:landscape) and (max-height:500px){
+  body:has(#chatPanel:not([hidden])) #lineup:not([hidden]){right:225px}
+  body:has(#chatPanel:not([hidden])) #pick.on{padding-right:200px}
+}
+@media(orientation:landscape) and (max-height:500px){
+  body:not(.lobby) #btns.many{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body:not(.lobby) #dock{left:calc(50% + 22px);width:clamp(240px,calc(100vw - 490px),460px)}
+}
+#pins .stepPin{width:44px;height:44px;padding:0;border:0;display:grid;place-items:center;touch-action:manipulation;background:none}
+.stepPin b{display:grid;place-items:center;min-width:28px;height:28px;border-radius:50%;color:white;background:#12475c;box-shadow:0 0 0 2px #98f4ef,0 2px 9px #05142f;font:800 16px var(--num)}
+.stepPin.selected b,.stepPin:focus-visible b{background:#ffda71;color:#18223e;box-shadow:0 0 0 3px #fff4c8,0 3px 12px #040d26}
+.remoteAim #board{cursor:default}
+.remoteAim #stage{background:#111e38e8;padding:6px 12px;border-radius:14px}
+.remoteAim #what{font-size:18px}
+.remoteAim #btns .btn{height:44px;min-width:112px}
+.remoteAim #btns{min-height:44px;margin-top:6px}
+.phone.remoteAim #dock{left:6px;transform:none;width:calc(100% - 222px);padding:0}
+.phone.remoteAim #stage{width:100%;padding:5px}
+.phone.remoteAim #what,.phone.remoteAim #who{font-size:14px;white-space:pre-line}
+.phone.remoteAim #timer{max-width:100%}
+.phone.remoteAim .stepPin b{min-width:24px;height:24px;font-size:14px}
+.remoteAim #pins{z-index:7}
+/* Keep all lobby seat controls clear of the dock. */
+body:not(.phone):has(#chatPanel:not([hidden])) #menu.on .cast:not(.solo){
+  margin-right:calc(310px + var(--sr));padding-inline:8px;gap:7px;
+  flex-wrap:wrap;align-content:end;max-height:calc(100dvh - 54px);overflow-y:auto;pointer-events:auto
+}
+body:not(.phone):has(#chatPanel:not([hidden])) #cast:not(.solo) .who{
+  flex:1 1 68px;max-width:14vw;margin-top:12px
+}
+body:not(.phone):has(#chatPanel:not([hidden])) #cast:not(.solo) strong{
+  font-size:clamp(13px,1.1vw,19px);padding-inline:4px;overflow:hidden;text-overflow:ellipsis
+}
+body:not(.phone):has(#chatToggle:not([hidden])) #cast:not(.solo){margin-right:66px}
+@media(max-width:900px),(max-height:500px){
+  body:not(.phone):has(#chatPanel:not([hidden])) #menu.on .cast:not(.solo){margin-right:calc(218px + var(--sr))}
+  body:not(.phone):has(#chatPanel:not([hidden])) #cast:not(.solo) .who{flex-basis:49px}
+  body:not(.phone):has(#chatPanel:not([hidden])) #cast:not(.solo) .who svg{max-height:19vh}
+}

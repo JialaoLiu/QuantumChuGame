@@ -523,8 +523,18 @@ test('only an unmodified valid response can advance a live server question', asy
   assert.equal(g.submit(0, reply), false)
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(g.submit(0, { ...reply, id: g.phase.id, value: 13 }), false)
-  assert.equal(g.submit(0, { ...reply, id: g.phase.id, value: 12 }), true)
-  assert.deepEqual(await rolling, [12, 0])
+  const route=g.phase.routes.find(r=>r.steps===12 && r.index===1)
+  assert.ok(route)
+  for(const value of [12,'12/1/99','13/1/'+route.end,'12/99/'+route.end]){
+    assert.equal(g.submit(0,{...reply,id:g.phase.id,value}),false)
+  }
+  assert.equal(g.submit(0,{...reply,id:g.phase.id,value:route.key}),true)
+  const dice=await rolling
+  assert.deepEqual(dice,[12,0,1])
+  g.show=async(kind,text,ms,h)=>{assert.ok(!h?.fork)}
+  g.land=async()=>{}
+  await g.move(p,dice)
+  assert.equal(p.pos,route.end)
   assert.equal(p.items.length, 0)
 })
 
@@ -741,7 +751,7 @@ test('both Shanghai banks pay per step in either direction including reversals',
   assert.equal(p.cash,prior)
   const fast = game('fast', 2)
   assert.equal(fast.bankAward,0)
-  assert.equal(fast.bonus, 6500)
+  assert.equal(fast.bonus, 10000)
 })
 
 for (const mode of ['std', 'fast']) {
@@ -995,7 +1005,7 @@ for (const mode of ['std', 'fast']) {
         if(t.type==='start')g.round=1
         await g.move(p,[1,0])
         assert.equal(p.items.length,t.type==='start'?0:Number(t.type.at(-1)))
-        assert.equal(p.cash-before,t.type==='start'?6500:0)
+        assert.equal(p.cash-before,t.type==='start'?10000:0)
         continue
       }
       await g.land(p,2)
@@ -1190,24 +1200,34 @@ test('showdown survives pause and a fresh state, a stale decision cannot advance
   assert.equal(g.index,2)
   g.round+=2
 })
-test('quick income continues after round eleven, rent outruns income, shop and sale use current scale',async()=>{
+test('quick land and construction stay fixed while salary, rent and shop scale',async()=>{
   const g=game('fast',5),[p]=g.players,t=g.lots[1]
   g.round=12
-  assert.equal(g.bonus,91000)
-  assert.equal(g.mult,45)
+  const trio=game('fast',3),lot=trio.lots.find(t=>t.name==='阿姆斯特丹')
+  trio.round=11
+  trio.players[0].cash=7880
+  script(trio,1)
+  await trio.property(trio.players[0],lot,7)
+  assert.equal(trio.players[0].cash,5080)
+  trio.round=35
+  assert.equal(trio.cost(lot),1400)
+  assert.equal(trio.recovery(trio.players[0]),1400)
+  assert.equal(trio.coupPrice(lot),5600)
+  assert.equal(g.bonus,140000)
+  assert.equal(g.mult,18)
   assert.equal(g.cardPrice('free'),3200)
   assert.equal(g.highRent,20000)
   p.cash=0
   Object.assign(t,{owner:0,level:1,costs:[600,300]})
-  assert.equal(g.worth(p),12600)
+  assert.equal(g.worth(p),900)
   script(g)
-  await g.charge(p,6300)
+  await g.charge(p,450)
   assert.equal(p.cash,0)
   assert.equal(t.owner,-1)
   assert.equal(p.out,false)
   p.pos=39;p.from=38
   await g.move(p,[1,0])
-  assert.equal(p.cash,91000)
+  assert.equal(p.cash,140000)
 })
 
 test('rent timing and synchronized dismissal are limited to the current participants', async () => {
@@ -1356,7 +1376,7 @@ test('Zurich at the ceiling offers no upgrade and charges no building cost',asyn
   g.round=31;g.final=24;g.baseRent=300
   for(const x of g.group(t))x.owner=0
   t.level=3;p.cash=500000
-  assert.equal(g.cost(t),240000)
+  assert.equal(g.cost(t),2000)
   assert.equal(g.rent(t),9000000)
   assert.equal(g.rent(t,1,0,4),9000000)
   assert.equal(g.score(p,[39]),0)
@@ -1371,7 +1391,7 @@ test('Zurich at the ceiling offers no upgrade and charges no building cost',asyn
   g.final=0;g.duelRound=0
   assert.equal(g.raise,null)
   g.round=21;g.duelRound=24
-  assert.equal(g.raise,3)
+  assert.equal(g.raise,2)
   g.final=24;g.round=30
   assert.equal(g.raise,1)
 })
@@ -1433,9 +1453,9 @@ test('coup quotes twice current replacement cost for land and each standing floo
     t.owner=q.i
     t.costs=[t.price]
     g.round=g.std?19:23
-    if(!g.std)assert.equal(g.coupPrice(t),192000)
+    if(!g.std)assert.equal(g.coupPrice(t),2000)
     t.level=2;t.costs.push(2000,3000)
-    const due=g.std?2*(t.price+2000+3000)*1.2:384000
+    const due=g.std?2*(t.price+2000+3000)*1.2:4000
     assert.equal(g.coupPrice(t),due)
     p.items=['coup','free']
     p.cash=due-1
@@ -1898,7 +1918,7 @@ test('Shanghai dawn grows each title once, free layers are worth zero and growth
   g.final=1
   for(const day of [1,2,3,4,5,8,12,16,20,24]){
     g.round=day
-    const dawn=g.cityDawn(day===1)
+    const dawn=g.showdownDawn(day===1)
     if(day%4===0 && day<=20){
       assert.deepEqual(g.phase.roots,[lot.i])
       assert.ok(g.phase.end-g.phase.start<=2500)
@@ -1916,11 +1936,11 @@ test('Shanghai dawn grows each title once, free layers are worth zero and growth
   g.show=async()=>{}
   await g.demolish(lot)
   g.round=28
-  await g.cityDawn(false)
+  await g.showdownDawn(false)
   assert.equal(lot.building,type)
   while(lot.level)await g.demolish(lot)
   g.round=32
-  await g.cityDawn(false)
+  await g.showdownDawn(false)
   assert.ok(lot.level===1&&!lot.rubble)
   p.cash=0
   await g.charge(p,4000,g.players[1])
@@ -1957,28 +1977,63 @@ test('Shanghai rent insolvency bypasses sales, transfers titles, cancels debt, a
   const g=game('std',2)
   g.final=g.round=69
   g.show=async()=>{}
-  await g.cityDawn(true)
+  await g.showdownDawn(true)
   assert.equal(g.mult,20)
 })
 
-test('Shanghai showdown stops bank awards, interest, cash tiles and news gifts but keeps draws',async()=>{
+test('Shanghai showdown pays bank, interest, cash tiles and gifts at the current price index',async()=>{
   const g=game(),p=g.players[0]
-  g.round=g.final=69
-  const bank=g.lots.find(t=>t.type==='bank')
-  assert.equal(g.bankAward,0)
-  assert.equal(g.routeFunds(p,[bank.i]).interest,0)
-  g.show=async()=>{}
-  for(const t of g.lots.filter(t=>t.type.startsWith('cash')||t.type==='bank')){
-    p.pos=t.i
-    const cash=p.cash
-    await g.land(p,1)
-    assert.equal(p.cash,cash)
+  g.final=69
+  let gift
+  g.show=async(kind,text,ms,h,d)=>{
+    if(kind==='news'&&text.startsWith('全城发红包'))gift=g.players.map(x=>x.cash)
+    return d?.auto
   }
-  for(let i=0;i<30;i++){
-    const total=()=>g.players.reduce((sum,x)=>sum+x.cash,0),before=total()
-    await g.news()
-    assert.ok(total()<=before)
+  for(const day of [69,73]){
+    g.round=day
+    const index=day===69?4:5
+    assert.equal(g.mult,day===69?7.5:10)
+    Object.assign(p,{pos:10,from:9,cash:100000})
+    assert.equal(g.routeFunds(p,[11,12]).reward,3000*index)
+    assert.equal(g.routeFunds(p,[11,12]).interest,0)
+    assert.equal(g.routeFunds(p,[11]).interest,1500*index)
+    await g.move(p,[1,0])
+    assert.equal(p.cash,100000+4500*index)
+    for(const t of g.lots.filter(t=>t.type.startsWith('cash'))){
+      p.pos=t.i
+      const before=p.cash
+      await g.land(p,1)
+      assert.equal(p.cash-before,Number(t.type.slice(4))*index)
+    }
+    gift=null
+    for(let i=0;i<60&&!gift;i++)await g.news()
+    assert.ok(gift)
+    assert.deepEqual(g.players.map(x=>x.cash),gift.map(c=>c+1000*index))
   }
   await g.drawCards(p,1,'机会')
   checkCards(g)
+})
+
+test('Fast showdown grows free hotels, transfers insolvent titles and uncaps the final pair',async()=>{
+  const g=game('fast',3),[p,q]=g.players
+  const land=g.lots.find(t=>t.type==='prop'),rail=g.lots.find(t=>t.type==='rail')
+  for(const t of [land,rail])Object.assign(t,{owner:p.i,costs:[t.price]})
+  g.final=1
+  g.baseRent=2
+  g.show=async()=>{}
+  for(const day of [1,8,10,15,16,32,48,64,80]){
+    g.round=day
+    await g.showdownDawn(day===1)
+    assert.equal(land.level,Math.min(4,Math.floor(day/16)))
+    assert.equal(rail.level,0)
+    assert.equal(g.recovery(p),(g.price(land)+g.price(rail))/2)
+    if(day<=10)assert.equal(g.mult,day===1?3:day===8?10:15)
+  }
+  await g.charge(p,p.cash+g.recovery(p)+1,q,land.i)
+  assert.ok(p.out)
+  assert.equal(land.owner,q.i)
+  assert.equal(land.level,4)
+  assert.equal(g.mult,161.5)
+  g.round++
+  assert.equal(g.mult,163)
 })
