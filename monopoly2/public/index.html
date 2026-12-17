@@ -213,7 +213,9 @@ button.flip:not(:disabled):hover { transform: translateY(-10px); }
 #roles button:disabled { opacity: 0.25; filter: grayscale(1); }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
 .modes button { border-radius: 12px; padding: 12px 14px; text-align: left; box-shadow: inset 0 0 0 2px #0b102066; display: grid; grid-template-columns: 1fr auto; align-items: center; }
-.modes b { font: 700 22px/1.2 var(--disp); }
+.modes b { font: 700 22px/1.2 var(--disp); white-space:nowrap; }
+.modes button { min-width:0;grid-template-columns:max-content minmax(0,1fr); }
+.modes button svg { max-width:100%;justify-self:end; }
 .modes small { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; margin-top: 4px; }
 .modes svg { width: 58px; height: 30px; fill: currentColor; }
 .modes .chosen { background: var(--ink); color: var(--moon); box-shadow: none; }
@@ -658,6 +660,7 @@ body.cinema #btns:empty {min-height:0}
         const g = $('gSlab')
         $('traffic').replaceChildren()
         g.innerHTML = ''
+        if(M.frontage)return cityTerrain(g)
         const R = R0,
           y = CY,
           h = 26,
@@ -740,7 +743,7 @@ body.cinema #btns:empty {min-height:0}
           },
           g,
         )
-        if (M !== MODES.fast) { city(g); cityOverlay(g); return }
+        if (M !== MODES.fast) { city(g); return }
         // 中央街区：道路 + 暗楼地块
         for (let a = 0; a < 3; a++)
           for (let b = 0; b < 3; b++) {
@@ -1112,21 +1115,9 @@ body.cinema #btns:empty {min-height:0}
         }
       }
       let ORDER = []
-      function cityOverlay(g) {
-        const art=globalThis[M.scenery]
-        if(!art)return
-        for(const part of ['ground','front']){
-          const host=S('g',{'pointer-events':'none','data-m':M.m,'data-cy':CY,'data-r0':R0,
-            'data-cells':JSON.stringify(M.cells),'data-zones':JSON.stringify(M.zones)},g)
-          art[part](host)
-        }
-        for(const spot of M.spots.filter(s=>s.tile==null).sort((a,b)=>a.order-b.order)){
-          const mark=S('g',{'pointer-events':'none',transform:'translate('+((spot.x-spot.y)*HW)+' '+((spot.x+spot.y)*HH)+') scale('+(spot.scale||1)+')'},g)
-          drawCityMark(mark,spot.name)
-        }
-      }
       function drawBoard() {
         slab()
+        updateBeacon(snapshot?.forecast,true)
         ;['gLots', 'gBld', 'headingTrail', 'gLab', 'gFx', 'gTok'].forEach((k) => ($(k).innerHTML = ''))
         lots = []
         for (const i of ORDER) {
@@ -1207,7 +1198,7 @@ body.cinema #btns:empty {min-height:0}
         o.l.setAttribute('fill', own ? mix(c, '#0b1020', 0.42) : '#141c33')
         o.r.setAttribute('fill', own ? mix(c, '#0b1020', 0.27) : '#10172b')
         o.n.setAttribute('class', 'piece' + (t.price && !own ? ' free' : ''))
-        o.n1.textContent = M.shortNames ? (M.shortNames[t.name]||[...t.name].slice(0,4).join(''))+(t.building?(t.building==='大饭店'?'·饭':'·商')+t.level:t.type==='big'?'·大':'') : t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?'·大':'')
+        o.n1.textContent = M.shortNames ? (placeName(i)||M.shortNames[t.name]||t.name)+(t.building?(t.building==='大饭店'?'·饭':'·商')+t.level:t.type==='big'?'·大':'') : t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?'·大':'')
         o.n2.textContent = t.type==='bank' ? '经过领 '+money(snapshot?.bankAward||3000) : own
           ? (t.building==='商业中心'?'底租 ':'租 ') + (t.type === 'util' ? '骰×' + utilMult(t) : rent(t).toLocaleString())
           : t.price
@@ -1234,9 +1225,9 @@ body.cinema #btns:empty {min-height:0}
           drawDistrict(o.b,t,mode,null,flag)
         } else if(t.type==='dock')o.b.innerHTML=globalThis[M.scenery].dock()
         else special(o.b, t)
-        if(M.art && !t.level && !t.rubble) {
+        if(M.art && !t.price) {
           const spot=M.spots.find(s=>s.tile===i)
-          const key=spot?.name || (t.price && !M.spots.some(s=>s.name===t.name)?t.name:null)
+          const key=spot?.name
           if(key && t.type!=='bank'){
             const mark=S('g',{transform:'translate(0 -9) scale('+(spot?.scale||.52)+')','pointer-events':'none'},o.b)
             drawCityMark(mark,key)
@@ -2952,6 +2943,7 @@ body.cinema #btns:empty {min-height:0}
           tokens()
           size()
         } else place()
+        updateBeacon(m.forecast)
 
         $('scene').replaceChildren()
         document.body.classList.toggle('cinema',!!h.scene)

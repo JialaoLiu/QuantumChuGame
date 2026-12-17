@@ -104,7 +104,7 @@ for (const mode of ['fast', 'std']) {
     p.items = ['monster']
     script(g, 'monster', t.i)
     await g.roll(p)
-    assert.deepEqual([t.owner, t.level, t.costs.length], [1, 0, 1])
+    assert.deepEqual([t.owner, t.level, t.costs.length], [-1, 0, 0])
   })
   test(mode + ' alliance, reaction, cash and movement cards', async () => {
     const g = game(mode),
@@ -1152,12 +1152,12 @@ test('random ledger reconciles each charge, investment, issue, transfer and card
       for(const x of g.lots){
         const k=x.i, count=x.costs.length
         if(x.owner!==owners[k]){
-          if(x.owner<0)assert.equal(h.scene,'sell')
+          if(x.owner<0)assert.ok(['sell','monster'].includes(h.scene)||['水怪','沙尘暴'].includes(h.weather))
           else if(owners[k]>=0)assert.ok(['coup','inherit'].includes(h.scene))
           owners[k]=x.owner
         }
         if(count>depth[k]){assert.equal(count,depth[k]+1);balance-=x.costs.at(-1)}
-        if(count<depth[k])assert.ok(['sell','monster'].includes(h.scene)||text.includes('被拆掉一层'))
+        if(count<depth[k])assert.ok(['sell','monster'].includes(h.scene)||h.weather||text.includes('被拆掉一层'))
         depth[k]=count
         assert.equal(count,x.owner<0?0:1+x.level)
       }
@@ -2284,5 +2284,68 @@ test('city boards share bank payments, opening presets, route previews and landm
         assert.ok(g.approach(p,true).every(path=>path[0]===from))
       }
     }
+  }
+})
+
+test('city warning and spent event survive reload, including skipped days and a shared deed', async () => {
+  const {checkpoint,restoreGame}=await import('../saves.js')
+  for(const mode of ['dubai','venice','std']){
+    let g=game(mode)
+    g.show=async()=>{}
+    g.nextEvent=23
+    g.round=22
+    await g.cityDawn()
+    assert.equal(g.forecast,null)
+    const t=g.lots.find(t=>t.type==='big'&&g.lot(t.i)===t)
+    Object.assign(t,{owner:2,level:2,building:'大饭店',costs:[t.price,2000,3000]})
+    g.players[2].debt=1200
+    g.round++
+    await g.cityDawn()
+    assert.equal(g.forecast.day,24)
+    const reload=()=>{
+      const saved=checkpoint(g)
+      g=game(mode)
+      restoreGame(g,saved)
+      g.show=async()=>{}
+    }
+    reload()
+    assert.equal(g.forecast.street,mode==='dubai'?t.name:null)
+    g.round++
+    await g.cityDawn()
+    reload()
+    const land=g.lot(t.i)
+    assert.equal(g.players[2].debt,1200)
+    if(mode==='std'){
+      assert.equal(land.level,1)
+      assert.equal(land.owner,2)
+      assert.ok(g.nextEvent>=46&&g.nextEvent<=52)
+    }else{
+      assert.equal(g.nextEvent,0)
+      for(const row of g.snapshot().lots.filter(row=>row[6]===t.i))
+        assert.deepEqual(row.slice(0,4),[-1,0,0,t.price])
+      const cash=g.players[0].cash
+      g.choose=async()=>1
+      await g.property(g.players[0],land,1)
+      assert.equal(g.players[0].cash,cash-t.price)
+      Object.assign(land,{level:1,building:'商业中心',costs:[t.price,2000]})
+      while(g.round++<91)await g.cityDawn()
+      assert.equal(land.owner,0)
+      assert.equal(land.level,1)
+    }
+  }
+})
+
+test('city frontage labels are distinct and fit without clipping', () => {
+  for (const m of [MODES.dubai, MODES.venice]) {
+    const labels = []
+    m.data.forEach(([type], i) => {
+      if (!['prop', 'big'].includes(type)) return
+      const name = m.frontage[i]
+      assert.ok(name)
+      const label = m.shortNames[name] || name
+      assert.ok([...label].length <= 5, label)
+      labels.push(label)
+    })
+    assert.equal(new Set(labels).size, labels.length)
   }
 })

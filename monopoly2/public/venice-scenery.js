@@ -78,8 +78,8 @@
     return '<g class="v-gondola v-boat" data-venice-gondola="boat" data-bow-x="' + (o.flip ? -21 : 21) + '" data-bow-y="-16" data-rider-x="0" data-rider-y="-7">' + body + '</g>'
   }
   // straight-edged little water basin (hexagon aligned with the grid, no oval dock base)
-  const BASIN_OUT = 'M-25 -3 -9 -12 24 -5 29 2 12 11 -21 4'
-  const BASIN_IN = 'M-22 -3 -8 -9 21 -4 25 1.5 11 8 -19 3'
+  const BASIN_OUT = '-25 -3 -9 -12 24 -5 29 2 12 11 -21 4'
+  const BASIN_IN = '-22 -3 -8 -9 21 -4 25 1.5 11 8 -19 3'
   function dockPiles(opts) {
     const o = opts || {}
     let s = ''

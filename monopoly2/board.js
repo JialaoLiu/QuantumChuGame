@@ -161,5 +161,5 @@ for (const [key,config] of Object.entries(MAPS)) {
   MODES[key]={name:config.name,minutes:config.minutes,data,cells,root,links,next,streets,zones,
     m:city.grid,cash:MODES.std.cash,round:1,pay:0,start:city.start,facilities:city.facilities,
     landmarks:{...MODES.std.landmarks,sites},text:config.text,
-    art:config.landmarks,scenery:config.scenery,shortNames:city.shortNames,spots:city.spots}
+    art:config.landmarks,scenery:config.scenery,shortNames:city.shortNames,spots:city.spots,frontage:city.frontage}
 }

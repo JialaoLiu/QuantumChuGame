@@ -5,7 +5,7 @@ import { bag } from './game.js'
 
 const cards = [...bag].sort().join(',')
 const fields = ['matchId','round','turn','turnOrder','boom','final','baseRent','pairDay','duelRound',
-  'eliminations','players','lots','pile','discard','shuffles','log']
+  'nextEvent','forecast','eliminations','players','lots','pile','discard','shuffles','log']
 const validName = /^[\w-]{1,24}$/
 
 // Only capture settled boundaries. Never serialize timers, sockets or a pending shop.

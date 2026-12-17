@@ -308,7 +308,7 @@ export class Game {
   snapshot() {
     return {
       mode: this.mode,
-      landmarks:this.m.landmarks,
+      forecast:this.forecast, landmarks:this.m.landmarks,
       remaining:this.pile.length, discards:this.discard.map(k=>items[k]), shuffles:this.shuffles,
       pairDay:this.pairDay,growthEvery:this.growthEvery,rentEvery:this.rentEvery,raiseText:this.raiseText,
       matchId: this.matchId,
@@ -800,14 +800,56 @@ export class Game {
       .filter((t) => t.owner >= 0 && t.level && (!p || t.owner !== p.i))
       .sort((a, b) => this.rent(b) - this.rent(a))[0]
   }
-  async demolish(t) {
+  async cityDawn() {
+    if(this.nextEvent===0)return
+    const eligible=this.lots.filter(t=>t.owner>=0&&t.level>0)
+    const alert=this.forecast
+    this.forecast=null
+    if(alert?.day===this.round){
+      const pool=alert.street?eligible.filter(t=>t.name===alert.street):eligible
+      if(pool.length){
+        const t=sample(pool)
+        if(this.mode==='std'){
+          this.nextEvent=this.round+25+randomInt(-3,4)
+          await this.demolish(t,alert.event)
+        }else{
+          this.nextEvent=0
+          await this.clearDeed(t,alert.event)
+        }
+        return
+      }
+    }
+    this.nextEvent??=randomInt(20,31)
+    if(this.round<this.nextEvent-1||!eligible.length)return
+    const street=this.mode==='dubai'?sample(eligible).name:null
+    const event=this.mode==='dubai'?'沙尘暴':this.mode==='venice'?'水怪':'红色激光'
+    this.forecast={day:this.round+1,street,event}
+    await this.show('news',street?'明天沙尘暴经过'+street:event==='水怪'?'水面冒泡了，明天水怪出没':'东方明珠闪红光，明天发射激光',1650)
+  }
+  async clearDeed(t,weather) {
+    const {owner,level:floors,i:zoom}=t
+    const lost=t.costs.reduce((a,b)=>a+b,0)
+    Object.assign(t,{level:0,owner:-1,costs:[],rubble:true,building:null})
+    this.trackLandmarks()
+    const title=(weather||'怪兽')+' · '+this.players[owner].name+' 失去了'+t.name+'（第'+(zoom+1)+'格）'
+    await this.show('result',title,weather?2750:3000,{
+      scene:weather?'demolish':'monster',weather,zoom,owner,floors,lost,title,note:'地契作废 · 空地待售',
+    })
+  }
+  async demolish(t,weather) {
     if (!t) return this.show('result', '没有可以拆除的楼')
-    t.costs.pop()
+    const lost=t.costs.pop()
     t.level--
     this.trackLandmarks()
     if (!t.level) {
       t.building = null
       t.rubble = true
+    }
+    if(weather){
+      const title=weather+' · '+this.players[t.owner].name+' 的'+t.name
+      return this.show('result',title+' 损失一层',2700,{
+        scene:'demolish',weather,zoom:t.i,owner:t.owner,title,note:'掉一层 · 地仍归原主',lost,
+      })
     }
     const brief=this.io.bot?.(this.turn) && this.io.bot?.(t.owner)
     await this.show('result', t.name + ' 被拆掉一层', brief?1500:2000, {
@@ -973,7 +1015,7 @@ export class Game {
       return resume()
     } else if (k === 'monster') {
       const id = await this.choose(
-        '怪兽 · 拆光建筑',
+        '怪兽 · 拆光建筑，地块归公',
         [...buildings.map((t) => [label(t) + ' · ' + this.players[t.owner].name, t.i]), ['取消', -1]],
         (threat || buildings[0]).i,
         {until:deadline, trustee:-1},
@@ -983,18 +1025,7 @@ export class Game {
       if (id >= 0) {
         const t = this.lots[id]
         this.spend(p, k)
-        const floors = t.level
-        t.level = 0
-        t.building = null
-        t.rubble = true
-        t.costs.length = 1
-        this.trackLandmarks()
-        await this.show('result', '怪兽夷平了' + label(t), 3000, {
-          scene: 'monster',
-          zoom: id,
-          floors,
-          owner: t.owner,
-        })
+        await this.clearDeed(t)
       }
     } else if (k !== 'roll') {
       let q = p
@@ -1652,6 +1683,7 @@ export class Game {
         if(winners)break
         if (begin) this.final=this.round
         if(this.final)await this.showdownDawn(begin)
+        if(this.std)await this.cityDawn()
       }
     }
     if (this.closed) return

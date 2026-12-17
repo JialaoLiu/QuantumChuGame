@@ -331,7 +331,7 @@ function changingLot(h,g,prev){
   const tag=fxGroup(g)
   fxText(tag,L[h.zoom].name,18,'#fff6e1',13)
   const caption=fxText(tag,'',35,'#ffdf79',12)
-  const label=row=>row[0]<0?'空地':(row[1]?row[1]+'级':'地皮')+' · '+(row[5]==='商业中心'?'底租':'租金')+money(row[2])
+  const label=row=>row[0]<0?'待售 '+money(current[3]):(row[1]?row[1]+'级':'地皮')+' · '+(row[5]==='商业中心'?'底租':'租金')+money(row[2])
   const split=h.scene==='monster'?.42:h.scene==='coup'?.65:.51
   return u=>{
     const next=label(u<split?old:current)
@@ -412,7 +412,9 @@ function propertyScene(h, g, prev) {
   if (original.owner >= 0) building(prop, original)
   const base = fxGroup(g)
   if (t.owner >= 0) building(base, t)
+  else if(t.rubble)groundLot(base,t,null,flag)
   const motion=h.scene==='monster'?collapseMotion(g,prop,base,original):h.scene!=='coup'&&floorMotion(g,prop,base,h.scene==='build',!t.level)
+  if(h.weather)return weatherEffect(g,h,motion,prop)
   if(h.scene==='build'||h.scene==='demolish')return motion
   if (h.scene === 'sell') {
     const rub = fxText(g, '+' + money(h.refund), -87, '#97ffc4', 19)
@@ -489,7 +491,7 @@ function playScene(h, prev) {
           : policeScene(h, layer)
   const property=['sell','coup','monster','demolish','build'].includes(h.scene)
   const change=property&&changingLot(h,layer,prev)
-  const short=h.scene==='demolish'&&!h.brief&&my!==turn&&my!==h.owner
+  const short=!h.weather&&h.scene==='demolish'&&!h.brief&&my!==turn&&my!==h.owner
   const start = { ...cam }
   function frame() {
     if (snapshot?.phase !== h) return
@@ -509,6 +511,7 @@ function playScene(h, prev) {
       const leave=smooth(span(u,short?.74:.82,short?.875:1))
       const weight=enter*(1-leave)
       const focus={x:origin.x+x,y:origin.y-39+(innerHeight-top-bottom)/(2*zoom),w:innerWidth/zoom,h:innerHeight/zoom}
+      if(h.weather==='红色激光')laserView(focus,origin,u,top,bottom)
       for(const key in cam)cam[key]=aim[key]=mixAt(start[key],focus[key],weight)
     }
     view()
@@ -633,6 +636,7 @@ function drawCityMark(group,name){
 }
 const cityStyles=[3,4,8,12,13,14,19,20,21,22,29,30,31,32,33,36,39,40,41,43,44,45,46,48,49,52,53,54,57,61,62,63,65,66,67,69,70,71,72,73,74,75,78,79,81,82]
 function drawDistrict(g,t,mode,color,flag){
+  if(MODES[mode]?.frontage && (t.type==="prop"||t.type==="big"))return townHouse(g,t,color,flag)
   if(!t.level && (t.type==='prop'||t.type==='big'))return groundLot(g,t,color,flag)
   const n=t.level, fast=mode==='fast'
   const key=MODES[mode]?.art||t.type==='airport'||t.name.includes('机场')?null:fast?({1:'bkk',27:'par',11:'tyo'})[t.i]:({6:'bank',7:'clock',35:'tea',77:'pearl',55:'mall',56:'annex'})[t.i]
@@ -646,7 +650,7 @@ function drawDistrict(g,t,mode,color,flag){
   const l=(d,c=I,w=2)=>svg+='<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="none"/>'
   const o=(x,y,a,b,c)=>svg+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="'+c+'"/>'
   const blink=(x,y,c=G)=>{if(top)svg+='<circle cx="'+x+'" cy="'+y+'" r="3" fill="'+c+'"><animate attributeName="opacity" values="1;.2;1" dur="2.6s" repeatCount="indefinite"/></circle>'}
-  const arch=(x,y,w,h,c)=>p('M'+(x-w)+' '+y+'v-'+(h-w)+'a'+w+' '+w+' 0 0 1 '+w*2+' 0V'+y+'Z',c)
+  const arch=(x,y,w,h,c)=>p('M'+(x-w)+' '+y+'v'+(w-h)+'a'+w+' '+w+' 0 0 1 '+w*2+' 0V'+y+'Z',c)
   function windows(x,y,count,dx,w,h,c){for(let i=0;i<count;i++)r(x+i*dx,y,w,h,c)}
   function eaves(y,w,c){
     p('M-'+w+' '+y+'q'+w+' 5 '+w+' -13q'+w+' 18 '+w+' 13l-6 8H-'+(w-6)+'Z',c)

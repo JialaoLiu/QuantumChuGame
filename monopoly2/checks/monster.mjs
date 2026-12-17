@@ -36,7 +36,7 @@ try {
           n1.textContent,n2.textContent,stop || (!b.style.opacity && !n.style.opacity && !$('scene').childElementCount)]
       })
     },animating)
-    const empty = [0,null,1,4000,true,true,'东园·大','租 4,000',true]
+    const empty = [0,null,-1,0,true,false,'东园·大','$8,000',true]
     assert.deepEqual(rows,[empty,empty])
   }
   await check(true)

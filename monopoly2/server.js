@@ -23,7 +23,7 @@ if (!Number.isFinite(rate) || rate < 1 || rate > 100) throw new Error('Invalid t
 const maps = Object.fromEntries(
   Object.entries(MODES).map(([k, m]) => [
     k,
-    { name: MAPS[k]?.name??m.name, spots:m.spots, zones:m.zones, shortNames:m.shortNames, art:m.art, scenery:m.scenery, data: m.data, cells: m.cells, m: m.m, pay: m.pay, links: m.data.map((_, i) => m.next(i)) },
+    { name: MAPS[k]?.name??m.name, frontage:m.frontage,spots:m.spots, zones:m.zones, shortNames:m.shortNames, art:m.art, scenery:m.scenery, data: m.data, cells: m.cells, m: m.m, pay: m.pay, links: m.data.map((_, i) => m.next(i)) },
   ]),
 )
 const artwork = Object.keys(MAPS).filter(k=>MAPS[k].scenery)
@@ -37,7 +37,7 @@ const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8
   .replace('/* PLAY_STYLE */', () => readFileSync(new URL('./public/play.css', import.meta.url), 'utf8'))
   .replace('/* LOUNGE */', () => readFileSync(new URL('./public/lounge.js', import.meta.url), 'utf8'))
   .replace('/* PLAY_UI */', () => readFileSync(new URL('./public/play.js', import.meta.url), 'utf8'))
-  .replace('/* CITY_ART */',()=>artwork)
+  .replace('/* CITY_ART */',()=>artwork+'\n;\n'+readFileSync(new URL('./public/places.js',import.meta.url),'utf8'))
   .replace('/* BOARD_SCENES */', () => readFileSync(new URL('./public/scenes.js', import.meta.url), 'utf8'))
 const rooms = new Map()
 const LOOKS = 8,
