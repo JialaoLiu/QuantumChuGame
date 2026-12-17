@@ -113,6 +113,23 @@ function cashChange(p, delta) {
   void d.offsetWidth
   d.classList.add('go')
 }
+function landmarkNotice(m,prev){
+  const rule=m.landmarks
+  if(!rule || m.phase.kind==='end')return
+  const notes=[]
+  for(const i of m.turnOrder){
+    const p=m.players[i],before=prev?.players[i]
+    if(p.out)continue
+    const count=p.landmarkIds.length, name=p.name+' 地标 '+count+'/'+rule.required
+    if(p.heldSince!=null){
+      if(before?.heldSince!==p.heldSince || prev?.round!==m.round){
+        notes.unshift(name+'，守 '+(rule.days+p.heldSince-m.round)+' 天获胜')
+      }
+    }else if(before?.heldSince!=null)notes.push(name+'，守卫中断')
+    else if(count===rule.required-1 && before?.landmarkIds?.length!==count)notes.push(name+'，还差一块')
+  }
+  if(notes.length)statusText(notes.join(' · '),3800)
+}
 function explain(p) {
   const strip = $('inspect')
   strip.replaceChildren()
@@ -122,12 +139,28 @@ function explain(p) {
   const timing=document.createElement('div')
   timing.textContent='房租 ×'+snapshot.mult+' · '+rentTiming(snapshot)+(p.treaties.length?' · 同盟 '+p.treaties.join('、'):'')
   strip.append(timing)
+  const rule=snapshot.landmarks
+  if(rule){
+    const group=document.createElement('section')
+    group.className='landList'
+    const line=document.createElement('strong')
+    line.textContent='地标 '+p.landmarkIds.length+'/'+rule.required+' · '+rule.level+'级起算 · '+(p.heldSince==null?'守满 '+rule.days+' 天获胜':'再守 '+(p.heldSince+rule.days-snapshot.round)+' 天获胜')
+    group.append(line)
+    for(const [id,name] of Object.entries(rule.sites)){
+      const [owner,level]=snapshot.lots[id]
+      const item=document.createElement('span')
+      item.className=owner===p.i?(level>=rule.level?'met':'mine'):''
+      item.textContent=name+' · '+(owner===p.i?(level?level+'级':'空地'):'未拥有')
+      group.append(item)
+    }
+    strip.append(group)
+  }
   if(p.slow||p.slowGuard){
     const state=document.createElement('div')
     state.textContent=p.slow?'乌龟限行还剩 '+p.slow+' 天':'乌龟冷却还剩 '+p.slowGuard+' 天'
     strip.append(state)
   }
-  if (M === MODES.std) {
+  if (M !== MODES.fast) {
     const track = document.createElement('div')
     track.textContent = '钱 '+money(p.cash)+' · 待还 '+money(p.debt)+ ' · 经过银行领 ' + money(snapshot.bankAward)
     strip.append(track)
@@ -245,11 +278,10 @@ function hands(prev, h) {
 function updateClock() {
   if (!snapshot?.phase || !playing || !$('clock')) return
   const m=snapshot, remaining=m.duelRound?m.duelRound-m.round:Infinity
-  $('clock').textContent=m.duel?'决战 · 房租 ×'+m.mult+(m.raise==null?' 已封顶':''):m.duelRound?'离决战 '+remaining+' 天':'不限'
+  $('clock').textContent=m.duel?m.raiseText:m.duelRound?'离决战 '+remaining+' 天':'不限'
   $('round').classList.toggle('pairDay',!!m.pairDay)
   if(m.duel){
     $('round').firstChild.textContent='第 '+m.round+' 天'
-    $('clock').textContent='房租 ×'+m.mult+(m.pairDay?' 明天 ×'+m.nextMult:'')
   }
   $('clock').classList.toggle('urgent', remaining<=3)
   if (!warned && remaining<=3 && remaining>0 && m.phase.kind!=='end') {
@@ -291,7 +323,9 @@ function arrangeLabels() {
     const { x, y } = P[i],
       height = o.n2.textContent ? 31 : 17
     const w=Math.max(o.n1.getComputedTextLength(),o.n2.getComputedTextLength())+3
-    const box = { x:x-w/2, y:y+1, w, h:height }
+    const pad=o.crown?19:0
+    if(o.crown)o.crown.setAttribute('transform','translate('+(-w/2-9)+' 9)')
+    const box = { x:x-w/2-pad, y:y+1, w:w+pad, h:height }
     const offsets = [
       [0, 0],
       [0, 9],
@@ -331,19 +365,20 @@ function arrangeLabels() {
 const rentTiming=s=>s.duel?'还有 '+(s.growthEvery-s.duel%s.growthEvery)+' 天长楼':'决战前租金固定'
 function routeInfo(t, path, funds) {
   if(t.type==='bank')return '银行 +'+money(funds.reward)+'，利息 '+money(funds.interest)
-  if(t.type.startsWith('cash'))return '现金 +'+money(t.type==='cash5000'?snapshot.cashTile:10000*indexValue())
+  if(t.type.startsWith('cash'))return '现金 +'+money(snapshot.cashTile)
   if (!t.price) return t.name
   if (t.owner === my) return '自己的地'
   if (t.owner < 0) return funds.balance >= t.price
     ? '可买 '+money(t.price)+'，余 '+money(funds.balance-t.price)
     : '不足 '+money(t.price)
   if (pl[my].allies.includes(pl[t.owner].name)) return '免租'
-  const due=t.type==='util'?utilMult(t)*path.length:rent(t)
+  const raw=t.type==='util'?utilMult(t)*path.length:rent(t)
+  const due=Math.min(raw,funds.rentLimit??Infinity)
   if(t.building==='大饭店')return '付 '+money(due)+' · 停1天'
-  if(t.building==='商业中心')return '付 '+money(due)+'～'+money(3*due)
+  if(t.building==='商业中心' && due===raw && funds.rentLimit!==raw)return '付 '+money(due)+'～'+money(Math.min(3*raw,funds.rentLimit??Infinity))
   return '付租 '+money(due)
 }
-const routeColors = ['#65c2ff', '#ffab57', '#64e4c1', '#deb0ff', '#ff91ad']
+const routeColors = ['#65c2ff', '#ffab57', '#64e4c1', '#deb0ff', '#ff91ad','#f2d562','#85def4','#fb9477','#c4eb6c','#c5c7ff','#ffbede']
 let guides=[]
 function alignGuides(){
   const step=192
@@ -473,7 +508,7 @@ function openRemote(h,reply){
     line.setAttribute('points',[start,...r.path].map(i=>P[i].x+','+P[i].y).join(' '))
     const info=t.type==='tax'?'缴税 '+money(DATA[r.end][2]*snapshot.index):
       t.type==='util' && t.owner>=0 && t.owner!==my && !pl[my].allies.includes(pl[t.owner].name)
-      ? '付租 '+money(utilMult(t)*r.steps):routeInfo(t,r.path,r.funds).replace(/，余 .*/,'')
+      ? '付租 '+money(Math.min(utilMult(t)*r.steps,r.funds.rentLimit??Infinity)):routeInfo(t,r.path,r.funds).replace(/，余 .*/,'')
     const due=t.owner>=0 && t.owner!==my ? info.replace(/^付租? /,'付'+pl[t.owner].name+' ') : info
     const via=r.salary?'过起点 +'+money(r.salary):r.funds.reward && t.type!=='bank'?'过银行 +'+money(r.funds.reward):''
     $('who').textContent=r.steps+' 步 · '+t.name
@@ -522,10 +557,10 @@ function forkUI(h, reply) {
   document.body.classList.toggle('routing', !!h)
   $('btns').classList.toggle('optionsGrid', !!h && h.paths.length>2)
   if (!h) {
-    $('board').unpauseAnimations()
+    for(const layer of $('mapLayers').querySelectorAll('svg'))layer.unpauseAnimations()
     return
   }
-  $('board').pauseAnimations()
+  for(const layer of $('mapLayers').querySelectorAll('svg'))layer.pauseAnimations()
   const at = pl[turn].pos
   const entries = h.paths.map((path,i)=>({path,i,pos:P[path.at(-1)]}))
     .sort((a,b)=>a.pos.x-b.pos.x || a.pos.y-b.pos.y)
@@ -774,10 +809,10 @@ function guideCards(){
     陷害:'坐牢 '+G.stay+' 天。对手可免罪、嫁祸或复仇。选自己立即结束回合，不可解救，同盟保留。',
     政变:'付当天地价和各层重建费合计的两倍，免本次租金，现金不足不能用。'
   }
-  return Object.entries(G.cards).map(([name,[price,weight]],i)=>[name,brief[i],(detail[name]||help[name])+'　全桌 '+weight+' 张 · '+money(name==='免租' && snapshot.mode==='std'?G.freeShanghai:price*snapshot.shopScale)])
+  return Object.entries(G.cards).map(([name,[price,weight]],i)=>[name,brief[i],(detail[name]||help[name])+'　全桌 '+weight+' 张 · '+money(name==='免租' && snapshot.mode!=='fast'?G.freeShanghai:price*snapshot.shopScale)])
 }
 function guidePages(){
-  const std=M===MODES.std,s=snapshot
+  const std=M!==MODES.fast,s=snapshot
   const tiles={bank:['银行','经过领 '+money(s.bankAward),'停下另加现金一成，最多 '+money(G.interest*s.index)+'。出生、换位不领。'],
     start:['起点','经过领 '+money(s.bonus),'停下也领，出生不发。'],
     minigame:['机会','当场翻牌结算',std?Object.entries(G.shanghaiEvents).map(([name,pct])=>name+' '+pct+'%').join('，')+'。抽卡可留一张道具卡。':'可能得钱、付罚款、拆楼或补贴末位。'],
@@ -786,7 +821,6 @@ function guidePages(){
     gotojail:['进监狱','送到监狱停一天','免罪可挡，也可嫁祸。'],
     hospital:['医院','休息一天','付 '+money(s.index*G.fee)+'，期满自动回路口。住院和坐牢照收租。'],
     cash5000:['现金','领取 '+money(s.cashTile),'停下才领，金额固定。'],
-    cash10000:['现金','领取 '+money(s.index*10000),'停下才领，金额固定。'],
     shop:['商店','随机上架 '+G.stock+' 张','从共用牌堆上架，未售进弃牌堆。满手先选要换的牌，取消不扣钱。'],
     magic:['魔法屋','随机换位','互换位置，不触发经过奖励。'],
     rail:['铁路','多买多收','每多一条铁路，租金翻倍。'],
@@ -795,18 +829,20 @@ function guidePages(){
   tiles.chance=tiles.minigame
   for(const n of [2,3])tiles['card'+n]=['抽卡','抽 '+n+' 张留着用','停下才抽。全桌共用 100 张，每人最多 5 张。牌堆空了才洗回弃牌。']
   const floors=std?G.street:G.quick
-  const buildings=std?[['商业中心','转盘决定租金','各级底租倍数 '+G.mall.slice(1).join('、')+'，转盘再乘 1～3。'],['大饭店','固定租金，停一天','各级倍数 '+G.hotel.slice(1).join('、')+'。只收一次。']]:[]
+  const buildings=std?[['商业中心','转盘决定租金','空地至五级底租为地价 × '+G.mall.join('、')+'，盖楼后再乘转盘 1～3。'],['大饭店','固定租金，停一天','空地至五级为地价 × '+G.hotel.join('、')+'。只收一次。']]:[]
   return [
-    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线托管时，电脑先帮你走，牌给你留着。照常买地盖楼，免费抽卡，不买卡。只有付租会破产时用一张免租。重连自动回座。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'上海没有起点，经过银行领钱。':'经过起点领钱。')],['买地',std?'踩到空地可以买':'地价全局固定',std?'放弃就留空，不拍卖。':'空地按标价购买，盖一层花地价的一半。两项都不随收入涨。放弃后仍是空地。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'同主同街相邻的地合收。':'决战前房租不随天数涨，凑齐同组租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
-    [['抽卡','共用 100 张，手牌最多 5 张','用掉、换掉、没买的和出局者的牌都进弃牌堆。牌堆空了洗回。满手抢牌也要选，超时或托管放弃新牌。点牌堆看弃牌。'],...guideCards(),['拆迁队','拆掉一层楼','这是机会事件，当场拆除租金最高的楼的一层。']],
+    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线托管时，电脑先帮你走，牌给你留着。照常买地盖楼，免费抽卡，不买卡。只有付租会破产时用一张免租。重连自动回座。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'经过或停在银行领钱。':'经过起点领钱。')],['买地',std?'踩到空地可以买':'地价全局固定',std?'放弃就留空，不拍卖。':'空地按标价购买，盖一层花地价的一半。两项都不随收入涨。放弃后仍是空地。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'小地空地收地价 ×'+G.street[0]+'，同主同街相邻的地合收。':'决战前房租不随天数涨，凑齐同组租金翻倍。'],['获胜',std?'守地标或剩一人':'最后没破产的人赢',std?'守住 '+s.landmarks.required+' 块 '+s.landmarks.level+' 级以上地标满 '+s.landmarks.days+' 天也能赢。':'付不起先变卖，仍不足就出局。']],
+    [['抽卡','共用 100 张，手牌最多 5 张','用掉、换掉、没买的和出局者的牌都进弃牌堆。牌堆空了洗回。抢来的牌直接补回抢夺卡的空位。满手抽牌或买牌时，超时或托管放弃新牌。点牌堆看弃牌。'],...guideCards(),['拆迁队','拆掉一层楼','这是机会事件，当场拆除租金最高的楼的一层。']],
     Object.entries(tiles).filter(([k])=>L.some(t=>t.type===k)).map(([k,row])=>[...row,'tile:'+k]),
-    [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),'基础租金 ×'+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'固定地价和建造费')+'退一半，免费层不退钱。超时尽量少损失本金。']],
+    [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),(std?'小地地价 ×':'基础租金 ×')+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'固定地价和建造费')+'退一半，免费层不退钱。超时尽量少损失本金。']],
     [['决战',s.duelRound?'第 '+s.duelRound+' 天开始':'本局不限','每人走一次算一天。进入决战后房租逐步上涨。'],
       ['长楼','每 '+s.growthEvery+' 天免费长一层','有主的可建地免费长楼，免费层变卖不退钱。'+(std?'最高五层，大地首层随机建饭店或商场。':'最高四级酒店。起点和现金格照常发钱。'),'楼',3],
-      ['涨租',!std&&s.players.length<=3?'前三天 ×1.05、1.10、1.15':'前三天 ×1.25、1.5、1.75','第四天起在 1.75 倍上每天加 '+s.rentStep+' 倍，若只剩两人每天再加 '+s.pairStep+' 倍。'],
+      ['涨租','每 5 天加 0.25 倍','决战第 1 至 5 天按平时收租，第 6 天起 1.25 倍，第 11 天起 1.5 倍，之后照此递增。剩两人也一样。'],
+      ['单笔保护','决战每笔最多付 25% 至 50%','家当是现金加买地和盖楼成本。达到在场平均的一半，单笔上限从 25% 起，每 3 天加 5 个百分点，最多 50%。不足一半就付全租。嫁祸看代付人。','收租'],
       ['过户','欠租出局，地归房东','卖光还不够就直接交出现金和地产。'+(std?'贷款不转移。':''),'收租'],
       ['变卖','不够就卖楼卖地','可挑先卖哪处，付不起就出局。'],
       ...(std?[['贷款','决战前可救急','决战期间银行、现金格和新闻红包照常发钱，不再新增贷款。累计上限 '+money(s.creditLimit)+'，每次收租拿四分之一还。']]:[]),
+      ...(s.landmarks?[['地标胜利',s.landmarks.required+' 块达 '+s.landmarks.level+' 级，守 '+s.landmarks.days+' 天','皇冠标的是大地标。平时、决战都算，掉到不足要重新守。点头像查各块等级。','获胜']]:[]),
       ['获胜','剩一人获胜','其他人按出局先后倒排。']]
   ]
 }
@@ -986,7 +1022,8 @@ function chatSize(){
   const inset=parseFloat(getComputedStyle(chatPanel).right)
   const obstacle=dock.height && !document.body.classList.contains('remoteAim') && dock.right>innerWidth-width-inset-4
   let bottom=keyboard?offset+height-4:innerHeight-(small?9:16)
-  if(!keyboard && obstacle)bottom=Math.min(bottom,dock.top-6)
+  if(!keyboard && portrait && $('end').classList.contains('on'))bottom=$('end').querySelector('.panel').getBoundingClientRect().top-8
+  else if(!keyboard && obstacle)bottom=Math.min(bottom,dock.top-6)
   if(!keyboard && portrait && document.body.classList.contains('routing'))bottom=Math.min(bottom,dock.top-10)
   const top=keyboard?offset+4:Math.max(offset+4,$('tools').getBoundingClientRect().bottom+5,portrait?$('tl').getBoundingClientRect().bottom+4:0)
   const size=Math.min(compact?162:typing?334:302,Math.max(112,bottom-top))
@@ -1002,7 +1039,7 @@ function chatSize(){
 for(const target of [window,window.visualViewport])target?.addEventListener('resize',chatSize)
 window.visualViewport?.addEventListener('scroll',chatSize)
 const chatLayout=new ResizeObserver(chatSize)
-for(const id of ['tl','tools','dock','btns','begin','menu'])chatLayout.observe($(id))
+for(const id of ['tl','tools','dock','btns','begin','menu','end'])chatLayout.observe($(id))
 function toggleChat(open){
   chatButton.hidden=open
   chatPanel.hidden=!open
@@ -1274,5 +1311,51 @@ function swapHand(h,actions,reply){
     }
     b.onclick=()=>reply(i)
     actions.append(b)
+  }
+}
+
+// Project server paths onto the isometric board. Never infer a heading from screen motion.
+function showHeadings(h, reversed=false) {
+  const trail=$('headingTrail')
+  trail.replaceChildren()
+  const paths=h.actor===my && h.kind==='ask' && (reversed?h.aboutFace:h.headingRoutes)
+  const tone=reversed?'#ff9a50':'#52f3dc'
+  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI
+  for(const player of pl){
+    const group=player.pointerGroup
+    group.replaceChildren()
+    if(player.out || player.stay || h.rolls || h.scene || h.path || h.kind==='end')continue
+    const active=player.i===my && paths
+    if(player.i===my && !active)continue
+    const origin=P[player.pos]
+    const targets=active?new Set(paths.map(path=>path[0])):player.heading
+    for(const id of targets??[]){
+      const dir=angle(origin,P[id])
+      const base=S('g',{transform:'rotate('+dir+')'},group)
+      S('path',{
+        d:active?'M15 -5H30V-13L49 0 30 13V5H15Z':'M16 -7L30 0 16 7 19 0Z',
+        fill:active?tone:'#f6f5dc',stroke:'#0a1d32','stroke-width':active?4:2.5,
+        'stroke-linejoin':'round',opacity:active?1:.8
+      },base)
+    }
+  }
+  if(!paths)return
+  const edges=new Set()
+  for(const path of paths){
+    let from=pl[my].pos
+    for(const [i,to] of path.entries()){
+      const key=from+'-'+to, a=P[from], b=P[to]
+      from=to
+      if(edges.has(key))continue
+      edges.add(key)
+      const len=Math.hypot(b.x-a.x,b.y-a.y)
+      const segment=S('g',{transform:'translate('+a.x+' '+(a.y-5)+') rotate('+angle(a,b)+')',
+        opacity:1-i*.13,stroke:tone,fill:'none','stroke-linecap':'round'},trail)
+      S('path',{d:'M4 0H'+(len-4),'stroke-width':5,opacity:.45},segment)
+      const tip=S('g',{transform:'translate('+(len*.58)+' 0)'},segment)
+      const arrow=S('path',{d:'M-7 -8L2 0 -7 8 M4 -8L13 0 4 8','stroke-width':4.5,
+        'stroke-linejoin':'round',class:'flowTip'},tip)
+      arrow.style.animationDelay=(-i*.24)+'s'
+    }
   }
 }

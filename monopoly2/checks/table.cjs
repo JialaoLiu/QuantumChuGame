@@ -110,7 +110,7 @@ const seated = (p) => p.waitForFunction(() => snapshot?.phase && !document.body.
     await host.waitForFunction((n) => roster.length === n, Number(people) + i + 1)
   }
   const days = await host.evaluate(()=>roundOptions.map(x=>x[0]))
-  const first=days[1],initial=days[mode==='std'?2:0]
+  const first=days[1],initial=days[0]
   assert.equal(await host.evaluate(() => duelRound), initial)
   await second.evaluate(() => send({ type: 'limit', duelRound: 0 }))
   await host.waitForTimeout(100)

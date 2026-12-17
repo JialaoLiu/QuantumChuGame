@@ -50,12 +50,12 @@ for (const mode of process.argv.slice(3).filter((mode) => mode !== 'compare' && 
           return dec.bot
         }
         await g.run()
-        if (g.alive.length !== 1 || !exit) throw Error('Invalid finish')
+        if (!g.phase.winningSites && (g.alive.length !== 1 || !exit)) throw Error('Invalid finish')
         if (peaks[group]) peaks[group].push(peak)
         if (winners(g).includes(seat)) wins[group]++
         if (group === 'time') {
           times.push(ms)
-          first.push(exit)
+          if(exit!=null)first.push(exit)
         }
       }
     console.log(
@@ -110,7 +110,7 @@ if (process.argv.includes('bank')) {
       if (stop) timed++
       limitedMs += stop ?? ms
       times.push(ms)
-      first.push(exit)
+      if(exit!=null)first.push(exit)
     }
     console.log({
       n, payout, runs, times: stats(times), first: stats(first),
@@ -296,7 +296,7 @@ if (process.argv.includes('duel')) {
         return v
       }
       await g.run()
-      if(g.alive.length!==winners(g).length)throw Error('survivors')
+      if(!g.phase.winningSites && g.alive.length!==winners(g).length)throw Error('survivors')
       all.push({bills,paid,changes,mid:mid?+(winners(g).includes(mid-1)):null,miss:miss.filter(Boolean).length,poor:poor.filter(Boolean).length,ms,first,wait:first==null?null:ms-first,round:g.duel,duel:begin?ms-begin:null,lead:lead==null?null:+(winners(g).includes(lead)),tail:tail==null?null:+(winners(g).includes(tail)),lap,dry,cards:cards.reduce((a,b)=>a+b,0)/n})
     }
     const values=k=>all.map(x=>x[k]).filter(v=>v!=null)
@@ -358,7 +358,7 @@ if (process.argv.includes('survival')) {
         return h.rescue||Math.random()<.9?d.bot:d.options.some(o=>o[1]==='roll')?'roll':d.options[Math.floor(Math.random()*d.options.length)][1]
       }
       await g.run()
-      if(g.alive.length!==winners(g).length)throw Error('unfinished')
+      if(!g.phase.winningSites && g.alive.length!==winners(g).length)throw Error('unfinished')
       row.turns.push(ms)
       row.frac=row.turns.map(t=>Math.round(1000*t/ms)/10)
       row.time=ms;row.first=row.turns[0];row.wait=ms-row.first;row.duel=begin?ms-begin:null
@@ -413,7 +413,7 @@ if (process.argv.includes('compare')) {
         return Math.random()<.9?d.bot:d.options.some(o=>o[1]==='roll')?'roll':d.options[Math.floor(Math.random()*d.options.length)][1]
       }
       await g.run()
-      if(g.alive.length!==winners(g).length||(!first&&winners(g).length===1))throw Error('Bad finish')
+      if(!g.phase.winningSites && (g.alive.length!==winners(g).length||(!first&&winners(g).length===1)))throw Error('Bad finish')
       eliminated+=n-g.alive.length
       if(g.duel)days.push(g.duel)
       if(tail!=null){tails++;if(winners(g).includes(tail))wins++}

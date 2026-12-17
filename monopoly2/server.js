@@ -5,7 +5,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { readFileSync, createReadStream, statSync } from 'node:fs'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game, guideData, showdownRules, choices, defaultLimit, funds } from './game.js'
-import { MODES } from './board.js'
+import { MODES, MAPS } from './board.js'
 
 const port = Number(process.env.PORT || 8080)
 const version=randomUUID()
@@ -23,9 +23,12 @@ if (!Number.isFinite(rate) || rate < 1 || rate > 100) throw new Error('Invalid t
 const maps = Object.fromEntries(
   Object.entries(MODES).map(([k, m]) => [
     k,
-    { data: m.data, cells: m.cells, m: m.m, pay: m.pay, links: m.data.map((_, i) => m.next(i)) },
+    { name: MAPS[k]?.name??m.name, spots:m.spots, zones:m.zones, shortNames:m.shortNames, art:m.art, scenery:m.scenery, data: m.data, cells: m.cells, m: m.m, pay: m.pay, links: m.data.map((_, i) => m.next(i)) },
   ]),
 )
+const artwork = Object.keys(MAPS).filter(k=>MAPS[k].scenery)
+  .flatMap(k=>['landmarks-a','landmarks-b','scenery'].map(part=>
+    readFileSync(new URL('./public/'+k+'-'+part+'.js',import.meta.url),'utf8'))).join('\n;\n')
 const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8')
   .replace('__BUILD_ID__',version)
   .replace('/* FRAME_PROBE */',()=>frameLog?readFileSync(new URL('./public/perf.js',import.meta.url),'utf8'):'')
@@ -34,6 +37,7 @@ const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8
   .replace('/* PLAY_STYLE */', () => readFileSync(new URL('./public/play.css', import.meta.url), 'utf8'))
   .replace('/* LOUNGE */', () => readFileSync(new URL('./public/lounge.js', import.meta.url), 'utf8'))
   .replace('/* PLAY_UI */', () => readFileSync(new URL('./public/play.js', import.meta.url), 'utf8'))
+  .replace('/* CITY_ART */',()=>artwork)
   .replace('/* BOARD_SCENES */', () => readFileSync(new URL('./public/scenes.js', import.meta.url), 'utf8'))
 const rooms = new Map()
 const LOOKS = 8,
@@ -165,14 +169,15 @@ function tally(room) {
   room.game.close()
   room.game = null
 }
-// Estimated full-game minutes, including human decisions and showdown.
+// Human-paced default samples for 2, 3, 5 and 8 seats. Other entries are estimates.
 const estimates = {
-  fast: [[15,27,39],[32,43,56],[31,45,59],[32,46,61],[38,49,63],[43,52,64],[49,59,71]],
-  std: [[33,54,79],[45,83,120],[56,97,128],[64,98,111,137],[65,102,127],[66,104,131],[72,108,123]],
+  fast: [[24,36,48],[47,58,71],[47,61,75],[63,77,92],[76,87,101],[88,97,109],[103,113,125]],
+  std: [[36,60,85],[53,95,132],[67,109,140],[73,80,117,130,156],[83,123,148],[90,136,163],[99,146,161]],
 }
 function roundOptions(mode,count,manual) {
   const n=Math.max(2,count), rounds=choices(mode,n)
-  const times=estimates[mode][n-2]
+  const times=estimates[MAPS[mode]?.presets??mode][n-2].slice()
+  if(n===5 && MODES[mode].minutes)times[0]=MODES[mode].minutes
   const options=rounds.map((r,i)=>[r,times[i]])
   if(manual && !rounds.includes(manual)){
     const i=rounds.findIndex(r=>r>manual)
@@ -206,7 +211,7 @@ function sendSeats(room,ws){
     duelRound: selectedDay(room),
     rules: showdownRules(room.mode,room.seats.length,selectedDay(room)),
     pausedAt: room.game?.pausedAt,
-    options: roundOptions(room.mode,room.seats.length,room[room.mode+'Rounds']),
+    options: roundOptions(room.mode,room.seats.length,room.mode==='fast'?undefined:room.stdRounds),
     mode: room.mode,
     seats: seats(room),
     owner: room.seats.indexOf(room.owner),
@@ -586,7 +591,7 @@ function handle(ws, msg) {
     r.seats.splice(msg.i, 1)
     info(r)
   }
-  if (msg.type === 'opening' && r.mode === 'std' && funds.includes(msg.value)) {
+  if (msg.type === 'opening' && r.mode !== 'fast' && funds.includes(msg.value)) {
     r.opening = msg.value
     return info(r)
   }
@@ -595,7 +600,7 @@ function handle(ws, msg) {
     else r.stdRounds=msg.duelRound
     return info(r)
   }
-  if (msg.type === 'mode' && ['std', 'fast'].includes(msg.mode)) {
+  if (msg.type === 'mode' && typeof msg.mode==='string' && Object.hasOwn(MODES,msg.mode)) {
     r.mode = msg.mode
     info(r)
   }

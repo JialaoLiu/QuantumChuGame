@@ -1,0 +1,1583 @@
+{
+  "name": "迪拜",
+  "grid": 18,
+  "start": [
+    0,
+    17
+  ],
+  "facilities": {
+    "jail": [
+      54,
+      57,
+      56
+    ],
+    "hospital": [
+      132,
+      128,
+      127
+    ]
+  },
+  "victory": [
+    9,
+    2,
+    38,
+    34,
+    64,
+    116
+  ],
+  "shortNames": {
+    "朱美拉海滩酒店": "海滩酒店",
+    "朱美拉海滩": "朱美拉",
+    "谢赫扎耶德路": "扎耶德路",
+    "阿联酋双子塔": "双子塔",
+    "迪拜世界贸易中心": "世贸中心",
+    "迪拜歌剧院": "歌剧院",
+    "迪拜国际机场": "国际机场",
+    "龙城": "龙城",
+    "奇迹花园": "奇迹花园",
+    "地球村": "地球村",
+    "德拉黄金市场": "黄金市场",
+    "迪拜河": "迪拜河",
+    "香料市场": "香料市场",
+    "沙漠营地": "沙漠营地",
+    "巴斯塔基亚老城": "老城区",
+    "棕榈岛亚特兰蒂斯": "棕榈岛",
+    "帆船酒店": "帆船酒店",
+    "哈利法塔": "哈利法塔",
+    "迪拜购物中心": "购物中心",
+    "未来博物馆": "未来馆",
+    "阿联酋购物中心滑雪场": "滑雪场",
+    "迪拜之框": "迪拜之框",
+    "迪拜码头": "迪拜码头",
+    "迪拜眼": "迪拜眼",
+    "监狱·探监": "监狱"
+  },
+  "tiles": [
+    {
+      "c": 12,
+      "r": 9,
+      "type": "bank",
+      "index": 0,
+      "zone": "downtown"
+    },
+    {
+      "c": 7,
+      "r": 6,
+      "type": "lot",
+      "index": 1,
+      "zone": "downtown"
+    },
+    {
+      "c": 7,
+      "r": 7,
+      "type": "lot",
+      "index": 2,
+      "zone": "downtown"
+    },
+    {
+      "c": 7,
+      "r": 8,
+      "type": "lot",
+      "index": 3,
+      "zone": "downtown"
+    },
+    {
+      "c": 7,
+      "r": 9,
+      "type": "shop",
+      "index": 4,
+      "zone": "downtown"
+    },
+    {
+      "c": 7,
+      "r": 10,
+      "type": "lot",
+      "index": 5,
+      "zone": "downtown"
+    },
+    {
+      "c": 7,
+      "r": 11,
+      "type": "lot",
+      "index": 6,
+      "zone": "downtown"
+    },
+    {
+      "c": 8,
+      "r": 6,
+      "type": "lot",
+      "index": 7,
+      "zone": "downtown"
+    },
+    {
+      "c": 8,
+      "r": 11,
+      "type": "lot",
+      "index": 8,
+      "zone": "downtown"
+    },
+    {
+      "c": 9,
+      "r": 6,
+      "type": "lot",
+      "index": 9,
+      "zone": "downtown"
+    },
+    {
+      "c": 9,
+      "r": 11,
+      "type": "lot",
+      "index": 10,
+      "zone": "downtown"
+    },
+    {
+      "c": 10,
+      "r": 6,
+      "type": "lot",
+      "index": 11,
+      "zone": "downtown"
+    },
+    {
+      "c": 10,
+      "r": 11,
+      "type": "lot",
+      "index": 12,
+      "zone": "downtown"
+    },
+    {
+      "c": 11,
+      "r": 6,
+      "type": "lot",
+      "index": 13,
+      "zone": "downtown"
+    },
+    {
+      "c": 11,
+      "r": 11,
+      "type": "lot",
+      "index": 14,
+      "zone": "downtown"
+    },
+    {
+      "c": 12,
+      "r": 6,
+      "type": "lot",
+      "index": 15,
+      "zone": "downtown"
+    },
+    {
+      "c": 12,
+      "r": 7,
+      "type": "lot",
+      "index": 16,
+      "zone": "downtown"
+    },
+    {
+      "c": 12,
+      "r": 8,
+      "type": "lot",
+      "index": 17,
+      "zone": "downtown"
+    },
+    {
+      "c": 12,
+      "r": 10,
+      "type": "lot",
+      "index": 18,
+      "zone": "downtown"
+    },
+    {
+      "c": 12,
+      "r": 11,
+      "type": "lot",
+      "index": 19,
+      "zone": "downtown"
+    },
+    {
+      "c": 5,
+      "r": 0,
+      "type": "lot",
+      "index": 20,
+      "zone": "palm"
+    },
+    {
+      "c": 5,
+      "r": 1,
+      "type": "lot",
+      "index": 21,
+      "zone": "palm"
+    },
+    {
+      "c": 5,
+      "r": 2,
+      "type": "news",
+      "index": 22,
+      "zone": "palm"
+    },
+    {
+      "c": 6,
+      "r": 0,
+      "type": "path",
+      "index": 23,
+      "zone": "palm"
+    },
+    {
+      "c": 6,
+      "r": 2,
+      "type": "card2",
+      "index": 24,
+      "zone": "palm"
+    },
+    {
+      "c": 7,
+      "r": -1,
+      "type": "lot",
+      "index": 25,
+      "zone": "palm"
+    },
+    {
+      "c": 7,
+      "r": 0,
+      "type": "lot",
+      "index": 26,
+      "zone": "palm"
+    },
+    {
+      "c": 7,
+      "r": 2,
+      "type": "lot",
+      "index": 27,
+      "zone": "palm"
+    },
+    {
+      "c": 7,
+      "r": 3,
+      "type": "lot",
+      "index": 28,
+      "zone": "palm"
+    },
+    {
+      "c": 8,
+      "r": -1,
+      "type": "lot",
+      "index": 29,
+      "zone": "palm"
+    },
+    {
+      "c": 8,
+      "r": 3,
+      "type": "lot",
+      "index": 30,
+      "zone": "palm"
+    },
+    {
+      "c": 9,
+      "r": -1,
+      "type": "lot",
+      "index": 31,
+      "zone": "palm"
+    },
+    {
+      "c": 9,
+      "r": 3,
+      "type": "lot",
+      "index": 32,
+      "zone": "palm"
+    },
+    {
+      "c": 10,
+      "r": -1,
+      "type": "news",
+      "index": 33,
+      "zone": "palm"
+    },
+    {
+      "c": 10,
+      "r": 0,
+      "type": "lot",
+      "index": 34,
+      "zone": "palm"
+    },
+    {
+      "c": 10,
+      "r": 1,
+      "type": "lot",
+      "index": 35,
+      "zone": "palm"
+    },
+    {
+      "c": 10,
+      "r": 2,
+      "type": "quiz",
+      "index": 36,
+      "zone": "palm"
+    },
+    {
+      "c": 10,
+      "r": 3,
+      "type": "bank",
+      "index": 37,
+      "zone": "palm"
+    },
+    {
+      "c": 10,
+      "r": 4,
+      "type": "lot",
+      "index": 38,
+      "zone": "palm"
+    },
+    {
+      "c": 10,
+      "r": 5,
+      "type": "lot",
+      "index": 39,
+      "zone": "palm"
+    },
+    {
+      "c": 11,
+      "r": -1,
+      "type": "path",
+      "index": 40,
+      "zone": "palm"
+    },
+    {
+      "c": 11,
+      "r": 3,
+      "type": "lot",
+      "index": 41,
+      "zone": "palm"
+    },
+    {
+      "c": 12,
+      "r": -1,
+      "type": "lot",
+      "index": 42,
+      "zone": "palm"
+    },
+    {
+      "c": 12,
+      "r": 3,
+      "type": "lot",
+      "index": 43,
+      "zone": "palm"
+    },
+    {
+      "c": 13,
+      "r": -1,
+      "type": "lot",
+      "index": 44,
+      "zone": "palm"
+    },
+    {
+      "c": 13,
+      "r": 0,
+      "type": "lot",
+      "index": 45,
+      "zone": "palm"
+    },
+    {
+      "c": 13,
+      "r": 2,
+      "type": "lot",
+      "index": 46,
+      "zone": "palm"
+    },
+    {
+      "c": 13,
+      "r": 3,
+      "type": "lot",
+      "index": 47,
+      "zone": "palm"
+    },
+    {
+      "c": 14,
+      "r": 0,
+      "type": "lot",
+      "index": 48,
+      "zone": "palm"
+    },
+    {
+      "c": 14,
+      "r": 2,
+      "type": "cash5000",
+      "index": 49,
+      "zone": "palm"
+    },
+    {
+      "c": 15,
+      "r": 0,
+      "type": "lot",
+      "index": 50,
+      "zone": "palm"
+    },
+    {
+      "c": 15,
+      "r": 1,
+      "type": "lot",
+      "index": 51,
+      "zone": "palm"
+    },
+    {
+      "c": 15,
+      "r": 2,
+      "type": "minigame",
+      "index": 52,
+      "zone": "palm"
+    },
+    {
+      "c": -5,
+      "r": 10,
+      "type": "jail",
+      "index": 53,
+      "zone": "oldtown"
+    },
+    {
+      "c": -4,
+      "r": 10,
+      "type": "shop",
+      "index": 54,
+      "zone": "oldtown"
+    },
+    {
+      "c": -3,
+      "r": 8,
+      "type": "lot",
+      "index": 55,
+      "zone": "oldtown"
+    },
+    {
+      "c": -3,
+      "r": 9,
+      "type": "lot",
+      "index": 56,
+      "zone": "oldtown"
+    },
+    {
+      "c": -3,
+      "r": 10,
+      "type": "magic",
+      "index": 57,
+      "zone": "oldtown"
+    },
+    {
+      "c": -3,
+      "r": 11,
+      "type": "lot",
+      "index": 58,
+      "zone": "oldtown"
+    },
+    {
+      "c": -3,
+      "r": 12,
+      "type": "lot",
+      "index": 59,
+      "zone": "oldtown"
+    },
+    {
+      "c": -3,
+      "r": 13,
+      "type": "lot",
+      "index": 60,
+      "zone": "oldtown"
+    },
+    {
+      "c": -2,
+      "r": 8,
+      "type": "lot",
+      "index": 61,
+      "zone": "oldtown"
+    },
+    {
+      "c": -2,
+      "r": 13,
+      "type": "lot",
+      "index": 62,
+      "zone": "oldtown"
+    },
+    {
+      "c": -1,
+      "r": 8,
+      "type": "lot",
+      "index": 63,
+      "zone": "oldtown"
+    },
+    {
+      "c": -1,
+      "r": 13,
+      "type": "lot",
+      "index": 64,
+      "zone": "oldtown"
+    },
+    {
+      "c": 0,
+      "r": 8,
+      "type": "shop",
+      "index": 65,
+      "zone": "oldtown"
+    },
+    {
+      "c": 0,
+      "r": 13,
+      "type": "lot",
+      "index": 66,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 2,
+      "type": "lot",
+      "index": 67,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 3,
+      "type": "magic",
+      "index": 68,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 4,
+      "type": "lot",
+      "index": 69,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 5,
+      "type": "lot",
+      "index": 70,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 6,
+      "type": "lot",
+      "index": 71,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 7,
+      "type": "lot",
+      "index": 72,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 8,
+      "type": "magic",
+      "index": 73,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 9,
+      "type": "lot",
+      "index": 74,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 10,
+      "type": "lot",
+      "index": 75,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 11,
+      "type": "lot",
+      "index": 76,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 12,
+      "type": "lot",
+      "index": 77,
+      "zone": "oldtown"
+    },
+    {
+      "c": 1,
+      "r": 13,
+      "type": "magic",
+      "index": 78,
+      "zone": "oldtown"
+    },
+    {
+      "c": 2,
+      "r": 2,
+      "type": "lot",
+      "index": 79,
+      "zone": "oldtown"
+    },
+    {
+      "c": 2,
+      "r": 8,
+      "type": "lot",
+      "index": 80,
+      "zone": "oldtown"
+    },
+    {
+      "c": 2,
+      "r": 13,
+      "type": "path",
+      "index": 81,
+      "zone": "oldtown"
+    },
+    {
+      "c": 3,
+      "r": 2,
+      "type": "lot",
+      "index": 82,
+      "zone": "oldtown"
+    },
+    {
+      "c": 3,
+      "r": 8,
+      "type": "lot",
+      "index": 83,
+      "zone": "oldtown"
+    },
+    {
+      "c": 3,
+      "r": 13,
+      "type": "news",
+      "index": 84,
+      "zone": "oldtown"
+    },
+    {
+      "c": 4,
+      "r": 2,
+      "type": "lot",
+      "index": 85,
+      "zone": "oldtown"
+    },
+    {
+      "c": 4,
+      "r": 8,
+      "type": "lot",
+      "index": 86,
+      "zone": "oldtown"
+    },
+    {
+      "c": 4,
+      "r": 13,
+      "type": "shop",
+      "index": 87,
+      "zone": "oldtown"
+    },
+    {
+      "c": 5,
+      "r": 8,
+      "type": "lot",
+      "index": 88,
+      "zone": "oldtown"
+    },
+    {
+      "c": 5,
+      "r": 9,
+      "type": "magic",
+      "index": 89,
+      "zone": "oldtown"
+    },
+    {
+      "c": 5,
+      "r": 10,
+      "type": "shop",
+      "index": 90,
+      "zone": "oldtown"
+    },
+    {
+      "c": 5,
+      "r": 11,
+      "type": "news",
+      "index": 91,
+      "zone": "oldtown"
+    },
+    {
+      "c": 5,
+      "r": 12,
+      "type": "path",
+      "index": 92,
+      "zone": "oldtown"
+    },
+    {
+      "c": 5,
+      "r": 13,
+      "type": "shop",
+      "index": 93,
+      "zone": "oldtown"
+    },
+    {
+      "c": 6,
+      "r": 9,
+      "type": "magic",
+      "index": 94,
+      "zone": "oldtown"
+    },
+    {
+      "c": 6,
+      "r": 13,
+      "type": "news",
+      "index": 95,
+      "zone": "desert"
+    },
+    {
+      "c": 7,
+      "r": 13,
+      "type": "minigame",
+      "index": 96,
+      "zone": "desert"
+    },
+    {
+      "c": 8,
+      "r": 13,
+      "type": "card2",
+      "index": 97,
+      "zone": "desert"
+    },
+    {
+      "c": 9,
+      "r": 13,
+      "type": "minigame",
+      "index": 98,
+      "zone": "desert"
+    },
+    {
+      "c": 10,
+      "r": 13,
+      "type": "card2",
+      "index": 99,
+      "zone": "desert"
+    },
+    {
+      "c": 11,
+      "r": 13,
+      "type": "cash5000",
+      "index": 100,
+      "zone": "desert"
+    },
+    {
+      "c": 12,
+      "r": 13,
+      "type": "minigame",
+      "index": 101,
+      "zone": "desert"
+    },
+    {
+      "c": 13,
+      "r": 9,
+      "type": "news",
+      "index": 102,
+      "zone": "desert"
+    },
+    {
+      "c": 13,
+      "r": 13,
+      "type": "path",
+      "index": 103,
+      "zone": "desert"
+    },
+    {
+      "c": 14,
+      "r": 7,
+      "type": "lot",
+      "index": 104,
+      "zone": "desert"
+    },
+    {
+      "c": 14,
+      "r": 8,
+      "type": "lot",
+      "index": 105,
+      "zone": "desert"
+    },
+    {
+      "c": 14,
+      "r": 9,
+      "type": "minigame",
+      "index": 106,
+      "zone": "desert"
+    },
+    {
+      "c": 14,
+      "r": 10,
+      "type": "card2",
+      "index": 107,
+      "zone": "desert"
+    },
+    {
+      "c": 14,
+      "r": 11,
+      "type": "cash5000",
+      "index": 108,
+      "zone": "desert"
+    },
+    {
+      "c": 14,
+      "r": 12,
+      "type": "minigame",
+      "index": 109,
+      "zone": "desert"
+    },
+    {
+      "c": 14,
+      "r": 13,
+      "type": "card2",
+      "index": 110,
+      "zone": "desert"
+    },
+    {
+      "c": 15,
+      "r": 7,
+      "type": "lot",
+      "index": 111,
+      "zone": "desert"
+    },
+    {
+      "c": 15,
+      "r": 13,
+      "type": "cash5000",
+      "index": 112,
+      "zone": "desert"
+    },
+    {
+      "c": 16,
+      "r": 2,
+      "type": "news",
+      "index": 113,
+      "zone": "desert"
+    },
+    {
+      "c": 16,
+      "r": 7,
+      "type": "lot",
+      "index": 114,
+      "zone": "desert"
+    },
+    {
+      "c": 16,
+      "r": 13,
+      "type": "minigame",
+      "index": 115,
+      "zone": "desert"
+    },
+    {
+      "c": 17,
+      "r": 2,
+      "type": "lot",
+      "index": 116,
+      "zone": "desert"
+    },
+    {
+      "c": 17,
+      "r": 3,
+      "type": "lot",
+      "index": 117,
+      "zone": "desert"
+    },
+    {
+      "c": 17,
+      "r": 4,
+      "type": "minigame",
+      "index": 118,
+      "zone": "desert"
+    },
+    {
+      "c": 17,
+      "r": 5,
+      "type": "cash5000",
+      "index": 119,
+      "zone": "desert"
+    },
+    {
+      "c": 17,
+      "r": 6,
+      "type": "card2",
+      "index": 120,
+      "zone": "desert"
+    },
+    {
+      "c": 17,
+      "r": 7,
+      "type": "bank",
+      "index": 121,
+      "zone": "desert"
+    },
+    {
+      "c": 17,
+      "r": 13,
+      "type": "card2",
+      "index": 122,
+      "zone": "desert"
+    },
+    {
+      "c": 18,
+      "r": 7,
+      "type": "lot",
+      "index": 123,
+      "zone": "desert"
+    },
+    {
+      "c": 18,
+      "r": 13,
+      "type": "cash5000",
+      "index": 124,
+      "zone": "desert"
+    },
+    {
+      "c": 19,
+      "r": 7,
+      "type": "lot",
+      "index": 125,
+      "zone": "desert"
+    },
+    {
+      "c": 19,
+      "r": 8,
+      "type": "lot",
+      "index": 126,
+      "zone": "desert"
+    },
+    {
+      "c": 19,
+      "r": 9,
+      "type": "lot",
+      "index": 127,
+      "zone": "desert"
+    },
+    {
+      "c": 19,
+      "r": 10,
+      "type": "minigame",
+      "index": 128,
+      "zone": "desert"
+    },
+    {
+      "c": 19,
+      "r": 11,
+      "type": "cash5000",
+      "index": 129,
+      "zone": "desert"
+    },
+    {
+      "c": 19,
+      "r": 12,
+      "type": "cash10000",
+      "index": 130,
+      "zone": "desert"
+    },
+    {
+      "c": 19,
+      "r": 13,
+      "type": "minigame",
+      "index": 131,
+      "zone": "desert"
+    },
+    {
+      "c": 20,
+      "r": 10,
+      "type": "quiz",
+      "index": 132,
+      "zone": "desert"
+    },
+    {
+      "c": 21,
+      "r": 10,
+      "type": "hospital",
+      "index": 133,
+      "zone": "desert"
+    }
+  ],
+  "smallStreets": [
+    {
+      "name": "朱美拉海滩酒店",
+      "landPrice": 3800,
+      "tiles": [
+        [
+          11,
+          6
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          12,
+          7
+        ],
+        [
+          12,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "谢赫扎耶德路",
+      "landPrice": 3800,
+      "tiles": [
+        [
+          12,
+          10
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          11,
+          11
+        ],
+        [
+          10,
+          11
+        ]
+      ]
+    },
+    {
+      "name": "阿联酋双子塔",
+      "landPrice": 3800,
+      "tiles": [
+        [
+          9,
+          11
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          7,
+          10
+        ]
+      ]
+    },
+    {
+      "name": "朱美拉海滩",
+      "landPrice": 3400,
+      "tiles": [
+        [
+          9,
+          3
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          7,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "迪拜国际机场",
+      "landPrice": 3200,
+      "tiles": [
+        [
+          11,
+          3
+        ],
+        [
+          12,
+          3
+        ],
+        [
+          13,
+          3
+        ],
+        [
+          13,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "奇迹花园",
+      "landPrice": 3000,
+      "tiles": [
+        [
+          9,
+          -1
+        ],
+        [
+          8,
+          -1
+        ],
+        [
+          7,
+          -1
+        ],
+        [
+          7,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "地球村",
+      "landPrice": 2800,
+      "tiles": [
+        [
+          13,
+          0
+        ],
+        [
+          14,
+          0
+        ],
+        [
+          15,
+          0
+        ],
+        [
+          15,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "巴斯塔基亚老城",
+      "landPrice": 2200,
+      "tiles": [
+        [
+          -3,
+          9
+        ],
+        [
+          -3,
+          8
+        ],
+        [
+          -2,
+          8
+        ],
+        [
+          -1,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "迪拜河",
+      "landPrice": 2400,
+      "tiles": [
+        [
+          -3,
+          11
+        ],
+        [
+          -3,
+          12
+        ],
+        [
+          -3,
+          13
+        ],
+        [
+          -2,
+          13
+        ]
+      ]
+    },
+    {
+      "name": "香料市场",
+      "landPrice": 2400,
+      "tiles": [
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          8
+        ],
+        [
+          5,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "德拉黄金市场",
+      "landPrice": 2600,
+      "tiles": [
+        [
+          1,
+          9
+        ],
+        [
+          1,
+          10
+        ],
+        [
+          1,
+          11
+        ],
+        [
+          1,
+          12
+        ]
+      ]
+    },
+    {
+      "name": "迪拜歌剧院",
+      "landPrice": 2600,
+      "tiles": [
+        [
+          1,
+          7
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          4
+        ]
+      ]
+    },
+    {
+      "name": "迪拜世界贸易中心",
+      "landPrice": 2800,
+      "tiles": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          4,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "沙漠营地",
+      "landPrice": 2600,
+      "tiles": [
+        [
+          16,
+          7
+        ],
+        [
+          15,
+          7
+        ],
+        [
+          14,
+          7
+        ],
+        [
+          14,
+          8
+        ]
+      ]
+    },
+    {
+      "name": "龙城",
+      "landPrice": 3000,
+      "tiles": [
+        [
+          18,
+          7
+        ],
+        [
+          19,
+          7
+        ],
+        [
+          19,
+          8
+        ],
+        [
+          19,
+          9
+        ]
+      ]
+    }
+  ],
+  "largeLots": [
+    {
+      "name": "迪拜购物中心",
+      "landPrice": 8000,
+      "tiles": [
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "未来博物馆",
+      "landPrice": 7600,
+      "tiles": [
+        [
+          7,
+          6
+        ],
+        [
+          8,
+          6
+        ]
+      ]
+    },
+    {
+      "name": "哈利法塔",
+      "landPrice": 8000,
+      "tiles": [
+        [
+          9,
+          6
+        ],
+        [
+          10,
+          6
+        ]
+      ]
+    },
+    {
+      "name": "棕榈岛亚特兰蒂斯",
+      "landPrice": 8000,
+      "tiles": [
+        [
+          10,
+          4
+        ],
+        [
+          10,
+          5
+        ]
+      ]
+    },
+    {
+      "name": "帆船酒店",
+      "landPrice": 8000,
+      "tiles": [
+        [
+          10,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "迪拜码头",
+      "landPrice": 7600,
+      "tiles": [
+        [
+          5,
+          1
+        ],
+        [
+          5,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "迪拜眼",
+      "landPrice": 7600,
+      "tiles": [
+        [
+          12,
+          -1
+        ],
+        [
+          13,
+          -1
+        ]
+      ]
+    },
+    {
+      "name": "迪拜之框",
+      "landPrice": 6800,
+      "tiles": [
+        [
+          -1,
+          13
+        ],
+        [
+          0,
+          13
+        ]
+      ]
+    },
+    {
+      "name": "阿联酋购物中心滑雪场",
+      "landPrice": 7200,
+      "tiles": [
+        [
+          17,
+          2
+        ],
+        [
+          17,
+          3
+        ]
+      ]
+    }
+  ],
+  "spots": [
+    {
+      "name": "迪拜购物中心",
+      "x": 3.35938,
+      "y": 6.01563,
+      "scale": 0.84,
+      "order": 10
+    },
+    {
+      "name": "未来博物馆",
+      "x": 4.29688,
+      "y": 5.07813,
+      "scale": 0.78,
+      "order": 11
+    },
+    {
+      "name": "迪拜之框",
+      "x": 5.53125,
+      "y": 4.15625,
+      "scale": 0.75,
+      "order": 12
+    },
+    {
+      "name": "迪拜河",
+      "x": -1.13281,
+      "y": 11.44531,
+      "scale": 0.56,
+      "order": 13
+    },
+    {
+      "name": "巴斯塔基亚老城",
+      "x": 0,
+      "y": 10.3125,
+      "scale": 0.56,
+      "order": 14
+    },
+    {
+      "name": "棕榈岛亚特兰蒂斯",
+      "x": 8.95313,
+      "y": 1.92188,
+      "scale": 0.76,
+      "order": 15
+    },
+    {
+      "name": "奇迹花园",
+      "x": 6.89063,
+      "y": 4.67188,
+      "scale": 0.66,
+      "order": 16
+    },
+    {
+      "name": "朱美拉海滩",
+      "x": 12.20313,
+      "y": 1.23438,
+      "scale": 0.72,
+      "order": 17
+    },
+    {
+      "name": "德拉黄金市场",
+      "x": 2.85156,
+      "y": 11.21094,
+      "scale": 0.58,
+      "order": 18
+    },
+    {
+      "name": "香料市场",
+      "x": 3.98438,
+      "y": 10.07813,
+      "scale": 0.55,
+      "order": 19
+    },
+    {
+      "name": "哈利法塔",
+      "x": 9.5,
+      "y": 8.5,
+      "scale": 0.7,
+      "order": 90
+    },
+    {
+      "name": "帆船酒店",
+      "x": 14.53125,
+      "y": 5.78125,
+      "scale": 0.8,
+      "order": 20
+    },
+    {
+      "name": "迪拜码头",
+      "x": 15.23438,
+      "y": 5.07813,
+      "scale": 0.72,
+      "order": 21
+    },
+    {
+      "name": "阿联酋购物中心滑雪场",
+      "x": 15.78125,
+      "y": 4.53125,
+      "scale": 0.72,
+      "order": 22
+    },
+    {
+      "name": "龙城",
+      "x": 15.9375,
+      "y": 10.9375,
+      "scale": 0.62,
+      "order": 23
+    },
+    {
+      "name": "沙漠营地",
+      "x": 16.60156,
+      "y": 10.27344,
+      "scale": 0.72,
+      "order": 24
+    },
+    {
+      "name": "地球村",
+      "x": 17.1875,
+      "y": 9.6875,
+      "scale": 0.66,
+      "order": 25
+    },
+    {
+      "name": "迪拜国际机场",
+      "x": 17.73438,
+      "y": 9.14063,
+      "scale": 0.72,
+      "order": 26
+    }
+  ]
+}

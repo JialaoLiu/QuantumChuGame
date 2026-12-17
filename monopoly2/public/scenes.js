@@ -232,6 +232,7 @@ function rentScene(h,g){
   const caption=fxText(g,where,-115,'#ffeec0',Math.min(13,220/where.length))
   const line=[visitor!==payer?'嫁祸给'+name(payer):'',h.reason,h.raised?'变卖筹得 '+money(h.raised):'',h.due>paid?'应付 '+money(h.due):''].filter(Boolean).join(' · ')
   const detail=fxText(g,line,-99,'#e1ebff',11)
+  if(h.limit)fxText(g,h.limit,-132,'#ffdc89',12)
   const label=money(paid)
   const amount=fxText(g,label,0,level===2?'#ffb963':'#ffdf79',Math.min(25,151/label.length))
   if(h.rentSeats?.includes(my))fxText(g,'轻点跳过',25,'#cad6ed',9)
@@ -620,11 +621,22 @@ function groundLot(g,t,color,flag){
   return b
 }
 // Uses the existing landmark(name) for fast city crowns. Coordinates are local to the tile.
+function drawCityMark(group,name){
+  for(const key of M.art){
+    const art=globalThis[key]
+    if(typeof art?.[name]==='function'){art[name](group,name);break}
+    const markup=art?.render?.(name)||art?.markup?.(name)
+    if(markup){group.innerHTML=markup;break}
+  }
+  group.setAttribute('data-landmark',name)
+  group.querySelectorAll('animate,animateTransform,animateMotion,set').forEach(n=>n.remove())
+}
+const cityStyles=[3,4,8,12,13,14,19,20,21,22,29,30,31,32,33,36,39,40,41,43,44,45,46,48,49,52,53,54,57,61,62,63,65,66,67,69,70,71,72,73,74,75,78,79,81,82]
 function drawDistrict(g,t,mode,color,flag){
   if(!t.level && (t.type==='prop'||t.type==='big'))return groundLot(g,t,color,flag)
   const n=t.level, fast=mode==='fast'
-  const key=t.type==='airport'||t.name.includes('机场')?null:fast?({1:'bkk',27:'par',11:'tyo'})[t.i]:({6:'bank',7:'clock',35:'tea',77:'pearl',55:'mall',56:'annex'})[t.i]
-  const air=t.type==='airport'||t.name.includes('机场')
+  const key=MODES[mode]?.art||t.type==='airport'||t.name.includes('机场')?null:fast?({1:'bkk',27:'par',11:'tyo'})[t.i]:({6:'bank',7:'clock',35:'tea',77:'pearl',55:'mall',56:'annex'})[t.i]
+  const air=fast&&(t.type==='airport'||t.name.includes('机场'))
   const serviceLot=fast&&(air||t.type==='rail'||t.type==='util')
   const H=serviceLot?57:(fast?[15,30,47,66,92]:[15,30,43,57,72,92])[n], top=H===92||serviceLot
   const I='#fff0ca',S='#ccab91',D='#23294a',B='#4873ac',A='#83dafa',R='#fa5161',G='#ffbf49',M='#43d4ae',T='#147575',W='#f6faff',P='#ff79ae',L=top?G:D
@@ -643,7 +655,7 @@ function drawDistrict(g,t,mode,color,flag){
   function lamp(x,y){r(x-1,y,2,-y,S);o(x,y,4,4,G);o(x,y,2,2,I)}
   function river(){o(0,-4,27,5,B);l('M-20 -4h10m6 2h11m4 -3h9',A)}
   function bulb(y,a){o(0,y,a,a,'#ab3264');o(-1,y-2,a*.88,a*.8,R);o(-a*.38,y-a*.48,a*.26,a*.17,W)}
-  const i=t.i,big=t.type==='big',hotel=t.building==='大饭店'
+  const i=MODES[mode]?.art?cityStyles[t.i%cityStyles.length]:t.i,big=t.type==='big',hotel=t.building==='大饭店'
   const both=f=>{f(-1);f(1)}
   function row(y,w,c,h=4){r(-w,y,2*w,h,c)}
   function ring(x,y,a,c,w=3){svg+='<circle cx="'+x+'" cy="'+y+'" r="'+a+'" fill="none" stroke="'+c+'" stroke-width="'+w+'"/>'}

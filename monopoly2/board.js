@@ -109,6 +109,10 @@ const MODES = {
   },
   std: {
     name: '标准',
+    landmarks: {
+      sites: {3:'外滩',33:'豫园',46:'中心公园东园',49:'中心公园西园',55:'八佰伴',81:'陆家嘴'},
+      required:4, level:3, days:5,
+    },
     data,
     cells,
     root,
@@ -121,3 +125,41 @@ const MODES = {
   },
 }
 export { MODES }
+
+import desertText from './public/dubai-text.js'
+import canalText from './public/venice-text.js'
+
+export const MAPS = {
+  std: { name:'上海', text:null, landmarks:null, scenery:null, presets:'std' },
+  dubai: { name:'迪拜', minutes:107, text:desertText, landmarks:['DubaiArtA','DubaiArtB'], scenery:'DubaiScenery', presets:'std' },
+  venice: { name:'威尼斯', minutes:79, text:canalText, landmarks:['VENICE_LANDMARKS_A','VeniceLandmarksB'], scenery:'VeniceScenery', presets:'std' },
+}
+for (const [key,config] of Object.entries(MAPS)) {
+  if (MODES[key]) continue
+  const city = JSON.parse(readFileSync(new URL('./'+key+'-map.json', import.meta.url)))
+  const cells = city.tiles.map(t=>[t.c,t.r])
+  const index = pair => cells.findIndex(([x,y])=>x===pair[0] && y===pair[1])
+  const links = cells.map(([x,y])=>cells.flatMap(([a,b],i)=>Math.abs(a-x)+Math.abs(b-y)===1?[i]:[]))
+  const next = (i,from) => links[i].length===1 ? links[i] : links[i].filter(j=>j!==from)
+  const data = city.tiles.map(({type})=>[type==='card1'?'card2':type,type==='dock'?'码头':specials[type]])
+  const root = data.map((_,i)=>i)
+  const streets = []
+  for (const [group,street] of city.smallStreets.entries()) {
+    streets[group]=street.tiles.map(index)
+    for (const i of streets[group]) data[i]=['prop',street.name,street.landPrice,group]
+  }
+  for (const [group,lot] of city.largeLots.entries()) {
+    for (const i of lot.tiles.map(index)) {
+      root[i]=index(lot.tiles[0])
+      data[i]=['big',lot.name,lot.landPrice,100+group]
+    }
+  }
+  const sites = Object.fromEntries(city.victory.map(i=>[root[i],data[i][1]]))
+  const zones = [...new Set(city.tiles.map(t=>t.zone).filter(Boolean))].map(id=>({
+    name:id,id,cells:cells.filter((_,i)=>city.tiles[i].zone===id)
+  }))
+  MODES[key]={name:config.name,minutes:config.minutes,data,cells,root,links,next,streets,zones,
+    m:city.grid,cash:MODES.std.cash,round:1,pay:0,start:city.start,facilities:city.facilities,
+    landmarks:{...MODES.std.landmarks,sites},text:config.text,
+    art:config.landmarks,scenery:config.scenery,shortNames:city.shortNames,spots:city.spots}
+}

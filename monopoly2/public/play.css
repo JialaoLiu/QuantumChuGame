@@ -99,7 +99,10 @@
   stroke-width: 5;
   fill: #ffe37d55;
  }
-#board { inset:calc(-1 * var(--bleed,0px));width:calc(100% + 2 * var(--bleed,0px));height:calc(100% + 2 * var(--bleed,0px));transform-origin:50% 50%;will-change:transform }
+#mapLayers > svg{position:absolute;inset:0;width:100%;height:100%;will-change:transform}
+#actors,#traffic,#water{pointer-events:none}
+body:not(:has(.screen.on)) #gFork{pointer-events:auto}
+#mapLayers { inset:calc(-1 * var(--bleed,0px));width:calc(100% + 2 * var(--bleed,0px));height:calc(100% + 2 * var(--bleed,0px));}
 .routing #pins { will-change: transform; }
 .routing .tok.active .pointer { animation: none; }
 #pins button small { display: block; color: white; margin-top: 3px; }
@@ -690,7 +693,7 @@ body.phone #rules {top:calc(44px + var(--st));max-height:calc(100dvh - 54px - va
 }
 body.phone #tl .card::before {width:14px;height:14px;font-size:11px;line-height:13px}
 body.starting #tl,body.starting #pins,body.starting #gTok{visibility:hidden}
-body.starting #board{opacity:.31}
+body.starting #mapLayers{opacity:.31}
 #lineup:not([hidden]){
   position:fixed;z-index:5;inset:calc(60px + var(--st)) 3vw calc(135px + var(--sb));
   display:grid;grid-template-columns:repeat(var(--count),minmax(0,min(21vw,170px)));
@@ -768,7 +771,7 @@ body.phone:not(.lobby) #round{flex-direction:column;gap:0;line-height:14px}
 #chatPanel {
   position:fixed;z-index:19;right:calc(16px + var(--sr));width:340px;
   display:flex;flex-direction:column;padding:0 12px 12px;border-radius:20px;
-  background:#14213edb;backdrop-filter:blur(6px);box-shadow:0 8px 25px #050a1870;color:#fff;
+  background:#14213eed;box-shadow:0 5px 14px #050a1860;color:#fff;
   text-align:left;transform-origin:right bottom;pointer-events:auto
 }
 #chatPanel svg:not(.chatFace){fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;width:21px;height:21px}
@@ -1037,3 +1040,44 @@ body:not(.phone):has(#chatToggle:not([hidden])) #cast:not(.solo){margin-right:66
   body:not(.phone):has(#chatPanel:not([hidden])) #cast:not(.solo) .who{flex-basis:49px}
   body:not(.phone):has(#chatPanel:not([hidden])) #cast:not(.solo) .who svg{max-height:19vh}
 }
+
+.landScore:not([hidden]) {
+  position:absolute;right:5px;top:4px;display:flex;align-items:center;gap:3px;
+  background:#101b34;color:#ffda80;border-radius:6px;padding:2px 5px;font:700 12px/1.1 var(--num);
+}
+.landScore::before {content:'';width:12px;height:10px;background:currentColor;clip-path:polygon(0 16%,28% 44%,50% 0,72% 44%,100% 16%,84% 100%,16% 100%)}
+.landScore.holding {background:#ffda80;color:#19213c}
+#tl .card:has(.landScore:not([hidden])) .n {max-width:60px;overflow:hidden;text-overflow:ellipsis;display:block}
+.landList {display:grid;grid-template-columns:1fr 1fr;gap:5px;color:#aab8d0;font-size:12px;margin:6px 0 10px}
+.landList strong {grid-column:1/-1;color:#ffe4a4;font-size:14px}
+.landList span {padding:5px;border-radius:6px;background:#ffffff0d}
+.landList .mine {color:white}
+.landList .met {background:#ffda8022;color:#ffda80}
+#winningSites {text-align:center;font:700 15px/1.5 var(--disp);color:var(--ink);margin:6px auto}
+@media(max-width:750px),(max-height:550px){
+  #tl .landScore:not([hidden]){font-size:10px;right:2px;top:1px;gap:2px;padding:1px 3px}
+  .landScore::before {width:8px;height:7px}
+  #tl .card:has(.landScore:not([hidden])) .n {max-width:calc(100% - 34px)}
+}
+@media (max-width:760px) and (orientation:portrait){
+  body:has(#chatPanel:not([hidden])) #end .cast.solo {justify-content:flex-start}
+  body:has(#chatPanel:not([hidden])) #end .cast.solo .who>svg {height:min(22dvh,calc(100vw - 224px))}
+  body:has(#chatPanel:not([hidden])) #end .cast.solo strong {font-size:16px}
+}
+
+.bearing, #headingTrail {pointer-events:none}
+.routing .bearing, .cinema .bearing, .over .bearing {visibility:hidden}
+@media (prefers-reduced-motion:no-preference) {
+  .flowTip {animation:headingFlow 1.2s ease-in-out infinite}
+  @keyframes headingFlow {
+    0% {transform:translateX(-10px);opacity:.35}
+    50% {opacity:1}
+    100% {transform:translateX(10px);opacity:.35}
+  }
+}
+.phone .modes {gap:6px;margin-bottom:9px}
+.phone .modes button {min-height:45px;padding:6px 10px}
+.phone .modes b {font-size:17px}
+.phone .modes svg {width:39px;height:21px}
+.phone .modes small {font-size:11px;line-height:1.2;margin-top:1px}
+.phone #btns.optionsGrid {max-height:166px;overflow-y:auto}

@@ -38,8 +38,8 @@
  },
  "tileTypes": {
   "path": "does nothing",
-  "cash5000": "gives 5000 x price index",
-  "cash10000": "gives 10000 x price index",
+  "cash5000": "gives 2000 on landing",
+  "cash10000": "gives 2000 on landing",
   "card1": "passing draws 1 card",
   "card2": "passing draws 2 cards",
   "bank": "passing lets you deposit or withdraw",

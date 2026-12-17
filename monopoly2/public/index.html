@@ -35,8 +35,9 @@ button:disabled { cursor: default; }
 [hidden] { display: none !important; }
 
 /* ---------- board ---------- */
-#board { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-#board.drag, #board.drag * { cursor: grabbing; }
+#mapLayers { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+/* Keep the inherited cursor of the thousands of SVG descendants unchanged. */
+#mapLayers.drag::after { content: ""; position:absolute; inset:0; cursor:grabbing; }
 .lot { cursor: pointer; }
 .top, .sideL, .sideR { transition: fill 0.45s; }
 .piece { transition: opacity 0.3s; }
@@ -241,7 +242,7 @@ button.flip:not(:disabled):hover { transform: translateY(-10px); }
 .who button { font-size: 13px; line-height: 1.7; color: #fff; padding: 0 10px; border-radius: 6px; background: #2b3862; }
 .who.off > svg { opacity: 0.4; }
 body:has(.screen.on) :is(.col, #dock, #dice, #tip, #vote, #paused) { display: none !important; }
-body:has(.screen.on) #board { pointer-events: none; }
+body:has(.screen.on) #mapLayers { pointer-events: none; }
 body.lobby #gTok { display: none; }
 #status:not(:empty) { position: fixed; z-index: 20; top: calc(14px + var(--st)); left: 50%; transform: translateX(-50%); max-width: 90vw; background: var(--moon); color: var(--ink); padding: 11px 18px; border-radius: 12px; font-weight: 700; text-align: center; }
 
@@ -431,15 +432,22 @@ body.cinema #btns:empty {min-height:0}
   </head>
   <body class="lobby">
     <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs id="faces"></defs></svg>
-    <svg id="board" aria-label="棋盘">
-      <defs id="skylines"></defs><g id="gSlab"></g>
-      <g id="gLots"></g>
-      <g id="gBld"></g>
-      <g id="gLab" class="labels"></g>
-      <g id="gFx"></g>
-      <g id="gTok"></g>
-      <g id="gFork"></g><g id="scene"></g>
-    </svg>
+    <div id="mapLayers" aria-label="棋盘">
+      <svg id="water"><g id="gSlab"></g></svg>
+      <svg id="traffic"></svg>
+      <svg id="board">
+        <defs id="skylines"></defs>
+        <g id="gLots"></g>
+        <g id="gBld"></g>
+        <g id="headingTrail" pointer-events="none"></g>
+        <g id="gLab" class="labels"></g>
+      </svg>
+      <svg id="actors">
+        <g id="gFx"></g>
+        <g id="gTok"></g>
+        <g id="gFork"></g><g id="scene"></g>
+      </svg>
+    </div>
 
     <div id="dawn"></div><div id="pins"></div><div id="inspect" hidden></div><div id="tl" class="col"></div>
     <div id="tr" class="col">
@@ -515,7 +523,9 @@ body.cinema #btns:empty {min-height:0}
         <div id="room" hidden>
           <div class="modes">
             <button type="button" data-mode="fast"><b>快速</b><svg></svg><small>环球 40 格 · 集齐同组</small></button>
-            <button type="button" data-mode="std"><b>标准</b><svg></svg><small>上海 83 格 · 岔路选线</small></button>
+            <button type="button" data-mode="std"><b>上海</b><svg></svg><small>83 格 · 黄浦江畔</small></button>
+            <button type="button" data-mode="dubai"><b>迪拜</b><svg></svg><small>134 格 · 棕榈岛</small></button>
+            <button type="button" data-mode="venice"><b>威尼斯</b><svg></svg><small>134 格 · 大运河</small></button>
           </div>
           <div id="funds"><label>开局的钱 <select aria-label="开局的钱"></select></label></div>
           <div class="limitTitle">第几天进决战</div>
@@ -531,6 +541,7 @@ body.cinema #btns:empty {min-height:0}
     <div id="end" class="screen">
       <section class="panel">
         <h2></h2>
+        <div id="winningSites" hidden></div>
         <ol class="rank"></ol>
         <button class="cta">再来一局</button>
         <div class="hint"></div>
@@ -645,6 +656,7 @@ body.cinema #btns:empty {min-height:0}
 
       function slab() {
         const g = $('gSlab')
+        $('traffic').replaceChildren()
         g.innerHTML = ''
         const R = R0,
           y = CY,
@@ -728,7 +740,7 @@ body.cinema #btns:empty {min-height:0}
           },
           g,
         )
-        if (M === MODES.std) return city(g)
+        if (M !== MODES.fast) { city(g); cityOverlay(g); return }
         // 中央街区：道路 + 暗楼地块
         for (let a = 0; a < 3; a++)
           for (let b = 0; b < 3; b++) {
@@ -764,7 +776,7 @@ body.cinema #btns:empty {min-height:0}
           [-192, y - 192, 384, y + 96, '#ffd98a', 12],
           [384, y - 96, -192, y + 192, '#ff6b6b', 8],
         ].forEach(([x1, y1, x2, y2, c, d]) => {
-          const e = S('ellipse', { rx: 5, ry: 2.5, fill: c }, g)
+          const e = S('ellipse', { rx: 5, ry: 2.5, fill: c }, $('traffic'))
           S('animateMotion', { path: `M${x1} ${y1}L${x2} ${y2}`, dur: d + 's', repeatCount: 'indefinite' }, e)
         })
       }
@@ -807,11 +819,12 @@ body.cinema #btns:empty {min-height:0}
             },
             w,
           )
+        const ships=S('g',{'clip-path':'url(#in)'},$('traffic'))
         ;[
           ['#ffd98a', 26],
           ['#ff8b8e', 34],
         ].forEach(([c, t]) => {
-          const b = S('g', {}, w)
+          const b = S('g', {}, ships)
           S('path', { d: 'M-13 -3h26l-5 8h-16z', fill: '#e8ecfa' }, b)
           S('rect', { x: -6, y: -9, width: 12, height: 6, fill: c }, b)
           S('animateMotion', { path: d, dur: t + 's', repeatCount: 'indefinite' }, b)
@@ -930,7 +943,7 @@ body.cinema #btns:empty {min-height:0}
         const district=['东园','西园'].includes(t.name)?'中心公园':t.name
         const id='district-'+district
         if(!$(id))S('g',{id},$('skylines')).innerHTML=landmark(district)
-        const k=(mode==='std'?[0,0,.47,.62,.78,.94]:[0,0,.5,.71,.94])[n]
+        const k=(mode!=='fast'?[0,0,.47,.62,.78,.94]:[0,0,.5,.71,.94])[n]
         const offset=(v-1)*4
         box(b,0,-11,24,6,c,t.i)
         if(v!==1||n>=3)box(b,side*19,-14,9,9+4*n+v*3,c,t.i)
@@ -1099,9 +1112,22 @@ body.cinema #btns:empty {min-height:0}
         }
       }
       let ORDER = []
+      function cityOverlay(g) {
+        const art=globalThis[M.scenery]
+        if(!art)return
+        for(const part of ['ground','front']){
+          const host=S('g',{'pointer-events':'none','data-m':M.m,'data-cy':CY,'data-r0':R0,
+            'data-cells':JSON.stringify(M.cells),'data-zones':JSON.stringify(M.zones)},g)
+          art[part](host)
+        }
+        for(const spot of M.spots.filter(s=>s.tile==null).sort((a,b)=>a.order-b.order)){
+          const mark=S('g',{'pointer-events':'none',transform:'translate('+((spot.x-spot.y)*HW)+' '+((spot.x+spot.y)*HH)+') scale('+(spot.scale||1)+')'},g)
+          drawCityMark(mark,spot.name)
+        }
+      }
       function drawBoard() {
         slab()
-        ;['gLots', 'gBld', 'gLab', 'gFx', 'gTok'].forEach((k) => ($(k).innerHTML = ''))
+        ;['gLots', 'gBld', 'headingTrail', 'gLab', 'gFx', 'gTok'].forEach((k) => ($(k).innerHTML = ''))
         lots = []
         for (const i of ORDER) {
           const tr = `translate(${P[i].x} ${P[i].y})`,
@@ -1137,6 +1163,9 @@ body.cinema #btns:empty {min-height:0}
           o.e = S('polygon', { class: 'edge', points: poly(dia(6)) }, o.g)
           o.b = S('g', { class: 'piece lot', transform: tr }, $('gBld'))
           o.n = S('g', { class: 'piece', transform: tr }, $('gLab'))
+          if(snapshot?.landmarks?.sites[i]){
+            o.crown=S('path',{d:'M-8 -5L-4 -1L0 -7L4 -1L8 -5L6 4H-6ZM-6 6H6',fill:'#ffda72',stroke:'#42260c','stroke-width':1.5,'stroke-linejoin':'round'},o.n)
+          }
           o.n1 = S('text', { class: 'nm', y: 14 }, o.n)
           o.n2 = S('text', { class: 'vl', y: 29 }, o.n)
           for (const h of [o.g, o.b]) {
@@ -1152,6 +1181,23 @@ body.cinema #btns:empty {min-height:0}
         }
 
       }
+      // A moving clock hand or lamp otherwise invalidates the entire streets layer.
+      // Retain the original stacking order, clip and coordinate system of the art.
+      function isolateDetails(group) {
+        for(const motion of group.querySelectorAll('animate,animateTransform')){
+          const shape=motion.parentNode
+          const lamp=shape.localName==='circle'
+          const center=lamp?[+shape.getAttribute('cx'),+shape.getAttribute('cy')]:
+            motion.getAttribute('from').split(' ').slice(1).map(Number)
+          const radius=lamp?3:9
+          const rect={x:center[0]-radius,y:center[1]-radius,width:2*radius,height:2*radius}
+          const host=S('foreignObject',rect)
+          shape.replaceWith(host)
+          const detail=S('svg',{width:rect.width,height:rect.height,viewBox:Object.values(rect).join(' ')},host)
+          detail.style.cssText='display:block;will-change:transform'
+          detail.append(shape)
+        }
+      }
       function paint(i, fx) {
         const t = L[i],
           o = lots[i],
@@ -1161,14 +1207,14 @@ body.cinema #btns:empty {min-height:0}
         o.l.setAttribute('fill', own ? mix(c, '#0b1020', 0.42) : '#141c33')
         o.r.setAttribute('fill', own ? mix(c, '#0b1020', 0.27) : '#10172b')
         o.n.setAttribute('class', 'piece' + (t.price && !own ? ' free' : ''))
-        o.n1.textContent = t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?'·大':'')
+        o.n1.textContent = M.shortNames ? (M.shortNames[t.name]||[...t.name].slice(0,4).join(''))+(t.building?(t.building==='大饭店'?'·饭':'·商')+t.level:t.type==='big'?'·大':'') : t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?'·大':'')
         o.n2.textContent = t.type==='bank' ? '经过领 '+money(snapshot?.bankAward||3000) : own
           ? (t.building==='商业中心'?'底租 ':'租 ') + (t.type === 'util' ? '骰×' + utilMult(t) : rent(t).toLocaleString())
           : t.price
             ? money(t.price)
             : t.type === 'tax'
               ? '缴 ' + shortCash(t.amount*indexValue())
-              : t.type.startsWith('cash') ? '+'+shortCash(t.type==='cash5000'?(snapshot?.cashTile??5000):10000*indexValue()) : t.type === 'start'
+              : t.type.startsWith('cash') ? '+'+shortCash(snapshot?.cashTile??(M!==MODES.fast?2000:1000)) : t.type === 'start'
                 ? goBonus()
                   ? '+' + money(goBonus())
                   : '经过领奖'
@@ -1186,7 +1232,18 @@ body.cinema #btns:empty {min-height:0}
           if (fx) b.setAttribute('class', 'grow')
         } else if (['prop','big','rail','util'].includes(t.type)) {
           drawDistrict(o.b,t,mode,null,flag)
-        } else special(o.b, t)
+        } else if(t.type==='dock')o.b.innerHTML=globalThis[M.scenery].dock()
+        else special(o.b, t)
+        if(M.art && !t.level && !t.rubble) {
+          const spot=M.spots.find(s=>s.tile===i)
+          const key=spot?.name || (t.price && !M.spots.some(s=>s.name===t.name)?t.name:null)
+          if(key && t.type!=='bank'){
+            const mark=S('g',{transform:'translate(0 -9) scale('+(spot?.scale||.52)+')','pointer-events':'none'},o.b)
+            drawCityMark(mark,key)
+            if(own)o.b.prepend(mark)
+          }
+        }
+        if (t.level===5 || mode==='fast')isolateDetails(o.b)
         if (fx && own) {
           const r = S(
             'polygon',
@@ -1310,7 +1367,7 @@ body.cinema #btns:empty {min-height:0}
         }
         if (!camBusy) {
           camBusy = true
-          lastFrame = 0
+          lastFrame = document.timeline.currentTime ?? performance.now()
           requestAnimationFrame(tick)
         }
       }
@@ -1318,7 +1375,7 @@ body.cinema #btns:empty {min-height:0}
       function tick(now) {
         if(snapshot?.phase?.scene){camBusy=false;return}
         let d = 0
-        const f = 1 - Math.exp(-Math.min(70, lastFrame ? now - lastFrame : 16) / 150)
+        const f = 1 - Math.exp(-Math.min(70, Math.max(0,now-lastFrame)) / 150)
         lastFrame = now
         for (const k in cam) {
           const v = aim[k] - cam[k]
@@ -1334,27 +1391,53 @@ body.cinema #btns:empty {min-height:0}
       }
       // Keep a padded SVG at the last painted camera. During motion transform
       // that layer, re-anchoring only before a viewport edge can enter the frame.
-      let painted,settleView,framesProbe
-      function view(sharp=false) {
-        const bd=$('board'),W=innerWidth,H=innerHeight
-        const z=W/cam.w,pad=Math.min(360,Math.round(W*.26))
-        const scale=painted?painted.w/cam.w:1
-        const dx=painted?(painted.x-cam.x)*z:0,dy=painted?(painted.y-cam.y)*z:0
-        const repaint=sharp || !painted || painted.W!==W || painted.H!==H ||
-          scale>1.22 || scale<.82 || Math.abs(dx)+W/2+3>(W/2+pad)*scale ||
-          Math.abs(dy)+H/2+3>(H/2+pad)*scale
+      let settleView,framesProbe,dragging=false,wheelUntil=0,refineFrame
+      function settleCamera(){
         clearTimeout(settleView)
-        if(repaint){
-          const b=pad/z
-          const rect=[cam.x-cam.w/2-b,cam.y-cam.h/2-b,cam.w+2*b,cam.h+2*b].join(' ')
-          bd.style.setProperty('--bleed',pad+'px')
-          if(bd.getAttribute('viewBox')!==rect){framesProbe?.redraw(sharp);bd.setAttribute('viewBox',rect)}
-          bd.style.transform=''
-          painted={...cam,W,H}
-        }else if(dx || dy || scale!==1){
-          bd.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')'
-          settleView=setTimeout(()=>view(true),100)
-        }else bd.style.transform=''
+        cancelAnimationFrame(refineFrame)
+        if(dragging || camBusy)return
+        if(![...$('mapLayers').children].some(l=>l.anchor && Math.abs(l.anchor.w/cam.w-1)>1e-6))return
+        // Refine foreground and background on successive frames after zoom.
+        settleView=setTimeout(()=>{
+          if(dragging || camBusy)return
+          view(true,'foreground')
+          refineFrame=requestAnimationFrame(()=>{
+            refineFrame=requestAnimationFrame(()=>{
+              if(!dragging && !camBusy)view(true,'background')
+            })
+          })
+        },Math.max(160,wheelUntil-performance.now()))
+      }
+      function view(sharp=false,part) {
+        const bd=$('mapLayers'),W=innerWidth,H=innerHeight
+        const z=W/cam.w,pad=Math.min(360,4*Math.round(W*.065))
+        clearTimeout(settleView)
+        cancelAnimationFrame(refineFrame)
+        if(bd.style.getPropertyValue('--bleed')!==pad+'px')bd.style.setProperty('--bleed',pad+'px')
+        let scaled=false
+        for(const layer of bd.children){
+          const back=layer.id==='water'||layer.id==='traffic'
+          if(part && back!==(part==='background'))continue
+          const a=layer.anchor,scale=a?a.w/cam.w:1
+          const dx=a?(a.x-cam.x)*z:0,dy=a?(a.y-cam.y)*z:0
+          // Refresh the background first, while the street layer has spare pixels.
+          const margin=back ? pad*.16 : 3
+          if(sharp || !a || a.W!==W || a.H!==H || scale>(back ? 1.30 : 1.22) || scale<(back ? .78 : .82) ||
+            Math.abs(dx)+W/2+margin>(W/2+pad)*scale || Math.abs(dy)+H/2+margin>(H/2+pad)*scale){
+            const b=pad/z
+            const rect=[cam.x-cam.w/2-b,cam.y-cam.h/2-b,cam.w+2*b,cam.h+2*b].join(' ')
+            if(layer.getAttribute('viewBox')!==rect){
+              framesProbe?.redraw(sharp)
+              layer.setAttribute('viewBox',rect)
+            }
+            layer.style.transform=''
+            layer.anchor={...cam,W,H}
+          }else{
+            if(Math.abs(scale-1)>1e-6)scaled=true
+            layer.style.transform=dx||dy||scale!==1?'translate3d('+dx+'px,'+dy+'px,0)'+(scale===1?'':' scale('+scale+')'):''
+          }
+        }
+        if(!sharp && scaled)settleCamera()
         if(pins.length)alignPins()
         if(remoteMap)alignRemote()
         const small = innerWidth / cam.w < 0.5
@@ -1378,6 +1461,11 @@ body.cinema #btns:empty {min-height:0}
           c.className = 'card' + (p.i === my ? ' me' : '')
           c.style.setProperty('--c', p.c)
           c.innerHTML = `${faceHTML(p.look)}<div><div class="n"></div><div class="balance"><div class="m"></div><span class="delta"></span></div><div class="k"></div></div><span class="hand"></span>`
+          if(snapshot.landmarks){
+            const score=document.createElement('span')
+            score.className='landScore'
+            c.append(score)
+          }
           addTrustBadge(c,p.look)
           c.querySelector('.n').textContent = p.name
           c.onclick = (e) => {
@@ -1442,23 +1530,23 @@ body.cinema #btns:empty {min-height:0}
           if(own && t.owner!==my && pl[my]?.goods?.includes('政变'))
             h+=row('政变需付',money(t.coupPrice)+(pl[my].cash<t.coupPrice?' · 不足':''))
           if (own) h += row(t.building==='商业中心'?'底租':'当前租金', t.type === 'util' ? '骰子 ×' + utilMult(t) : money(rent(t)))
-          if(snapshot?.mode==='std'){
+          if(snapshot?.mode!=='fast'){
             h+=row('加盖',t.cost?money(t.cost):'满级')
             if(t.type==='big')h+=row(t.building||'双格共用',t.level?t.level+'级 · '+(t.building==='大饭店'?'住一天':'底租 × 1–3'):'商业中心或大饭店')
             else {
               h+=row('同街相邻相加',t.level+' 级')
-              h+='<div class="rents">'+[.5,1,1.75,3,5,8].map((r,k)=>`<span class="${own&&k===t.level?'on':''}">${k}级<b>${Math.round(DATA[i][2]*r*snapshot.mult)}</b></span>`).join('')+'</div>'
+              h+='<div class="rents">'+G.street.map((r,k)=>`<span class="${own&&k===t.level?'on':''}">${k}级<b>${Math.round(DATA[i][2]*r*snapshot.mult)}</b></span>`).join('')+'</div>'
             }
           }else if (t.type === 'prop') {
             const group = L.filter((x) => x.type === 'prop' && x.group === t.group)
             h += row('房屋', t.level >= 4 ? '酒店' : t.level + ' 栋')
-            h += row('盖房', t.level>=4?'满级':own && !snapshot.pairDay && rent(t)>=G.maxRent?'租金已到顶':money(t.cost))
+            h += row('盖房', t.level>=4?'满级':own && rent(t)>=G.maxRent?'租金已到顶':money(t.cost))
             h += row('同组', group.map((x) => x.name).join('、'))
-            h += `<div class="rents quick">${G.quick.map((r, k) => `<span class="${own && k === t.level ? 'on' : ''}">${['空地', '1 层', '2 层', '3 层', '酒店'][k]}<b>${Math.min(snapshot.pairDay?Infinity:G.maxRent,Math.round(DATA[i][2] * r * (own && group.every(x=>x.owner===t.owner)?2:1) * snapshot.mult)).toLocaleString()}</b></span>`).join('')}</div>`
+            h += `<div class="rents quick">${G.quick.map((r, k) => `<span class="${own && k === t.level ? 'on' : ''}">${['空地', '1 层', '2 层', '3 层', '酒店'][k]}<b>${Math.min(G.maxRent,Math.round(DATA[i][2] * r * (own && group.every(x=>x.owner===t.owner)?2:1) * snapshot.mult)).toLocaleString()}</b></span>`).join('')}</div>`
             if (own) h += row('集齐', `${group.filter((x) => x.owner === t.owner).length} / ${group.length}`)
           }
         } else
-          h += `<div>${{ start: `经过或停下领 ${money(snapshot.bonus)}。`, jail: '只是探监，不用停留。', parking: '安全区，什么都不发生。', gotojail: '送进监狱一天，免罪可挡，超时自动用。', chance: '当场翻一张事件卡。', fate: '当场翻一张事件卡。', fortune: '当场翻一张事件卡。', tax: '交给银行 ' + money(t.amount*indexValue()), bank: '经过领 '+money(snapshot.bankAward)+'，停下领10%利息，最多 '+money(1500*indexValue())+'', shop:'随机四张，'+money(800*snapshot.shopScale)+' 至 '+money(5000*snapshot.shopScale),path:'安全通行',cash5000:'领取 '+money(snapshot.cashTile),cash10000:'领取 '+money(10000*indexValue()),card1:'停下抽一张卡',card2:'停下抽两张卡',card3:'停下抽三张卡',quiz:'当场翻一张事件卡',minigame:'当场翻一张事件卡', metro: '直达另一座地铁站。', magic: '和随机一名玩家互换位置。', hospital: '交 '+money(500*indexValue())+'，休息一天。', news: '触发一条影响全城的新闻。' }[t.type]}</div>`
+          h += `<div>${{ start: `经过或停下领 ${money(snapshot.bonus)}。`, jail: '只是探监，不用停留。', parking: '安全区，什么都不发生。', gotojail: '送进监狱一天，免罪可挡，超时自动用。', chance: '当场翻一张事件卡。', fate: '当场翻一张事件卡。', fortune: '当场翻一张事件卡。', tax: '交给银行 ' + money(t.amount*indexValue()), bank: '经过领 '+money(snapshot.bankAward)+'，停下领10%利息，最多 '+money(1500*indexValue())+'', shop:'随机四张，'+money(800*snapshot.shopScale)+' 至 '+money(5000*snapshot.shopScale),path:'安全通行',dock:'沿码头通行',cash5000:'领取 '+money(snapshot.cashTile),cash10000:'领取 '+money(snapshot.cashTile),card1:'停下抽一张卡',card2:'停下抽两张卡',card3:'停下抽三张卡',quiz:'当场翻一张事件卡',minigame:'当场翻一张事件卡', metro: '直达另一座地铁站。', magic: '和随机一名玩家互换位置。', hospital: '交 '+money(500*indexValue())+'，休息一天。', news: '触发一条影响全城的新闻。' }[t.type]}</div>`
         el.innerHTML = h
         el.style.setProperty('--tc', own ? pl[t.owner].c : '#8a8265')
         const [x, y] = toScreen(P[i].x, P[i].y),
@@ -1521,6 +1609,7 @@ body.cinema #btns:empty {min-height:0}
           p.actor = S('g', {class:'boardActor'}, k)
           p.actor.innerHTML = figure(p.look)
           p.rig = addRig(p.actor, p.i)
+          p.pointerGroup = S('g', {class:'bearing'}, k)
           p.tag = p.rig.tag = S('g', {}, k)
           const me = p.i === my,
             w = Math.max(42, [...p.name].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 14 : 9), 0) + 12)
@@ -1633,7 +1722,7 @@ body.cinema #btns:empty {min-height:0}
           for (const k in to) c[k] += (to[k] - c[k]) * (k === 'face' || k === 'size' ? turnF : f)
           const [doll, upper, head, a0, a1, l0, l1] = g.part,
             v = (n) => n.toFixed(2),
-            set = (e, t) => e.setAttribute('transform', t)
+            set = (e, t) => {if(e.getAttribute('transform')!==t)e.setAttribute('transform',t)}
           set(doll, `translate(0 ${v(c.y)}) rotate(${v(c.rot)}) scale(${v(c.face * c.sx * c.size)} ${v(c.sy * c.size)})`)
           set(upper, `translate(0 ${v(c.up)}) rotate(${v(c.lean)} 0 -13)`)
           set(head, `rotate(${v(c.head)} 0 -30)`)
@@ -1679,7 +1768,8 @@ body.cinema #btns:empty {min-height:0}
       function putTok(p) {
         const tiny = document.body.classList.contains('over'),
           s = tiny ? Math.min(1.85, (cam.w / innerWidth) * 0.62) : p.sc
-        p.tok.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${s.toFixed(3)})`)
+        const transform=`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${s.toFixed(3)})`
+        if(p.tok.getAttribute('transform')!==transform)p.tok.setAttribute('transform',transform)
       }
       function spot(p) {
         const s = alive().filter((q) => q.pos === p.pos),
@@ -1904,7 +1994,7 @@ body.cinema #btns:empty {min-height:0}
       }
       {
         const pts = new Map(),
-          bd = $('board')
+          bd = $('mapLayers')
         let moved = false
         const mid = () => {
           const [a, b = a] = pts.values()
@@ -1915,6 +2005,7 @@ body.cinema #btns:empty {min-height:0}
           (e) => {
             e.preventDefault()
             if(remoteMap)return
+            wheelUntil=performance.now()+360
             framesProbe?.wheel()
             zoom(e.clientX, e.clientY, Math.exp(-clamp(e.deltaY, -180, 180) * 0.0016))
           },
@@ -1930,7 +2021,7 @@ body.cinema #btns:empty {min-height:0}
           if (!o) return
           if (!moved && Math.hypot(e.clientX - o[0], e.clientY - o[1]) < 6 && pts.size < 2) return
           if (!moved) {
-            moved = true
+            moved = dragging = true
             bd.classList.add('drag')
             clearSel()
           }
@@ -1942,13 +2033,19 @@ body.cinema #btns:empty {min-height:0}
         })
         const up = (e) => {
           pts.delete(e.pointerId)
-          if (!pts.size){framesProbe?.up();bd.classList.remove('drag')}
+          if (!pts.size && dragging) {
+            dragging=false
+            settleCamera()
+            framesProbe?.up()
+            bd.classList.remove('drag')
+          }
         }
         addEventListener('pointerup', up)
         addEventListener('pointercancel', up)
         addEventListener('blur', () => {
           framesProbe?.up()
           pts.clear()
+          if(dragging){dragging=false;settleCamera()}
           bd.classList.remove('drag')
         })
         bd.addEventListener(
@@ -2114,7 +2211,7 @@ body.cinema #btns:empty {min-height:0}
         const full=role<0||ended
         $('idleChoices').hidden=!idle
         $('tableState').textContent=[
-          (mode==='std'?'上海':'快速')+(playing?' · 对局中':' · 大厅')+(roster[owner]?' · 房主 '+roster[owner].name:''),
+          (MAPS[mode].name)+(playing?' · 对局中':' · 大厅')+(roster[owner]?' · 房主 '+roster[owner].name:''),
           online.length?'在线 · '+online.join('、'):'',
           roster.some(s=>s.bot)?'电脑 '+roster.filter(s=>s.bot).length+' 人':'',
           away.length?'离线 · '+away.join('、'):'',
@@ -2145,17 +2242,15 @@ body.cinema #btns:empty {min-height:0}
         $('menu').style.setProperty('--c', HUE[roster[my]?.look]||'#8bbcff')
         document.body.classList.remove('collecting','cinema')
         syncMusic(false)
-        $('funds').hidden=mode!=='std'
+        $('funds').hidden=mode==='fast'
         const field=$('funds').querySelector('select')
         if(!field.options.length)for(const n of [20000,40000,60000])field.add(new Option(money(n),n))
         field.disabled=!host
         field.value=opening
         field.onchange=()=>send({type:'opening',value:+field.value})
 
-        const count=roster.length
-        const warmup=mode==='fast'&&count<=3?'1.05、1.10、1.15':'1.25、1.5、1.75'
         $('duelRule').textContent=(mode==='fast'?'开局 $10,000，过起点领 $2,000。':'')+'物价固定。'+
-          (!duelRound?'不限天数，不进入决战。':'决战前三天房租 ×'+warmup+'，第四天起在 1.75 倍上每天加 '+rules.rentStep+' 倍，若只剩两人每天再加 '+rules.pairStep+' 倍。每 '+rules.growthEvery+' 天长一层，欠租出局地归房东。')
+          (!duelRound?'不限天数，不进入决战。':'决战前五天按平时收租，之后每 5 天加 0.25 倍，剩两人也一样。每 '+rules.growthEvery+' 天长一层，单笔租金有保护。')
         $('limits').replaceChildren()
         for(const [r,estimate] of roundOptions){
           const b=document.createElement('button')
@@ -2440,6 +2535,15 @@ body.cinema #btns:empty {min-height:0}
             : p.jailed ? '服刑 '+p.jailed+' 天' : p.stay==='hospital' ? '住院' : p.slow ? '限行 '+p.slow+' 天' : ''
           p.card.querySelector('.k').textContent=p.out?'破产了':status||lots
           p.card.classList.toggle('hasState',!!status)
+          if(snapshot.landmarks){
+            const rule=snapshot.landmarks
+            const count=p.landmarkIds.length
+            const held=p.heldSince!=null
+            const mark=p.card.querySelector('.landScore')
+            mark.hidden=!!p.out || (p.i!==my && count<rule.required-1)
+            mark.classList.toggle('holding',held)
+            mark.textContent=held?'守 '+Math.max(0,rule.days+ p.heldSince-round)+'天':count+'/'+rule.required
+          }
 
         })
         document.documentElement.style.setProperty('--top', $('tl').offsetHeight + 'px')
@@ -2474,8 +2578,12 @@ body.cinema #btns:empty {min-height:0}
         $('pick').classList.remove('on')
         $('news').classList.remove('on')
         e.classList.add('on')
+        statusText('',0)
+        requestAnimationFrame(chatSize)
         e.style.setProperty('--c', w.c)
-        e.querySelector('h2').textContent = (h.showdown?'决战胜出\n':'')+w.name+' 赢了'
+        $('winningSites').hidden=!h.winningSites
+        $('winningSites').textContent=h.winningSites?.join(' · ')||''
+        e.querySelector('h2').textContent = (h.winningSites?'地标胜利\n':h.showdown?'决战胜出\n':'')+w.name+' 赢了'
         e.querySelector('.rank').replaceChildren(
           ...h.order.map(i=>pl[i])
             .map((q) => {
@@ -2534,6 +2642,7 @@ body.cinema #btns:empty {min-height:0}
           left = Math.max(0, h.end - (Date.now() + offset))
 
         document.body.classList.toggle('collecting',h.scene==='rent')
+        showHeadings(h)
         actions.replaceChildren()
         actions.classList.toggle('swap',!!h.swap && mine)
         actions.classList.toggle('market', !!h.shop && mine)
@@ -2544,6 +2653,7 @@ body.cinema #btns:empty {min-height:0}
         actions.scrollTop=0
         $('pick').classList.toggle('on', !!h.cards || h.kind === 'card')
         const reply = (v) => {
+          if (start) showHeadings({})
           send({ type: 'answer', id: h.id, value: v })
 
           for (const b of document.querySelectorAll('#btns button,#cards button')) b.disabled = true
@@ -2660,6 +2770,19 @@ body.cinema #btns:empty {min-height:0}
                 cancel.textContent='取消';cancel.onclick=()=>strip.remove()
                 strip.append(cancel,buy);actions.before(strip)
               }
+            }else if(value==='reverse' && h.aboutFace){
+              b.onclick=()=>{
+                showHeadings(h,true)
+                actions.classList.remove('many')
+                const back=document.createElement('button'),confirm=document.createElement('button')
+                back.className='btn'
+                back.textContent='取消'
+                back.onclick=()=>promptUI(h,p)
+                confirm.className='btn main'
+                confirm.textContent='确认转向'
+                confirm.onclick=()=>reply(value)
+                actions.replaceChildren(back,confirm)
+              }
             }else if(!b.disabled)b.onclick = () => reply(value)
             actions.append(b)
           })
@@ -2682,7 +2805,7 @@ body.cinema #btns:empty {min-height:0}
           news.style.setProperty('--nc', h.kind === 'broke' ? p.c : 'var(--moon)')
         }
         const who = mine ? '轮到你了' : pl[h.actor??turn].name
-        if(h.rolls) say('',h.kind==='lineup'?pl[turn].name+' 先走':h.text,'',h.kind==='lineup'?(snapshot.mode==='std'?'按此顺序行动 · 每次经过银行都领钱':'每天按这个顺序行动'):h.attempt>1?'只重掷同点玩家，其他名次不变':'点数大先走 · 未点自动掷')
+        if(h.rolls) say('',h.kind==='lineup'?pl[turn].name+' 先走':h.text,'',h.kind==='lineup'?(snapshot.mode!=='fast'?'按此顺序行动 · 每次经过银行都领钱':'每天按这个顺序行动'):h.attempt>1?'只重掷同点玩家，其他名次不变':'点数大先走 · 未点自动掷')
         else if (band || h.cards || ['card', 'end'].includes(h.kind)) say('')
         // 点数等骰子落定再显示，免得提前剧透
         else if (h.kind === 'dice') say('')
@@ -2717,6 +2840,8 @@ body.cinema #btns:empty {min-height:0}
         if (mine && start && phone && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60)
         if (h.kind === 'end') setTimeout(() => snapshot?.phase === h && results(h), 900)
       }
+      /* CITY_ART */
+      ;
       /* BOARD_SCENES */
       let animationId = 0
       function animatePhase(h, p) {
@@ -2846,6 +2971,7 @@ body.cinema #btns:empty {min-height:0}
           if(page>=0)openBook(page)
         }
         updateDeck(first?null:prev)
+        landmarkNotice(m,first?null:prev)
         hands(first?null:prev,h)
         playPhase(h,first?null:prev)
         tip(-1)

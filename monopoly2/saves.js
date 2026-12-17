@@ -1,3 +1,4 @@
+import { MODES } from './board.js'
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, unlinkSync, chmodSync } from 'node:fs'
 import { join } from 'node:path'
 import { bag } from './game.js'
@@ -71,7 +72,7 @@ export function storage(dir) {
       const path=join(dir,name)
       try{
         const r=JSON.parse(readFileSync(path,'utf8'))
-        if(r.version!==1||name!=='table-'+r.id+'.json'||!['std','fast'].includes(r.mode)||
+        if(r.version!==1||name!=='table-'+r.id+'.json'||!Object.hasOwn(MODES,r.mode)||
            !Array.isArray(r.seats)||!r.seats.length||r.seats.length>8||
            r.seats.some(s=>typeof s.name!=='string'||!Number.isInteger(s.look)||s.look<0||s.look>=8)||
            (r.chat&&!Array.isArray(r.chat)))throw Error('Invalid table')
