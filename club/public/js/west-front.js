@@ -106,9 +106,10 @@ export class WestFront {
     const seats=this._lobbySeats, you=this._lobbyYou;
     if(seats&&you!=null&&seats.some(s=>s.id===you)){
       const s=seats[i], portrait=this.w<this.h;
-      if(s.id===you)return {x:0,z:portrait?.28:.36,scale:portrait?.58:.9};
+      if(s.id===you)return {x:0,z:portrait?.28:.36,scale:portrait?(n<=3?.75:.56):.9};
       const others=seats.filter(v=>v.id!==you), j=Math.max(0,others.findIndex(v=>v.id===s.id)), layer=Math.floor(j/2), side=j%2===0?-1:1;
-      const gap=portrait?.82:n>=7?1.16:n>=5?1.32:1.48;
+      if (portrait && n>=6) return {x:side*(.88+.635*layer),z:0,scale:.315};
+      const gap=portrait?(n<=3?1.55:.81):n>=7?1.16:n>=5?1.32:1.48;
       return {x:side*gap*(layer+1),z:.05+layer*(portrait?.22:.12),scale:portrait?(n>=6?.4:.48):n>=7?.62:n>=5?.72:.8};
     }
     const wide = this.h < 500;
@@ -125,6 +126,11 @@ export class WestFront {
     }
     seats.forEach((s, i) => {
       let a = this.actors.get(s.id), slot = this.slotFor(i, n);
+      if (a && opts.choosing && s.id===opts.you && a.look!==s.look) {
+        if(this.swap)this.kill(this.swap.old);
+        this.swap={old:a,start:now,dir:this.swapDirection||1};
+        this.actors.delete(s.id); a=null;
+      }
       if (a && (a.leaving || a.look !== (((s.look | 0) % 8 + 8) % 8) || a.name !== s.name)) { this.kill(a); this.actors.delete(s.id); a = null; }
       if (!a) {
         const direct = !!opts.instantAll || !!opts.choosing && s.id === opts.you || (opts.initial && s.id !== opts.you);
@@ -139,23 +145,25 @@ export class WestFront {
     return { added, removed };
   }
   beginSeating(seats, done) {
-    this.mode = 'seat'; this.seatT = this.time; this._seatFired = false; this.seatDone = done || (() => {}); this.seatTable.visible = true; this.greetQueue.length = 0; this.activeGreet = null;
+    this.mode = 'seat'; this.seatT = this.time; this._seatFired = false; this.seatDone = done || (() => {}); if(this.swap){this.kill(this.swap.old);this.swap=null}
+    this.seatTable.visible = false; this.greetQueue.length = 0; this.activeGreet = null;
     this._camFrom = { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, tx: this._look.x, ty: this._look.y, tz: this._look.z, fov: this.camera.fov };
-    this._camTo = { x: 0, y: 3.35, z: 6.7, tx: 0, ty: .98, tz: .48, fov: 34 };
+    this._camTo = { x: 0, y: this.w<this.h?6:3.35, z: this.w<this.h?17:9.5, tx: 0, ty: .98, tz: .48, fov: 34 };
     const n = seats.length, list = [...this.actors.values()].filter(a => !a.leaving);
     list.forEach((a, i) => {
       let slot; if (n <= 1) slot = { x: 0, z: 2.38 }; else { const ang = -2.45 + (i / (n - 1)) * 4.9; slot = { x: Math.sin(ang) * 2.72, z: .72 + Math.cos(ang) * 1.62 }; }
+      a.scale=Math.max(.7,a.scale);
       a.mode = 'seat'; a.qx = slot.x; a.qz = slot.z; a.needGreet = false; a.t0 = this.time;
     });
   }
   snapCam() {
-    if (this.mode === 'pick') { const h = this.h || innerHeight; this.camera.position.set(0, h < 500 ? 1.05 : 1.22, h < 500 ? 7.6 : 7.25); this._look.set(0, h < 500 ? 1.52 : 1.55, 0); this.camera.fov = h < 500 ? 27 : 29; }
+    if (this.mode === 'pick') { const h = this.h || innerHeight; this.camera.position.set(0, h < 500 ? 1.05 : 1.22, innerWidth < h ? 12 : h < 500 ? 7.6 : 7.25); this._look.set(0, h < 500 ? 1.52 : 1.55, 0); this.camera.fov = h < 500 ? 27 : 29; }
     else if (this.mode === 'lobby') this.cameraLobby(1);
     this.camera.aspect = (this.w || innerWidth) / (this.h || innerHeight); this.camera.updateProjectionMatrix(); this.camera.lookAt(this._look);
   }
   cameraLobby(k = 1) {
     const h = this.h, w = this.w, top = this.safe.top || 0, bottomY = h - (this.safe.bottom || 0), center = (top + bottomY) / 2, dy = h / 2 - center;
-    const count = this.actors.size, portrait = w < h && w < 600; const z = portrait ? 25.5 : h < 500 ? 11.0 : count >= 7 ? 11.25 : count >= 5 ? 11.05 : 10.8, camY = portrait ? 4.7 : 2.18, fov = 31, ppu = h / (2 * z * Math.tan(fov * PI / 360));
+    const count = this.actors.size, portrait = w < h && w < 600; const z = portrait ? (count <= 3 ? 17 : count >= 8 ? 28 : 25.5) : h < 500 ? 11.0 : count >= 7 ? 11.25 : count >= 5 ? 11.05 : 10.8, camY = portrait ? 4.7 : 2.18, fov = 31, ppu = h / (2 * z * Math.tan(fov * PI / 360));
     const targetY = 1.2 - dy / ppu; const pos = { x: 0, y: camY, z }, look = { x: 0, y: targetY, z: 0 };
     if (k >= 1) { this.camera.position.set(pos.x, pos.y, pos.z); this._look.set(look.x, look.y, look.z); } else { this.camera.position.lerp(new THREE.Vector3(pos.x, pos.y, pos.z), k); this._look.lerp(new THREE.Vector3(look.x, look.y, look.z), k); }
     this.camera.fov = fov; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.camera.lookAt(this._look);
@@ -215,10 +223,21 @@ export class WestFront {
       if (this.mode === 'lobby') {
         this.cameraLobby(1);
         if (!this.activeGreet && this.greetQueue.length) { const id = this.greetQueue.shift(), a = this.actors.get(id); if (a && !a.leaving && a.mode === 'idle' && a.needGreet) { a.mode = 'greet'; a.greetStart = t; a.needGreet = false; this.activeGreet = { id }; } else if (a && a.mode !== 'idle' && !a.leaving) this.greetQueue.push(id); }
-        for (const a of [...this.actors.values()]) { const pose = this.blankPose(t, a.look); const y = this.poseLobbyActor(a, dt, t, pose); if (y == null) continue; this.updateActorVisual(a, y, pose); }
+        for (const a of [...this.actors.values()]) { const pose = this.blankPose(t, a.look); const y = this.poseLobbyActor(a, dt, t, pose); if (y == null) continue; this.updateActorVisual(a, y, pose);
+          if(this.swap && a.id===this._lobbyYou){
+            const {old,start,dir}=this.swap,u=clamp((t-start)/.6);
+            old.fig.group.position.x=-dir*Math.min(1,u*2)*1.25;
+            old.fig.group.scale.setScalar(old.scale*Math.max(0,1-2*u));
+            a.fig.group.position.x=dir*Math.min(1,2-2*u)*1.25;
+            a.fig.group.scale.setScalar(a.scale*Math.max(0,2*u-1));
+            if(u>=1){this.kill(old);this.swap=null}
+          }
+        }
       } else {
         const u = clamp((t - this.seatT) / 1.2), e = ease.inOut(u), f = this._camFrom, d = this._camTo; if (f && d) { this.camera.position.set(lerp(f.x, d.x, e), lerp(f.y, d.y, e), lerp(f.z, d.z, e)); this._look.set(lerp(f.tx, d.tx, e), lerp(f.ty, d.ty, e), lerp(f.tz, d.tz, e)); this.camera.fov = lerp(f.fov, d.fov, e); this.camera.updateProjectionMatrix(); this.camera.lookAt(this._look); }
         for (const a of [...this.actors.values()]) { const pose = this.blankPose(t, a.look); const y = this.poseLobbyActor(a, dt, t, pose); if (y == null) continue; this.updateActorVisual(a, y, pose); }
+        this.seatTable.visible=u>.6;
+        this.seatTable.position.y=-1.3*(1-ease.inOut(clamp((u-.6)/.4)));
         if (u >= 1 && !this._seatFired) { this._seatFired = true; this.seatDone(); }
       }
     }

@@ -301,3 +301,47 @@ input{min-height:44px!important;font-size:max(16px,1em)}
  #app.choosing .solo-choose{left:50%;bottom:10px;right:auto;min-width:150px;min-height:48px;font-size:23px;padding:5px 13px;transform:translateX(-50%)}
  #app.choosing .solo-dots{display:none}
 }
+
+@media (orientation:portrait) and (max-width:900px){
+ #app .lobby-bar{display:grid;grid-template-columns:1fr;gap:5px;height:auto;padding:7px;inset:0 0 auto}
+ #app .lb-brand,#app .lobby-feed,#app .lc-label,#app .ar-label,#app .game-card :is(.g-ico,.g-sub,.g-pick){display:none}
+ #app .lb-facts,#app .lb-tools{display:flex;justify-content:center;gap:4px;position:static;margin:0}
+ #app .lb-facts .fact{font-size:12px;padding:4px}
+ #app .lb-tools button{flex:1;min-width:0;padding:4px;font-size:15px}
+ #app .lobby-deck{display:block;position:absolute;inset:auto 6px 10px;width:auto;height:auto;max-height:none;padding:8px}
+ #app :is(.lobby-controls,.lc-lower,.lc-games,.lobby-actions,.ante-row){display:flex;gap:6px;min-width:0;width:100%;height:auto;flex-wrap:nowrap;margin:0}
+ #app :is(.lobby-controls,.lc-lower){flex-direction:column}
+ #app :is(.game-card,.ante-chip,.lobby-actions button){width:auto;min-width:0;flex:1;padding:3px;height:46px;min-height:44px;text-align:center}
+ #app .g-name{font-size:16px}
+ #app.prejoin .solo-join{max-width:100%;width:100%;justify-content:center}
+ #app.prejoin .solo-join input{width:47%;font-size:14px}
+ #app.choosing .solo-info{left:10px;right:10px;width:auto;transform:none;bottom:88px}
+ #app.choosing .solo-arrow{top:28%}
+}
+#app #screen-result.farewell{visibility:hidden;pointer-events:none;opacity:0}
+@media (orientation:portrait) and (max-width:900px){
+ #app .topbar{display:flex;flex-wrap:wrap;height:auto;justify-content:space-between;gap:6px}
+ #app .topbar>div{position:static;transform:none;flex:0 1 auto}
+ #app .topbar .top-right{width:100%;display:flex;gap:4px}
+ #app .top-right button{min-width:0;flex:1;padding:0;font-size:14px}
+ #app .receipt{display:flex;flex-direction:column;max-height:94dvh;width:96vw;overflow-y:auto}
+ #app .rc-left,#app .rc-right{flex:none;width:100%;height:auto;max-height:none;overflow:visible;padding:12px}
+ #app .rc-brand h2{font-size:21px}
+ #app .rc-meta,#app .rc-num,#app .rc-row,#app .rc-cols{font-size:13px}
+ #app :is(.rc-row,.rc-cols){grid-template-columns:24px 1fr 58px 48px}
+ #app .rc-list{max-height:35dvh}
+ #app .receipt button.big{font-size:17px;white-space:normal}
+}
+@media (orientation:portrait) and (max-width:900px){
+ #app #centerFx.holdem{top:64%!important}
+ #app #centerFx.holdem .board-cards .card{width:40px;height:56px}
+ #app .rc-brand h2{white-space:nowrap;font-size:17px}
+ #app .rc-brand h2 small{display:none}
+ #app .rc-stamp{display:none}
+ #app .room-chip{font-size:11px}
+}
+#app #rulesPanel .rp-head h3{color:#fff5ce!important}
+@media (orientation:portrait) and (max-width:900px){
+ #app #rulesPanel :is(p,li){font-size:14px;line-height:1.55}
+ body.forehead-on #app #centerFx{top:60%!important}
+}

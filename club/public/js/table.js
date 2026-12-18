@@ -138,6 +138,16 @@ class ClubApp {
     for(const el of [this.handRack,this.actionDock,this.diceDock,document.querySelector('.topbar')]){const r=this.domRect(el,3);if(r)rects.push(r)}
     const faces=this.headObstacles(sc);rects.push(...faces);
     const me=items.find(o=>o.id===st.you);if(me){const hr=this.handRack.getBoundingClientRect();fixed[me.id]={x:Math.round(hr.width?hr.right+9:170),y:Math.round(hr.height?hr.bottom-me.h-7:H-50),w:me.w,h:me.h};rects.push(fixed[me.id])}
+    if(W<H || st.game==='forehead'){
+      const seats=items.filter(o=>o.id!==st.you).sort((a,b)=>sc.actors.get(a.id).home.x-sc.actors.get(b.id).home.x);
+      seats.forEach((o,i)=>{
+        const pt=sc.projectSeat(o.id);
+        const lift=st.game==='forehead'? (W<H?50:74):14;
+        const row=W<H && seats.length>4 ? i%2 : 0;
+        fixed[o.id]={x:clamp(pt.x-o.w/2,3,W-o.w-3),y:pt.y-lift-o.h-row*(o.h+14),w:o.w,h:o.h};
+      });
+      return fixed;
+    }
     const opp=items.filter(o=>o.id!==st.you).map(o=>{const a=sc.actors.get(o.id),f=faces.find(x=>x.seat===o.id),bank=sc.projectBet?sc.projectBet(o.id):null;const cand=[];if(!f)return{o,cand};const cx=f.x+f.w/2;
       cand.push({kind:'above',x:Math.round(cx-o.w/2),y:Math.round(f.y-o.h-11),cost:0});
       cand.push({kind:'under',x:Math.round(cx-o.w/2),y:Math.round(f.y+f.h+4),cost:1});
@@ -233,9 +243,9 @@ class ClubApp {
       if (this.bubbleNodes && this.bubbleNodes.size) for (const [b, el] of this.bubbleNodes) { const p = this.labelEls.get(b.seatId); const pp = sc.projectSeat(b.seatId); if (!pp) continue; const h = p ? p.offsetHeight : 26; el.style.transform = 'translate(' + pp.x.toFixed(1) + 'px,' + (pp.y - 3 - h).toFixed(1) + 'px) translate(-50%,-100%)'; const age = performance.now() - b.born; el.style.marginTop = (-.25 * Math.max(0, 1 - age / 260)).toFixed(2) + 'rem'; }
     }
   }  // ———————— 选人物 / 进门页 ————————
-  changeLook(dir){let n=((this.uiLook+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;const taken=(this.state?.seats||[]).filter(s=>s.id!==this.state.you).map(s=>s.look);for(let tries=0;tries<LOOKS.length&&taken.includes(n);tries++)n=((n+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;if(n===this.uiLook||taken.includes(n))return;this.uiLook=n;localStorage.setItem('clubLook',String(n));if(this.state&&this.ws&&this.ws.readyState===1){this.send({type:'look',look:n});}this.updatePick(dir);if(this.front&&!this.state)this.front.setPick(n,dir);}
+  changeLook(dir){let n=((this.uiLook+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;const taken=(this.state?.seats||[]).filter(s=>s.id!==this.state.you).map(s=>s.look);for(let tries=0;tries<LOOKS.length&&taken.includes(n);tries++)n=((n+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;if(n===this.uiLook||taken.includes(n))return this.toast('八位角色都到齐啦');this.uiLook=n;localStorage.setItem('clubLook',String(n));if(this.state&&this.ws&&this.ws.readyState===1){if(this.front)this.front.swapDirection=dir;this.send({type:'look',look:n});}this.updatePick(dir);if(this.front&&!this.state)this.front.setPick(n,dir);}
   buildPick(){this.screenPick.innerHTML='<div class="solo-top"><div class="brand-stamp solo-stamp"><span>掀盖</span></div><strong>掀盖俱乐部 <small>西式大厅</small></strong><div class="solo-join"><input id="inName" maxlength="12" placeholder="你的外号" aria-label="名字" autocomplete="off" value="'+String(this.myName).replace(/"/g,'&quot;')+'"><input id="inRoom" inputmode="numeric" maxlength="6" placeholder="六位房号（新开桌留空）" aria-label="房号" autocomplete="off"></div></div><button class="solo-arrow prev" data-look-step="-1" aria-label="上一位">‹</button><button class="solo-arrow next" data-look-step="1" aria-label="下一位">›</button><section class="solo-info"><span class="solo-count" id="soloCount"></span><h1 id="soloName"></h1><div class="solo-tag" id="soloTag"></div><p id="soloBlurb"></p><div class="solo-move"><i>招牌动作</i><b id="soloMove"></b></div></section><button class="solo-choose" id="btnCreate">就他了</button><button id="btnJoin" hidden></button><div id="joinStatus" hidden><span class="dot wait"></span><span id="joinStatusText"></span></div><div class="solo-dots" id="soloDots">'+LOOKS.map((_,i)=>'<i data-dot="'+i+'"></i>').join('')+'</div>';this.updatePick(0,true);const room=new URLSearchParams(location.search).get('room');if(room){const r=document.getElementById('inRoom');if(r)r.value=room.replace(/\D/g,'').slice(0,6)}}
-  updatePick(dir=0){const l=LOOKS[this.uiLook];const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};set('soloName',l.name);set('soloTag',l.tag||'');set('soloBlurb',l.blurb||'');set('soloMove',l.move||'');set('soloCount','第 '+(this.uiLook+1)+' / '+LOOKS.length+' 位');const taken=this.choosing&&this.state?(this.state.seats||[]).find(x=>x.id!==this.state.you&&x.look===this.uiLook):(this.screen==='pick'&&(this.roomRoster||[])).find?.(x=>x.look===this.uiLook);const choose=document.getElementById('btnCreate');if(choose){choose.disabled=!!taken;choose.textContent=!this.choosing?'进入大厅':taken?('已被'+(taken.bot?'电脑':taken.name)+'选了'):'就他了'}const solo=document.getElementById('screen-pick');if(solo)solo.classList.toggle('taken-look',!!taken);for(const d of $$('#soloDots i'))d.classList.toggle('on',+d.dataset.dot===this.uiLook);if(dir&&this.front)this.front.setPick(this.uiLook,dir);}
+  updatePick(dir=0){const l=LOOKS[this.uiLook];const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};set('soloName',l.name);set('soloTag',l.tag||'');set('soloBlurb',l.blurb||'');set('soloMove',l.move||'');set('soloCount','第 '+(this.uiLook+1)+' / '+LOOKS.length+' 位');const taken=this.choosing&&this.state?(this.state.seats||[]).find(x=>x.id!==this.state.you&&x.look===this.uiLook):null;const choose=document.getElementById('btnCreate');if(choose){choose.disabled=!!taken;choose.textContent=!this.choosing?'进入大厅':taken?('已被'+(taken.bot?'电脑':taken.name)+'选了'):'就他了'}const solo=document.getElementById('screen-pick');if(solo)solo.classList.toggle('taken-look',!!taken);for(const d of $$('#soloDots i'))d.classList.toggle('on',+d.dataset.dot===this.uiLook);if(dir&&this.front&&!this.choosing)this.front.setPick(this.uiLook,dir);}
   pickName() { const v = ($('#inName')?.value || '').trim(); if (!v) { this.toast('先起个称呼，牌桌上好喊你', 'err'); return null; } if (/^电脑/.test(v)) { this.toast('“电脑”是给机器人留的名字', 'err'); return null; } if (v.length > 12) { this.toast('称呼最多十二个字', 'err'); return null; } return v; }
   setJoinBusy(busy, text) { const b1 = $('#btnCreate'), b2 = $('#btnJoin'); if (b1) b1.disabled = busy; if (b2) b2.disabled = busy; const t = $('#joinStatusText'); if (t && text) { t.textContent = text; const d = $('#joinStatus .dot'); if (d) d.className = 'dot ' + (busy ? 'wait' : 'off'); } }
   doCreate() {
@@ -288,6 +298,15 @@ class ClubApp {
       const resumed = !!(this.pendingJoin && this.pendingJoin.auto);
       if (this.pendingJoin && m.room) { sessionStorage.setItem('clubRoom', m.room); if (m.you != null && this.pendingJoin.look != null) { const me = m.seats && m.seats.find(s => s.id === m.you); if (me && me.look != null) localStorage.setItem('clubLook', String(me.look)); } }
       this.pendingJoin = null; this.autoTrying = false; this.needsReconnect = false; this.setJoinBusy(false, '已连上牌桌'); this.updateJoinStatus('已连上牌桌', '');
+      if (this.pendingChoose && m.phase === 'lobby') {
+        this.choosing = true;
+        this.pendingChoose = false;
+        $('#screen-pick strong small').textContent = '房间 ' + m.room;
+      }
+      if (m.phase !== 'lobby') {
+        this.choosing = this.pendingChoose = false;
+        this.app.classList.remove('choosing');
+      }
       this.applyState(m, { events: Array.isArray(m.events) ? m.events : [], resumed });
     } else if (m.type === 'roster') { this.roomRoster = Array.isArray(m.seats) ? m.seats : []; this.updatePick(0);
     } else if (m.type === 'error') {
@@ -321,6 +340,12 @@ class ClubApp {
     if (this.raiseOpen && opts.forceNoRaise) this.closeRaise();
     const events = opts.events || [];
     this.playEventSounds(events, raw);
+    if (raw.phase !== 'result') this.screenResult.classList.remove('farewell');
+    else if (events.some(e => e.type === 'eliminate')) {
+      this.screenResult.classList.add('farewell');
+      clearTimeout(this.farewellTimer);
+      this.farewellTimer = setTimeout(() => this.screenResult.classList.remove('farewell'), 2850);
+    }
     if (this.choosing && raw.phase === 'lobby') { this.app.classList.remove('prejoin'); this.app.classList.add('choosing'); }
     this.setScreen(screen); this.syncAll();
     if (this.scene) {
@@ -474,7 +499,7 @@ class ClubApp {
   // ———————— 牌桌 HUD ————————
   syncAll() {
     const st = this.state; if (!st) return;
-    if (this.screen === 'pick' && this.choosing && st.phase === 'lobby') { this.front.syncLobby(st.seats, { initial: !this._chooseSynced, you: st.you, choosing: true }); this._chooseSynced = true; this.updatePick(0); return; }
+    if (this.screen === 'pick' && this.choosing && st.phase === 'lobby') { this.front?.syncLobby(st.seats, { initial: !this._chooseSynced, you: st.you, choosing: true }); this._chooseSynced = true; this.updatePick(0); return; }
     if (this.screen === 'lobby') { this.labelEls.clear(); this.arrowEls.clear(); this.betEls.clear(); this.seatLabels.innerHTML = ''; this.betLabels.innerHTML = ''; this.renderLobby(); return; }
     if (this.screen === 'result') { this.labelEls.clear(); this.arrowEls.clear(); this.betEls.clear(); this.seatLabels.innerHTML = ''; this.betLabels.innerHTML = ''; this.renderResult(); return; }
     if (this.screen === 'table') { this.gameChip.textContent = GAME[st.game].name; this.roomChip.innerHTML = '房间 <b>' + esc(st.room || '------') + '</b>'; this.updateSoundBtn(); this.renderSeatLabels(); this.renderBetLabels(); this.renderCenterFx(); this.renderHandRack(); this.renderActions(); this.applyDrawers(); if (this.raiseOpen) this.renderRaisePanel(); else { this.raisePanel.classList.remove('open'); this.raisePanel.innerHTML = ''; } }
@@ -623,7 +648,7 @@ class ClubApp {
     const t = e.target; if (!t || !t.closest) return;
     const lookEl = t.closest('[data-look]'); if (lookEl) { this.uiLook = +lookEl.dataset.look; localStorage.setItem('clubLook', String(this.uiLook)); this.updatePick(); return; }
     const arrow=t.closest('[data-look-step]'); if(arrow){this.changeLook(+arrow.dataset.lookStep);return;}
-    if (t.closest('#btnCreate')) { if (this.state && this.state.phase === 'lobby' && this.choosing) { const taken=(this.state.seats||[]).some(s=>s.id!==this.state.you&&s.look===this.uiLook); if(taken){this.toast('这个角色已经被选了，换一个吧','err');return;} this.choosing=false; this.pendingChoose=false; this.app.classList.remove('choosing'); this.setScreen('lobby'); this.syncAll(); return; } const rr=($('#inRoom')?.value||'').trim(); if (rr) { const taken=(this.roomRoster||[]).find(x=>x.look===this.uiLook); if(taken){this.toast('这个角色已经被'+(taken.bot?'电脑':taken.name)+'选了，换一个吧','err');return;} this.doJoin(); } else this.doCreate(); return; }
+    if (t.closest('#btnCreate')) { if (this.state && this.state.phase === 'lobby' && this.choosing) { const taken=(this.state.seats||[]).some(s=>s.id!==this.state.you&&s.look===this.uiLook); if(taken){this.toast('这个角色已经被选了，换一个吧','err');return;} this.choosing=false; this.pendingChoose=false; this.app.classList.remove('choosing'); this.setScreen('lobby'); this.syncAll(); return; } const rr=($('#inRoom')?.value||'').trim(); if (rr) { this.doJoin(); } else this.doCreate(); return; }
     if (t.closest('#btnJoin')) { this.doJoin(); return; }
     // 大厅
     const lb = t.closest('[data-lobby]');
