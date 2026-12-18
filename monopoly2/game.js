@@ -1,3 +1,4 @@
+import { pilotChoice } from './pilot.js'
 import { randomInt } from 'node:crypto'
 import { MODES, MAPS } from './board.js'
 
@@ -360,11 +361,13 @@ export class Game {
     return new Promise((resolve) => {
       const done = (v) => {
         clearTimeout(this.timer)
+        clearTimeout(this.pilotTimer)
         this.pending = null
         resolve(v)
       }
       this.pending = { done, decision }
       this.timer = setTimeout(() => done(decision?.auto), duration)
+      this.schedulePilot()
       this.io.publish(this)
     })
   }
@@ -399,7 +402,7 @@ export class Game {
   }
   answer(i, id, value) {
     const pending = this.pending
-    if (this.paused || !pending?.decision || this.phase.id !== id || Date.now() >= this.phase.end)
+    if (this.piloting(i) || this.paused || !pending?.decision || this.phase.id !== id || Date.now() >= this.phase.end)
       return false
     if ((this.phase.actor ?? this.turn) !== i) return false
     if (!this.phase.options.some(o=>o[1]===value))return false
@@ -411,6 +414,7 @@ export class Game {
     if (this.paused || this.closed) return
     this.pausedAt = Date.now()
     this.paused = true
+    clearTimeout(this.pilotTimer)
     if (!this.pending || (!this.pending.decision && this.phase.kind!=='opening')) return
     clearTimeout(this.timer)
     this.left = Math.max(0, this.phase.end - this.pausedAt)
@@ -424,6 +428,7 @@ export class Game {
       const start = Date.now()
       this.phase = { ...this.phase, id: ++this.seq, start, end: start + this.left }
       this.timer = setTimeout(() => pending.done(pending.decision?.auto), this.left)
+      this.schedulePilot()
       this.io.publish(this)
     }
     this.wake?.()
@@ -434,12 +439,25 @@ export class Game {
     this.pending?.done(this.pending.decision?.auto)
   }
   // A timeout can happen after a disconnect, or after a seat has reconnected.
-  managed(i) {
-    return this.io.bot?.(i) === false && !this.io.online(i)
+  piloting(i) {
+    return !!this.io.pilot?.(i) && !this.io.bot?.(i)
   }
-  async choose(text, options, bot, { trustee = bot, ...data } = {}, auto = options[0][1], actor = this.turn) {
+  schedulePilot() {
+    clearTimeout(this.pilotTimer)
+    const pending=this.pending, h=this.phase
+    if(!pending?.decision || this.paused || this.closed || !this.piloting(h.actor))return
+    const ms=h.headingRoutes?1650:h.shop||h.routes?1450:1150
+    this.pilotTimer=setTimeout(()=>{
+      if(this.pending===pending && !this.paused && this.piloting(h.actor))
+        pending.done(pending.decision.auto)
+    },Math.max(1,Math.round(ms/this.io.rate)))
+  }
+  managed(i) {
+    return this.io.bot?.(i) === false && !this.io.online(i) && !this.piloting(i)
+  }
+  async choose(text, options, bot, { trustee = bot, strategy, ...data } = {}, auto = options[0][1], actor = this.turn) {
     const fallback = () => typeof trustee === 'function' ? trustee() : trustee
-    if (!this.io.online(actor)) {
+    if (!this.io.online(actor) && !this.piloting(actor)) {
       const managed = this.managed(actor)
       const value = managed ? fallback() : bot
       const prompt = managed ? text.replace(' · 超时自动免罪','') : text
@@ -450,7 +468,7 @@ export class Game {
         { actor },
       )
       if (managed && this.io.online(actor) && !this.closed)
-        return this.choose(text, options, bot, { ...data, trustee }, auto, actor)
+        return this.choose(text, options, bot, { ...data, trustee, strategy }, auto, actor)
       return value
     }
     const game = this
@@ -459,7 +477,11 @@ export class Game {
       text,
       data.remote ? 25000 : data.defense ? 20000 : 15000,
       { ...data, actor },
-      { options, get auto() { return game.managed(actor) ? fallback() : auto }, bot },
+      { options, get auto() {
+        if(!game.piloting(actor))return game.managed(actor) ? fallback() : auto
+        const pick=pilotChoice(game,game.players[actor],options,bot,data,strategy)
+        return (data.routes||options).some(o=>(data.routes?o.key:o[1])===pick)?pick:auto
+      }, bot },
     )
   }
   pair(p, q) {
@@ -529,7 +551,7 @@ export class Game {
             options,
             options.find((x) => x[1] === 'pardon')?.[1] ?? options.find((x) => x[1] >= 0)?.[1] ?? 'revenge',
             {
-              trustee: -1, defense: !!attacker,
+              trustee: -1, defense: !!attacker, strategy:{attacker:attacker?.i},
               portraits: 'redirect',
               zoom: p.pos,
               scene: attacker ? 'wait' : undefined,
@@ -820,6 +842,8 @@ export class Game {
       }
     }
     this.nextEvent??=randomInt(20,31)
+    // Sandstorm and sea monster belong to days 20-30. A missed forecast expires rather than firing late.
+    if(this.mode!=='std'&&this.round>=30){this.nextEvent=0;return}
     if(this.round<this.nextEvent-1||!eligible.length)return
     const street=this.mode==='dubai'?sample(eligible).name:null
     const event=this.mode==='dubai'?'沙尘暴':this.mode==='venice'?'水怪':'红色激光'
@@ -946,7 +970,7 @@ export class Game {
       .filter((t) => t.level && t.owner !== p.i)
       .sort((a, b) => this.rent(b) - this.rent(a))
     const canTargetSelf = k => ['frame','slow','block'].includes(k)
-    const eligibleFor = k => (canTargetSelf(k) && this.io.online(p.i) ? [...targets,p] : targets).filter(q => {
+    const eligibleFor = k => (canTargetSelf(k) && (this.io.online(p.i)||this.piloting(p.i)) ? [...targets,p] : targets).filter(q => {
       if (k === 'steal') return q.items.length > 0
       if (k === 'equal') return Math.abs(q.cash - p.cash) > 1
       if (k === 'ally') return !this.allied(p, q)
@@ -1018,7 +1042,7 @@ export class Game {
         '怪兽 · 拆光建筑，地块归公',
         [...buildings.map((t) => [label(t) + ' · ' + this.players[t.owner].name, t.i]), ['取消', -1]],
         (threat || buildings[0]).i,
-        {until:deadline, trustee:-1},
+        {until:deadline, trustee:-1, strategy:{card:k}},
         -1,
       )
       if(id<0)return resume()
@@ -1039,7 +1063,7 @@ export class Game {
           items[k] + (canTargetSelf(k) ? ' · 选择对象' : ' · 选择对手'),
           [...eligible.map((q) => [q===p?'自己':q.name, q.i]), ['取消', -1]],
           eligible.find(q=>q!==p)?.i ?? -1,
-          { trustee:-1, until:deadline, portraits:canTargetSelf(k)?k:undefined, turtle:k==='slow' },
+          { trustee:-1, strategy:{card:k}, until:deadline, portraits:canTargetSelf(k)?k:undefined, turtle:k==='slow' },
           -1,
         )
         if(id<0)return resume()
@@ -1051,7 +1075,7 @@ export class Game {
           const destination = exits.length === 1 ? exits[0] : await this.choose(
             '路障 · 选择' + (q===p?'自己':q.name) + '前方的格子',
             [...exits.map(i => [this.lot(i).name + ' · ' + (i + 1) + '号', i]), ['取消', -1]],
-            exits[0], {trustee:-1, until:this.phase?.end}, -1,
+            exits[0], {trustee:-1, strategy:{blockTarget:q}, until:this.phase?.end}, -1,
           )
           if (destination < 0) return resume('block')
           q.block = destination
@@ -1168,7 +1192,7 @@ export class Game {
           ['买下', 1],
         ],
         Number(p.cash - price > 1200 * this.market || !randomInt(3)),
-        { title: '买下 ' + t.name + '？', amt: price, plain: true, note: this.quote(t, p) },
+        { strategy:{cost:price}, title: '买下 ' + t.name + '？', amt: price, plain: true, note: this.quote(t, p) },
       )
       if (!buy) return
       p.cash -= price
@@ -1192,7 +1216,7 @@ export class Game {
             ['政变', 1, '付 '+cash(total)],
           ],
           Number(this.guarded(t) || n >= total / 2),
-          {coup:true, trustee:0},
+          {coup:true, trustee:0, strategy:{lot:t}},
         ))
       ) {
         this.spend(p, 'coup')
@@ -1243,7 +1267,7 @@ export class Game {
           options,
           redirect && !(hotel && free) ? other.i : useFree ? 'free' : -1,
           {
-            trustee: () => this.trusteeRent(p,n),
+            trustee: () => this.trusteeRent(p,n), strategy:{rent:n,owner:other.i},
             title: other.name + ' 的' + t.name + ' · 租金', amt: n, plain: true,
             note: [...reasons, free ? (protect ? '现金不足，超时自动免租' : '超时付钱') : ''].filter(Boolean).join(' · '),
             portraits: redirect ? 'redirect' : undefined,
@@ -1276,7 +1300,7 @@ export class Game {
             const use = await this.choose(
               p.name + ' 嫁祸给你 · ' + other.name + ' 的' + t.name + '租金 ' + cash(n),
               [['用免租', 'free'], ['付钱', -1]], 'free',
-              { trustee: () => this.trusteeRent(payer,n), title: '代付' + other.name + ' 的' + t.name + '租金', amt: n, plain: true,
+              { trustee: () => this.trusteeRent(payer,n), strategy:{rent:n}, title: '代付' + other.name + ' 的' + t.name + '租金', amt: n, plain: true,
                 note: p.name + ' 嫁祸 · ' + (payer.cash < n ? '现金不足，超时自动免租' : '超时付钱') },
               payer.cash < n ? 'free' : -1, payer.i,
             )
@@ -1305,7 +1329,7 @@ export class Game {
           return [(t.level?'升级':'')+k,k,'收 '+cash(due)+(k==='大饭店'?'，对方停一天':'～'+cash(due*3)+'，看转盘')]
         })],
         p.cash > cost + 1500 ? preferred : 0,
-        {construction:true},
+        {construction:true,strategy:{cost}},
       )
       if (choice) {
         t.costs.push(cost)
@@ -1329,7 +1353,7 @@ export class Game {
         ],
         Number(p.cash - cost > 2000 * this.market),
         {
-          title: t.name + (!this.std && t.level === 3 ? ' 升级成酒店？' : ' 加盖一层？'),
+          strategy:{cost}, title: t.name + (!this.std && t.level === 3 ? ' 升级成酒店？' : ' 加盖一层？'),
           amt: cost,
           plain: true,
           note: '租金 ' + cash(this.rent(t)) + ' → ' + cash(this.rent(t, 1, p.i, t.level + 1)),
@@ -1374,7 +1398,7 @@ export class Game {
       const drop=await this.choose(
         source+' · '+items[k]+(price?' '+cash(price):''),
         [...p.items.map((old,i)=>[items[old],i]),['不要新牌',-1]],bot,
-        {swap:items[k],price,trustee:-1},-1,p.i)
+        {swap:items[k],price,trustee:-1,strategy:{incoming:k}},-1,p.i)
       if(!Number.isInteger(drop)||drop<0)return false
       this.discard.push(...p.items.splice(drop,1))
     }
@@ -1403,7 +1427,7 @@ export class Game {
         const cards=stock.map(k=>[items[k],k,cash(this.cardPrice(k)),this.cardPrice(k)>p.cash])
         const k=await this.choose('商店 · 剩 '+stock.length+' 张',
           [...cards.filter(o=>!o[3]),['离开',0]],this.shopChoice(p,stock.filter(k=>!declined.has(k))),
-          {shop:true,stock:cards,trustee:0},0,p.i)
+          {shop:true,stock:cards,trustee:0,strategy:{declined}},0,p.i)
         if(!k)break
         if(await this.takeOffer(p,stock.indexOf(k),'商店'))bought++
         else if(!this.io.online(p.i)||this.phase?.end<=Date.now())break

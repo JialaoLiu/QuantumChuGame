@@ -2349,3 +2349,139 @@ test('city frontage labels are distinct and fit without clipping', () => {
     assert.equal(new Set(labels).size, labels.length)
   }
 })
+
+function pilotGame(mode='fast') {
+  const g=game(mode,3)
+  g.io.pilot=i=>i===0
+  g.io.online=()=>false
+  g.io.bot=i=>i!==0
+  g.show=async(kind,text,ms,h,d)=>d?.auto
+  return g
+}
+test('pilot pays small bills from cash and redirects large rent first',async()=>{
+  for(const delta of [-1,0,1]){
+    const g=pilotGame(),p=g.players[0],t=g.lot(3)
+    t.owner=1
+    const n=g.rent(t)
+    p.cash=n+delta
+    give(g,p,'free')
+    await g.property(p,t,1)
+    assert.equal(p.items.includes('free'),delta>=0)
+    assert.equal(p.cash,delta<0?n-1:delta)
+  }
+  const g=pilotGame('std'),p=g.players[0],t=g.lot(46)
+  Object.assign(t,{owner:1,level:4,building:'大饭店'})
+  give(g,p,'free','redirect')
+  const cash=p.cash
+  await g.property(p,t,1)
+  assert.deepEqual(p.items,['free'])
+  assert.equal(p.cash,cash)
+})
+test('pilot uses a block or turtle on its own next upgrade or vacant lot, even offline',async()=>{
+  for(const card of ['block','slow'])for(const owner of [-1,0]){
+    const g=pilotGame(),p=g.players[0],t=g.lot(1)
+    if(owner===0)Object.assign(t,{owner,costs:[t.price]})
+    give(g,p,card)
+    await g.move(p,await g.roll(p))
+    assert.equal(p.pos,1)
+    assert.equal(t.owner,0)
+    assert.equal(t.level,owner+1)
+    assert.equal(p.items.length,0)
+  }
+})
+test('pilot forces expensive rent unless the target has a waiver',async()=>{
+  for(const card of ['block','slow'])for(const defense of ['free','cash','none']){
+    const g=pilotGame(),[p,q]=g.players
+    Object.assign(g.lot(3),{owner:0,level:4})
+    q.pos=2;q.from=1;q.cash=defense==='cash'?50000:1
+    if(defense==='free')give(g,q,'free')
+    give(g,p,card)
+    await g.roll(p)
+    const hit=card==='slow'?q.slow>0:q.block===3
+    assert.equal(hit,defense!=='free')
+    assert.equal(card==='slow'?p.slow>0:p.selfBlock===true,!hit)
+  }
+})
+test('pilot takes a large equalization gain even when protected',async()=>{
+  for(const kind of ['safe','outside','protected','danger']){
+    const g=pilotGame(),[p,q,r]=g.players
+    p.cash=60;q.cash=9000;r.cash=20000
+    give(g,p,'equal')
+    if(kind==='protected')give(g,p,'free')
+    if(kind!=='safe')Object.assign(g.lot(kind==='outside'?13:11),{owner:1,level:4})
+    await g.roll(p)
+    assert.equal(p.cash,10030)
+    assert.equal(q.cash,9000)
+  }
+})
+test('pilot steals only from hands with desired cards',async()=>{
+  for(const k of ['remote','coup','reverse','free','equal','pardon','slow','block']){
+    const g=pilotGame(),[p,q,r]=g.players
+    give(g,p,'steal');give(g,q,'revenge');give(g,r,k)
+    await g.roll(p)
+    assert.deepEqual(p.items,[['remote','coup','reverse','free','equal','block'].includes(k)?k:'steal'])
+  }
+})
+test('pilot removes the highest rent threat even if a different player has more cash',async()=>{
+  const g=pilotGame(),[p,q]=g.players
+  q.cash=40000
+  for(const [i,owner,level] of [[1,1,1],[3,1,2],[11,2,4]])Object.assign(g.lot(i),{owner,level})
+  give(g,p,'monster')
+  await g.roll(p)
+  assert.deepEqual([1,3,11].map(i=>g.lot(i).owner),[1,1,-1])
+  p.cash=5000
+  give(g,p,'reverse')
+  await g.roll(p)
+  assert.equal(p.reverse,39)
+})
+test('pilot buys selectively on fast and replaces a low priority card for emergency protection',async()=>{
+  const g=pilotGame(),p=g.players[0]
+  const order=['remote','free','steal','monster','equal']
+  p.cash=50000
+  for(let i=0;i<order.length;i++){
+    const keys=order.slice(i).reverse()
+    assert.equal(await g.choose('',[...keys,0].map(k=>['',k]),0,{shop:true}),order[i])
+  }
+  give(g,p,'pardon')
+  assert.equal(await g.choose('',[['', 'pardon'],['',0]],0,{shop:true}),0)
+  give(g,p,'remote','block','slow','steal')
+  p.cash=1000
+  Object.assign(g.lot(11),{owner:2,level:4})
+  assert.equal(await g.choose('',[['','free'],['','remote'],['',0]],0,{shop:true}),'free')
+  g.pile.push(...g.pile.splice(g.pile.indexOf('free'),1))
+  await g.drawCards(p,1,'抽卡')
+  assert.deepEqual(p.items,['remote','block','slow','steal','free'])
+  assert.equal(await g.choose('',[['','reverse'],['',0]],0,{shop:true}),'reverse')
+})
+test('pilot cancellation leaves the pending choice live and ignores stale automation',async()=>{
+  const g=game()
+  let enabled=true
+  g.io.rate=50;g.io.pilot=()=>enabled
+  const answer=g.choose('test',[['',0],['',1]],1)
+  const id=g.phase.id
+  assert.equal(g.answer(0,id,0),false)
+  enabled=false;g.schedulePilot()
+  await new Promise(resolve=>setTimeout(resolve,55))
+  assert.equal(g.answer(0,id,0),true)
+  assert.equal(await answer,0)
+})
+
+test('pilot values contested landmarks, ignores hidden order and blocks a landmark win',async()=>{
+  for(const mode of ['std','dubai','venice']){
+    const g=pilotGame(mode),[p,q]=g.players
+    const site=Object.keys(g.m.landmarks.sites).map(Number).find(i=>g.lot(i).price)
+    const t=g.lot(site)
+    const ordinary=g.lots.find(x=>x.type==='prop'&&!g.m.landmarks.sites[x.i])
+    const routes=[ordinary,t].map(x=>({steps:1,key:'to'+x.i,path:[x.i]}))
+    for(let i=0;i<2;i++){
+      assert.equal(await g.choose('',[['',1]],0,{routes},0),routes[1].key)
+      g.pile.reverse()
+    }
+    Object.assign(t,{owner:1,level:3})
+    q.heldSince=1
+    Object.assign(ordinary,{owner:2,level:5})
+    give(g,p,'monster')
+    await g.roll(p)
+    assert.equal(t.owner,-1)
+  }
+})

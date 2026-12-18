@@ -91,8 +91,11 @@ server.on('upgrade', (req, socket, head) => {
     wss.emit('connection', ws)
   })
 })
+function hasPilot(room) {
+  return !!room.game && room.game.phase?.kind!=='end' && room.seats.some(s=>s.pilot&&!s.bot)
+}
 function seats(room) {
-  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws, managed: !!room.game && s.managed===room.game.matchId && !s.ws && !s.bot }))
+  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws, pilot: !!room.game && !!s.pilot && !s.bot, managed: !!room.game && !s.bot && (!!s.pilot || s.managed===room.game.matchId && !s.ws) }))
 }
 function broadcast(room, event) {
   for (const s of room.seats) if (s.ws) send(s.ws, event)
@@ -108,7 +111,7 @@ function table(name) {
   return rooms.get(key)
 }
 const idleDelay = 120000 / rate
-const abandoned = r => !!r.seats.length && !r.seats.some(s=>s.ws) && Date.now()-r.active>=idleDelay
+const abandoned = r => !hasPilot(r) && !!r.seats.length && !r.seats.some(s=>s.ws) && Date.now()-r.active>=idleDelay
 const audience = r => [...wss.clients].filter(w=>w.room===r && w.viewer)
 let revision=0
 function preview(ws, room) {
@@ -239,7 +242,8 @@ function state(room, ws) {
   const deliver=(client,i)=>{
     if(!client || (ws && client!==ws))return
     const phase = event.phase
-    const privateAsk = phase?.kind === 'ask' && phase.actor !== i
+    const driving = phase?.kind === 'ask' && room.game.piloting(phase.actor)
+    const privateAsk = phase?.kind === 'ask' && (phase.actor !== i || driving)
     send(client, {
       ...event,
 
@@ -250,7 +254,7 @@ function state(room, ws) {
             actor: phase.actor,
             start: phase.start,
             end: phase.end,
-            text: event.players[phase.actor].name + ' 正在选择',
+            text: event.players[phase.actor].name + (driving ? ' 托管中 · '+(phase.actor===i?phase.text:'正在选择') : ' 正在选择'),
             options: [],
             ...(phase.defense ? { scene: 'wait', zoom: phase.zoom, target: phase.target } : {}),
           }
@@ -293,13 +297,14 @@ function start(room, saved) {
       duelRound: selectedDay(room),
       online: (i) => !!room.seats[i].ws,
       bot: (i) => room.seats[i].bot,
+      pilot: i => room.seats[i]?.pilot,
       checkpoint: () => {
         room.saved=checkpoint(game)
         save(room)
       },
       notice: text => postLine(room,{system:true,text}),
       publish: () => {
-        if (room.seats.some((s) => s.ws)) room.active = Date.now()
+        if (hasPilot(room)||room.seats.some((s) => s.ws)) room.active = Date.now()
         if(game.phase.kind==='end')info(room,true)
         state(room)
       },
@@ -316,6 +321,7 @@ function start(room, saved) {
   room.saved=checkpoint(game,true)
   for(const seat of room.seats){
     clearTimeout(seat.noticeTimer)
+    seat.pilot = false
     seat.managed = !seat.bot && !seat.ws ? game.matchId : null
     seat.announced = false
     seat.nextNotice = 0
@@ -332,7 +338,7 @@ function launch(room,method){
   })
 }
 function continueGame(room){
-  if(!room.restart || room.recovering || !room.game || room.game.paused || !room.seats.some(s=>s.ws))return
+  if(!room.restart || room.recovering || !room.game || room.game.paused || (!hasPilot(room)&&!room.seats.some(s=>s.ws)))return
   const method=room.restart
   room.restart=null
   launch(room,method)
@@ -344,7 +350,7 @@ function finishRecovery(room){
     if(s.expected && room.game)s.managed=room.game.matchId
     s.expected=false
   }
-  if(room.game&&!room.seats.some(s=>s.ws)&&!room.game.paused){
+  if(room.game&&!hasPilot(room)&&!room.seats.some(s=>s.ws)&&!room.game.paused){
     room.game.pause()
     room.autoPaused=true
   }
@@ -355,8 +361,8 @@ function finishRecovery(room){
 }
 function recover(data){
   const {id,mode,active,opening,stdRounds,fastTier,autoPaused,chat=[]}=data
-  const seats=data.seats.map(({name,look,bot,client,managed,expected})=>({
-    name,look,bot:!!bot,client,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
+  const seats=data.seats.map(({name,look,bot,client,managed,expected,pilot})=>({
+    name,look,bot:!!bot,client,pilot:!!pilot&&!bot&&!!data.game,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
   }))
   const r={id,mode,active:active??Date.now(),opening,stdRounds,fastTier,autoPaused,
     seats,chat,lastChat:chat.at(-1)?.id||0,owner:seats[data.owner]||seats.find(s=>!s.bot),recovering:true}
@@ -437,7 +443,7 @@ function depart(ws,explicit=false) {
     if(r.owner===seat)r.owner=null
   }
   const empty=!r.seats.some(s=>s.ws)
-  if(empty && r.game && !r.game.paused && r.game.phase?.kind!=='end'){
+  if(empty && r.game && !hasPilot(r) && !r.game.paused && r.game.phase?.kind!=='end'){
     r.autoPaused=true
     r.game.pause()
   }
@@ -548,6 +554,19 @@ function handle(ws, msg) {
   }
   const r = ws.room
   if (ws.seat.ws !== ws || !r.seats.includes(ws.seat)) return
+  if(msg.type==='pilot'){
+    const game=r.game, i=r.seats.indexOf(ws.seat)
+    if(!game || game.matchId!==msg.matchId || game.phase?.kind==='end' || ws.seat.bot ||
+       game.players[i].out || typeof msg.enabled!=='boolean' || !!ws.seat.pilot===msg.enabled)return
+    ws.seat.pilot=msg.enabled
+    info(r,true)
+    if(game.phase?.kind==='opening')state(r,ws)
+    if(game.phase?.kind==='ask' && game.phase.actor===i){
+      game.schedulePilot()
+      state(r)
+    }
+    return
+  }
   if (msg.type === 'skipGrowth' || msg.type === 'skipRent' || msg.type === 'openingRoll') {
     r.game?.submit(r.seats.indexOf(ws.seat), msg)
     return

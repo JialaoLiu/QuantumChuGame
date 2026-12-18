@@ -458,6 +458,7 @@ body.cinema #btns:empty {min-height:0}
         <span id="social"><span id="watchCount" hidden></span><button id="leave" hidden>离开</button></span></div>
     </div>
     <div id="growClock" hidden></div><aside id="shoe" hidden>
+      <button id="pilot" type="button" aria-pressed="false" hidden>托管</button>
       <button id="deckKey" aria-expanded="false" aria-label="查看弃牌堆"><i class="pokerBack"></i><b></b></button>
       <div id="discardList" hidden></div>
     </aside>
@@ -1434,7 +1435,7 @@ body.cinema #btns:empty {min-height:0}
         const small = innerWidth / cam.w < 0.5
         if (small !== document.body.classList.contains('over')) {
           document.body.classList.toggle('over', small)
-          pl.forEach((p) => p.tok && putTok(p))
+          pl.forEach((p) => p.tok && !p.out && putTok(p))
         }
         if (typeof projectDice === 'function') projectDice()
       }
@@ -1728,7 +1729,7 @@ body.cinema #btns:empty {min-height:0}
         }
         // 同一格有人来去时，大家挪一下位置，而不是瞬移
         for (const p of pl) {
-          if (!p.tok || p.walking) continue
+          if (!p.tok || p.out || p.walking || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue
           const f = 1 - Math.exp(-dt / 80)
           p.sc += ((p.scale || 1) - p.sc) * f
           p.x += (p.tx - p.x) * f
@@ -1757,8 +1758,10 @@ body.cinema #btns:empty {min-height:0}
         p.fxOff = setTimeout(() => fx.replaceChildren(), 850)
       }
       function putTok(p) {
+        if (!p.tok || p.out) return
         const tiny = document.body.classList.contains('over'),
           s = tiny ? Math.min(1.85, (cam.w / innerWidth) * 0.62) : p.sc
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(s)) return
         const transform=`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${s.toFixed(3)})`
         if(p.tok.getAttribute('transform')!==transform)p.tok.setAttribute('transform',transform)
       }
@@ -2512,7 +2515,15 @@ body.cinema #btns:empty {min-height:0}
         const h = snapshot?.phase
         return h?.fork && h.kind === 'ask' && turn === my ? h : null
       }
+      $('pilot').onclick=()=>{
+        if(!viewing && snapshot && roster[my])
+          send({type:'pilot',enabled:!roster[my].pilot,matchId:snapshot.matchId})
+      }
       function refreshHud() {
+        const pilot=$('pilot'), active=!!roster[my]?.pilot
+        pilot.hidden=viewing||!pl[my]||pl[my].out||snapshot.phase.kind==='end'
+        pilot.textContent=active?'取消托管':'托管'
+        pilot.setAttribute('aria-pressed',String(active))
         rankCards()
         pl.forEach((p) => {
           p.card.classList.toggle('turn', p.i === turn && !p.out && !snapshot.phase.rolls)
@@ -2521,6 +2532,7 @@ body.cinema #btns:empty {min-height:0}
           p.card.querySelector('.m').textContent = shortCash(p.cash)
           const s = roster[p.i],
             lots = L.filter((t) => t.owner === p.i && (t.type!=='big'||L.find(x=>x.group===t.group)===t)).length + ' 块地'
+          p.card.classList.toggle("voluntary",!!s.pilot && s.online)
           updateTrust(p,!!s.managed && !s.bot && !p.out && snapshot.phase.kind!=='end')
           const status=p.card.classList.contains('restingTarget') && !p.slow ? '冷却 '+p.slowGuard+' 天'
             : p.jailed ? '服刑 '+p.jailed+' 天' : p.stay==='hospital' ? '住院' : p.slow ? '限行 '+p.slow+' 天' : ''
@@ -2623,11 +2635,11 @@ body.cinema #btns:empty {min-height:0}
       $('rules').querySelector('button').onclick=()=>$('rules').hidden=true
       function promptUI(h, p) {
         pl.forEach(q=>{q.pickTarget=null;q.card.classList.remove('targetable')})
-        if(h.kind==='ask' && h.actor===my)$('rules').hidden=true
+        if(h.kind==='ask' && h.actor===my && !roster[my]?.pilot)$('rules').hidden=true
         $('shopRead')?.remove()
         const actions = $('btns'),
           cards = $('cards'),
-          mine = (h.actor??turn) === my,
+          mine = (h.actor??turn) === my && !(h.kind==='ask'&&roster[my]?.pilot),
           ask = h.kind === 'ask',
           start = ask && h.options.some((o) => o[1] === 'roll'),
           left = Math.max(0, h.end - (Date.now() + offset))
@@ -2658,7 +2670,7 @@ body.cinema #btns:empty {min-height:0}
         }else if(h.swap && mine){
           swapHand(h,actions,reply)
         }else if(h.rolls) {
-          if(h.kind==='opening' && h.active.includes(my) && !h.rolls[my]){
+          if(h.kind==='opening' && !roster[my]?.pilot && h.active.includes(my) && !h.rolls[my]){
             const b=document.createElement('button')
             b.className='btn main'
             b.id='openingRoll'

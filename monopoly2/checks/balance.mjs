@@ -310,6 +310,7 @@ if (process.argv.includes('duel')) {
 if (process.argv.includes('survival')) {
   const {readFileSync}=await import('node:fs')
   const old=readFileSync(new URL('../game.js',import.meta.url),'utf8')
+    .replace("'./pilot.js'","'"+new URL('../pilot.js',import.meta.url).href+"'")
     .replace("'./board.js'","'"+new URL('../board.js',import.meta.url).href+"'")
     .replace('if (to === p) return','')
     .replace('if (waived) return','if (waived && payer!==other) return')

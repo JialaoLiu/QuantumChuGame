@@ -1081,3 +1081,12 @@ body:not(.phone):has(#chatToggle:not([hidden])) #cast:not(.solo){margin-right:66
 .phone .modes svg {width:39px;height:21px}
 .phone .modes small {font-size:11px;line-height:1.2;margin-top:1px}
 .phone #btns.optionsGrid {max-height:166px;overflow-y:auto}
+
+#shoe:not([hidden]) {display:flex;align-items:center;gap:9px}
+#pilot {min-width:62px;min-height:40px;border-radius:12px;padding:0 12px;background:#182945;color:#ffdfa1;font:700 14px var(--disp);box-shadow:inset 0 0 0 1px #efc88755}
+#pilot[aria-pressed=true]{background:#ffd78d;color:#202337;box-shadow:0 3px 10px #06153350}
+#pilot:active {transform:translateY(1px)}
+#tl .managed.voluntary .signalOff,#tl .managed.voluntary .sleepEyes{opacity:0}
+#tl .managed.voluntary .seatFace{filter:none}
+body.phone #pilot {padding:0 9px;min-width:54px;font-size:13px}
+body.lobby #shoe:not([hidden]),body:has(.screen.on) #shoe:not([hidden]){display:none}
