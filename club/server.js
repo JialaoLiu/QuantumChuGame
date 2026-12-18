@@ -12,6 +12,24 @@ const DEFAULT_ANTE = { holdem: 20, dice: 50, forehead: 20 }
 const PROFILES = bots.PROFILES
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.woff': 'font/woff', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav' }
 
+function parseByteRange(header, size) {
+  const m = typeof header === 'string' && header.match(/^bytes=(\d*)-(\d*)$/)
+  if (!m || (!m[1] && !m[2]) || size <= 0) return null
+  let start, end
+  if (!m[1]) {
+    const suffix = Number(m[2])
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return null
+    start = Math.max(0, size - suffix)
+    end = size - 1
+  } else {
+    start = Number(m[1])
+    end = m[2] ? Number(m[2]) : size - 1
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= size) return null
+    end = Math.min(end, size - 1)
+  }
+  return { start, end }
+}
+
 function clone(x) { return structuredClone(x) }
 function send(ws, message) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(message)) }
 function getCookie(req, name) {
@@ -36,6 +54,7 @@ class Room {
     this.eventSeq = 0; this.chatSeq = 0; this.chat = []
     this.dealer = null; this.lastLoser = null; this.handNo = 0
     this.botPlans = new Map()
+    this.matchOver = false; this.champion = null
   }
 
   now() { return this.club.now() }
@@ -45,7 +64,7 @@ class Room {
   nextId() { return ++this.eventSeq }
 
   makeSeat({ id, name, look, bot, ws, style, uid }) {
-    return { id, uid: uid || null, name, look, bot: !!bot, ws: ws || null, online: !!bot || !!ws, auto: false, chips: 2000, debt: 0, style: style || 'steady', until: 0, expired: false, chatLog: [] }
+    return { id, uid: uid || null, name, look, bot: !!bot, ws: ws || null, online: !!bot || !!ws, auto: false, chips: 2000, out: false, bustChips: 0, outHand: 0, startChips: 2000, style: style || 'steady', until: 0, expired: false, chatLog: [] }
   }
 
   freeLook(wanted) {
@@ -72,8 +91,7 @@ class Room {
 
   syncRosterFromState() {
     if (!this.state) return
-    for (const s of this.state.seats) if (s && this.seats[s.id] && !this.seats[s.id].bot) { this.seats[s.id].chips = s.chips; this.seats[s.id].debt = s.debt }
-    else if (s && this.seats[s.id]) { this.seats[s.id].chips = s.chips; this.seats[s.id].debt = s.debt }
+    for (const s of this.state.seats) if (s && this.seats[s.id]) this.seats[s.id].chips = s.chips
   }
 
   removeRosterSeat(id) {
@@ -120,22 +138,45 @@ class Room {
     const base = viewSeat ? clone(viewSeat) : { id: rosterSeat.id, cards: [], dice: [], hidden: 0, bet: 0, folded: false, allin: false, inHand: false, revealed: false }
     base.id = rosterSeat.id; base.name = rosterSeat.name; base.look = rosterSeat.look; base.style = rosterSeat.style
     base.bot = !!rosterSeat.bot; base.online = !!rosterSeat.online; base.auto = !!rosterSeat.auto
-    base.chips = rosterSeat.chips; base.debt = rosterSeat.debt; base.net = rosterSeat.chips - rosterSeat.debt
+    base.chips = rosterSeat.chips; base.out = !!rosterSeat.out; base.bustChips = rosterSeat.bustChips || 0; base.place = this.ranking().find(r => r.seat === rosterSeat.id)?.place || 0
+    delete base.debt; delete base.net
     return base
   }
 
-  canBorrow(seatId, phase) {
-    const s = this.seats[seatId]
-    if (!s || s.bot || (phase !== 'lobby' && phase !== 'result')) return false
-    const need = this.game === 'holdem' ? 1 : this.effectiveAnte()
-    return s.chips < need
+  ranking() {
+    const alive = [], gone = []
+    for (const s of this.roster()) (s.out ? gone : alive).push(s)
+    alive.sort((a, b) => b.chips - a.chips || a.id - b.id)
+    // Later elimination ranks higher; players busted in the same hand rank by the stack they brought into it.
+    gone.sort((a, b) => b.outHand - a.outHand || b.bustChips - a.bustChips || b.id - a.id)
+    return [...alive, ...gone].map((s, i) => ({ seat: s.id, name: s.name, chips: s.chips, out: !!s.out, place: i + 1 }))
+  }
+
+  settleEliminations() {
+    if (!this.state || this.state.phase !== 'result') return []
+    const events = []
+    for (const s of this.roster()) {
+      const played = this.state.seats.find(v => v && v.id === s.id)
+      if (played && !s.out && s.chips <= 0) {
+        s.out = true; s.outHand = this.handNo; s.bustChips = s.startChips ?? 0
+        events.push({ type: 'eliminate', seat: s.id, bustChips: s.bustChips, hand: this.handNo })
+      }
+    }
+    if (!this.matchOver) {
+      const remaining = this.roster().filter(s => !s.out)
+      if (remaining.length <= 1 && this.state.handNo >= 1) {
+        this.matchOver = true; this.champion = remaining[0]?.id ?? null
+        events.push({ type: 'champion', seat: this.champion ?? -1, hand: this.handNo })
+      }
+    }
+    return events
   }
 
   emptyView(seatId) {
     const game = this.game
     return {
       game, phase: 'lobby', dealer: -1, turn: -1, pot: 0, pots: [], board: [], min: 0, max: 0, call: 0, bid: null, challenge: null,
-      actions: this.canBorrow(seatId, 'lobby') ? ['borrow'] : [], seats: [], result: null,
+      actions: [], seats: [], result: null,
       ante: this.effectiveAnte(), smallBlind: game === 'holdem' ? this.effectiveAnte() / 2 : 0, bigBlind: game === 'holdem' ? this.effectiveAnte() : 0, blind: game === 'holdem' ? this.effectiveAnte() : 0,
       chat: this.chat.slice(),
     }
@@ -151,9 +192,10 @@ class Room {
       view.bigBlind = this.game === 'holdem' ? this.effectiveAnte() : 0; view.blind = view.bigBlind
     }
     view.seats = this.roster().map(s => this.publicSeat(s, view.seats.find(v => v.id === s.id)))
-    view.rankings = this.roster().map(s => ({ seat: s.id, name: s.name, net: s.chips - s.debt, chips: s.chips, debt: s.debt })).sort((a, b) => b.net - a.net || a.seat - b.seat)
+    if (this.seats[seatId]?.out) view.actions = []
+    view.rankings = this.ranking()
+    view.matchOver = !!this.matchOver; view.champion = this.matchOver ? this.champion : null
     view.chat = this.chat.slice()
-    if (view.actions && this.canBorrow(seatId, view.phase) && !view.actions.includes('borrow')) view.actions = [...view.actions, 'borrow']
     return view
   }
 
@@ -181,6 +223,7 @@ class Room {
       this.phase = this.state.phase
       if (this.game === 'dice' && this.state.lastLoser != null) this.lastLoser = this.state.lastLoser
       this.syncRosterFromState()
+      rawEvents = [...rawEvents, ...this.settleEliminations()]
     } else this.phase = 'lobby'
     this.step++
     this.removeExpiredRoster(now)
@@ -314,6 +357,14 @@ class Room {
     const s = ws.member
     if (!s || s.ws !== ws || this.seats[s.id] !== s) return
     if (m.type === 'action') return this.clientAction(s, m, now)
+    if (m.type === 'look') {
+      if (this.phase === 'play' || this.matchOver) return
+      if (!Number.isInteger(m.look) || m.look < 0 || m.look > 7) return this.sendError(s, 'BAD_LOOK', '角色编号不合法')
+      if (this.roster().some(x => x.id !== s.id && x.look === m.look)) return this.sendError(s, 'LOOK_TAKEN', '这个角色已经被选了，换一个吧')
+      if (s.look === m.look) return
+      s.look = m.look; this.step++; this.afterRosterChange(now, [{ type: 'look', seat: s.id, look: m.look }])
+      return
+    }
     if (m.type === 'set' || m.type === 'config' || m.type === 'select') return this.hostSet(s, m, now)
     if (m.type === 'start' || m.type === 'next') return this.hostStart(s, now)
     if (m.type === 'addBot') return this.hostAddBot(s, m, now)
@@ -412,13 +463,7 @@ class Room {
     if (m.step !== this.step) { this.sendStateTo(s, []); return }
     const action = m.action
     if (typeof action !== 'string') return this.sendError(s, 'BAD_ACTION', '动作不合法')
-    if (action === 'borrow') {
-      if (!this.canBorrow(s.id, this.phase)) return this.sendError(s, 'CANNOT_BORROW', '现在不能借款')
-      s.chips += 1000; s.debt += 1000
-      if (this.state && this.state.seats[s.id]) { this.state.seats[s.id].chips += 1000; this.state.seats[s.id].debt += 1000 }
-      this.afterChange([{ type: 'borrow', seat: s.id, amount: 1000 }], now)
-      return
-    }
+    if (s.out || this.matchOver) return this.sendError(s, 'ELIMINATED', this.matchOver ? '本场已经结束，等房主再来一场' : '你已出局，等这一场结束')
     if (!this.state) return this.sendError(s, 'NO_HAND', '牌局还没开始')
     const move = { action, now }
     for (const k of ['amount', 'count', 'face', 'zhai', 'fly']) if (m[k] !== undefined) move[k] = m[k]
@@ -450,17 +495,11 @@ class Room {
 
   startHand(now) {
     const ante = this.effectiveAnte()
-    const borrowEvents = []
-    const eligible = []
-    for (const s of this.roster()) {
-      const min = this.game === 'holdem' ? 1 : ante
-      if (s.bot) {
-        if (s.chips < min) { s.chips += 1000; s.debt += 1000; borrowEvents.push({ type: 'borrow', seat: s.id, amount: 1000 }) }
-        eligible.push(s)
-      } else if (s.chips >= min) eligible.push(s)
-    }
-    if (eligible.length < 2) { const host = this.seats[this.host]; this.sendError(host, 'NOT_ENOUGH', '至少需要两人参加，输光的玩家可以先借款'); return }
-    const players = eligible.map(s => ({ id: s.id, name: s.name, look: s.look, style: s.style, chips: s.chips, debt: s.debt }))
+    // No loans: a player with zero chips was eliminated at the previous settlement; bots and humans obey the same rule.
+    const eligible = this.roster().filter(s => !s.out && s.chips > 0)
+    if (eligible.length < 2) { const host = this.seats[this.host]; this.sendError(host, 'NOT_ENOUGH', '至少需要两位有筹码的玩家'); return }
+    for (const s of this.roster()) s.startChips = s.chips
+    const players = eligible.map(s => ({ id: s.id, name: s.name, look: s.look, style: s.style, chips: s.chips }))
     this.handNo++
     let res
     try {
@@ -482,12 +521,16 @@ class Room {
       }
     } catch (e) { this.sendError(this.seats[this.host], 'START_FAILED', e.message); return }
     this.state = res.state; this.phase = res.state.phase; this.botPlans.clear()
-    this.afterChange([...borrowEvents, ...res.events], now)
+    this.afterChange(res.events, now)
   }
 
   hostStart(s, now) {
     if (s.id !== this.host) return this.sendError(s, 'HOST_ONLY', '只有房主能开始下一把')
     if (this.phase === 'play') return this.sendError(s, 'HAND_ACTIVE', '这一把还没结束')
+    if (this.matchOver) {
+      for (const seat of this.roster()) { seat.chips = 2000; seat.out = false; seat.bustChips = 0; seat.outHand = 0; seat.startChips = 2000; delete seat.debt }
+      this.state = null; this.phase = 'lobby'; this.champion = null; this.matchOver = false; this.dealer = null; this.lastLoser = null; this.handNo = 0; this.botPlans.clear(); this.step++; this.afterRosterChange(now, [{ type: 'rematch' }]); return
+    }
     this.startHand(now)
   }
 }
@@ -523,16 +566,28 @@ function createClub({ publicDir = path.join(__dirname, 'public'), manual = false
     if (pathname === '/club') { res.writeHead(308, { Location: '/club/' }); return res.end() }
     const file = staticFile(pathname)
     if (!file) { res.writeHead(404); return res.end() }
-    let data
-    try { data = fs.readFileSync(file) } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('没有找到页面') }
-    const headers = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }
+    let stat
+    try { stat = fs.statSync(file); if (!stat.isFile()) throw new Error('not a file') } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('没有找到页面') }
+    const headers = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': stat.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }
     if (!parseCookie(req, 'clubSeat')) headers['Set-Cookie'] = `clubSeat=${randomBytes(24).toString('hex')}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`
-    res.writeHead(200, headers); res.end(req.method === 'HEAD' ? undefined : data)
+    const range = req.headers.range == null ? null : parseByteRange(req.headers.range, stat.size)
+    if (req.headers.range != null && !range) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + stat.size, 'Accept-Ranges': 'bytes' }); return res.end()
+    }
+    if (!range) {
+      res.writeHead(200, headers)
+      if (req.method === 'HEAD') return res.end()
+      fs.createReadStream(file).on('error', () => res.destroy()).pipe(res); return
+    }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}`, 'Content-Length': range.end - range.start + 1 })
+    if (req.method === 'HEAD') return res.end()
+    fs.createReadStream(file, { start: range.start, end: range.end }).on('error', () => res.destroy()).pipe(res)
   })
 
   const hub = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false })
   function route(ws, m) {
     if (!ws.room) {
+      if (m.type === 'peek') { const rr = rooms.get(String(m.room || '')); return send(ws, { type: 'roster', room: String(m.room || ''), seats: rr ? rr.roster().map(x => ({ id: x.id, name: x.name, look: x.look, bot: !!x.bot })) : [] }); }
       const create = m.type === 'create' || (m.type === 'join' && m.create === true)
       if (create) {
         if (rooms.size >= 64) return send(ws, { type: 'error', code: 'TOO_MANY_ROOMS', text: '房间太多了，请稍后再试' })

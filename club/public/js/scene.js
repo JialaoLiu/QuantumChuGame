@@ -429,17 +429,15 @@ export class ClubScene {
       a.seat = seat; a.index = i; a.isMe = i === meIdx; a.name = seat.name; a.look = a.look;
       a.home.x = pos.x; a.home.z = pos.z; a.homePhi = pos.phi;
       a.yaw = faceCamYaw(pos.x, pos.z);
-      if (!a.climbing) { a.group.position.set(pos.x, 0, pos.z); a.group.rotation.set(0, a.yaw, 0); a.group.scale.setScalar(1); }
+      a.group.position.set(pos.x, 0, pos.z); a.group.rotation.set(0, a.yaw, 0); a.group.scale.setScalar(1);
       // 额头扑克：弃牌时先把吞牌动作挂上，避免牌瞬间消失
       if (raw.game === 'forehead' && seat.folded && a.cardMesh && a.cardMesh.visible && !a.fx.fold) this.triggerFx(a, 'fold', .92);
       // 全下：爬上桌
+      // 全下只在座位上演：不爬桌、不改变座位坐标
       const allin = !!seat.allin && seat.inHand !== false && raw.phase !== 'lobby';
-      if (allin && !a.climbing) this.startClimb(a, opts.instantClimb);
-      if (!allin && a.climbing) { a.climbing = false; }
+      if (allin && !a.allinAct) { a.allinAct = true; this.triggerFx(a, 'allin', 2.6, { noRestart: true }); }
+      if (!allin) a.allinAct = false;
     });
-    // 多个人全下时，围着桌子中央均匀坐开
-    const allins = seats.filter(s => s.allin && s.inHand !== false && raw.phase !== 'lobby' && this.actors.has(s.id));
-    allins.forEach((s, idx) => { const a = this.actors.get(s.id); const len = Math.hypot(a.home.x, a.home.z) || 1; const ang = Math.atan2(a.home.x, a.home.z); const rr = allins.length === 1 ? .8 : .86; const slot = ang + (idx - (allins.length - 1) / 2) * .34; a.climbTarget = { x: rr * sin(ang) + (allins.length > 1 ? .12 * sin(slot) : 0), z: rr * cos(ang) * .78 + .05 }; });
     this.deadlineClock = this.clock + (raw.deadline && raw.now ? max(0, (raw.deadline - raw.now) / 1000) : 0);
     this.applyCostumes(); this.layoutChips(); this.updateOctopus();
     // 庄家拖鞋
@@ -452,7 +450,6 @@ export class ClubScene {
       this.dealerId = sd; if (!this.slipperFx) { this.slipper.position.copy(spot); this.slipper.rotation.set(0, .0, 0); }
     } else this.dealerId = sd;
   }
-  startClimb(a, instant) { a.climbing = true; a.climbStart = instant ? -100 : this.clock + .02; a.climbDur = .96; }
   applyCostumes() {
     const st = this.state; if (!st) return;
     for (const a of this.actors.values()) {
@@ -493,7 +490,7 @@ export class ClubScene {
         case 'shake': if (a) { this.triggerFx(a, 'shake', .92, { noRestart: true }); } this.serveT0 = this.clock; break;
         case 'reveal': if (a) { if (st.game === 'dice') this.triggerFx(a, 'reveal', .74, { noRestart: true }); else this.triggerFx(a, 'nod', .5, { noRestart: true }); } break;
         case 'fold': if (a) { if (st.game === 'forehead') this.triggerFx(a, 'fold', .92, { noRestart: true }); else this.triggerFx(a, 'slump', .66, { noRestart: true }); } break;
-        case 'bet': if (a) { if (e.allin || e.kind === 'allin') { if (!a.climbing) this.startClimb(a, false); } if (e.kind === 'raise' || e.kind === 'allin' || e.kind === 'call') this.triggerFx(a, 'bet', .5, { kind: e.kind, noRestart: true }); else if (e.kind === 'check') this.triggerFx(a, 'knock', .45, { noRestart: true }); } this.serveT0 = this.clock; if (e.allin || e.kind === 'raise' || e.kind === 'call' || e.kind === 'allin') this.emit('bet', e); break;
+        case 'bet': if (a) { if (e.kind === 'raise' || e.kind === 'allin' || e.kind === 'call') this.triggerFx(a, 'bet', .5, { kind: e.kind, noRestart: true }); else if (e.kind === 'check') this.triggerFx(a, 'knock', .45, { noRestart: true }); } this.serveT0 = this.clock; if (e.allin || e.kind === 'raise' || e.kind === 'call' || e.kind === 'allin') this.emit('bet', e); break;
         case 'bid': if (a) { this.triggerFx(a, 'bid', .58, { noRestart: true }); this.emit('bid', e); } this.serveT0 = this.clock; break;
         case 'kai': if (a) { this.triggerFx(a, 'kai', .62, { noRestart: true }); const tgt = this.actors.get(e.target != null ? e.target : (st.challenge && st.challenge.target)); if (tgt) this.triggerFx(tgt, 'flinch', .62, { delay: .08, noRestart: false }); this.emit('kai', e); } this.bluffT0 = this.clock; break;
         case 'win': if (a) { this.triggerFx(a, 'win', 1.26, { amount: e.amount || 0, noRestart: true }); this.bluffT0 = this.clock; this.emit('win', e); } break;
@@ -666,18 +663,15 @@ export class ClubScene {
       }
     }
     if (a.cup && !(EM && t >= EM.t0 && t <= EM.t0 + EM.dur)) a.cup.visible = false;
-    // 全下：助跑下蹲 → 翻上桌 → 落在筹码堆上盘腿晃
-    if (a.climbing) {
-      const el = t - a.climbStart, dur = a.climbDur, u = clamp(el / dur), e = ease.inOut(u); const tx = a.climbTarget.x, tz = a.climbTarget.z;
-      px = lerp(a.home.x, tx, e); pz = lerp(a.home.z, tz, e); py = lerp(0, TABLE_Y + .14, e) + sin(u * PI) * (1.0 + .2 * sin(u * PI * .5));
-      const sc = lerp(.93, 1.0, e); sx *= sc; sy *= sc; sz *= sc;
-      const crouch = sin(clamp(el / .14) * PI); sy *= 1 - .11 * crouch; sx *= 1 + .045 * crouch;
-      if (u > .8) { const land = (u - .8) / .2; const b = sin(land * PI) * (1 - land * .2); sy *= 1 - .13 * b; sx *= 1 + .07 * b; }
-      const celebrate = e; if (a.look !== 7) { pose.armL.x += -.45 * celebrate; pose.armL.z += -1.85 * celebrate; pose.armR.x += -.45 * celebrate; pose.armR.z += 1.85 * celebrate; } else { pose.tool = { rx: -.1 * celebrate, y: .02 * sin(t * 8) }; }
-      pose.open = max(pose.open, (.1 + .1 * celebrate + .04 * sin(t * 7 + ph))); pose.headRoll += sin(t * 5.6 + ph) * .075 * celebrate; rx += .07 * sin(t * 5.6 + ph) * celebrate; ry = a.yaw + sin(t * 4.1 + ph) * .11 * celebrate;
-      py += .022 * abs(sin(t * 5.6 + ph)) * celebrate;
-      if (u >= 1) { pose.lookX = sin(t * 1.3 + ph) * .4; }
+    // 全下演出留在自己座位：前倾推出筹码，松手后靠回，偶尔敲指/抖肩
+    if (F.allin && t >= F.allin.t0) {
+      const el=t-F.allin.t0, push=sm(el/.16)*(1-sm((el-.82)/.38)), relax=sm((el-1.05)/.35)*(1-sm((el-2.15)/.42));
+      pose.armR.x+=(-.78*push-.36*relax); pose.armR.z+=(.28*push+.42*relax); pose.armL.x+=(-.78*push-.36*relax); pose.armL.z+=(-.28*push-.42*relax);
+      pose.headPitch+=.15*push-.055*relax; py-=.025*push; sy-= .026*push; sx+= .018*push; rx+=.055*push-.035*relax;
+      if(el>.34&&el<.84) pose.open=Math.max(pose.open,sin(clamp((el-.34)/.5)*PI)*.82);
+      const fig=Math.max(0,sin(clamp((el-1.62)/.42)*PI)); const fidget=fig*sin(el*42); pose.armR.y+=.045*fidget; pose.headRoll+=.018*fidget; py-=.006*fig*abs(fidget);
     }
+    if(seat.allin&&seat.inHand!==false){const tw=sin(t*2.35+ph);if(tw>.82){const g=(tw-.82)/.18;pose.armR.y+=.055*g*sin(t*31);pose.headRoll+=.015*g*sin(t*25);}}
     // 额头牌的贴/吞动画（牌是头盖的子零件）
     if (a.cardMesh) {
       const tr = a.cardMesh; const cfg = CARD_CFG[a.look] || CARD_CFG[0]; let cx = cfg.x || 0, cy = cfg.y, cz = cfg.z, cs = 1, crx = cfg.rx, crz = 0;
@@ -695,6 +689,7 @@ export class ClubScene {
       const shouldShow = !!(f && t >= f.t0) || !!(p && t >= p.t0) || (st && st.game === 'forehead' && st.phase !== 'lobby' && seat.inHand !== false && !seat.folded && ((seat.cards && seat.cards[0]) || (seat.hidden || 0) > 0));
       if (!shouldShow) tr.visible = false;
     }
+    py=Math.min(py,.05);
     a.group.position.set(px, py, pz); a.group.rotation.set(rx, ry, rz); a.group.scale.set(sx, sy, sz);
     setPose(a.fig, pose);
     a.head.set(px, py + 2.12 * sy, pz + .1);
@@ -823,7 +818,7 @@ export class ClubScene {
     if (!this.wasWaiting) { this.wasWaiting = true; this.emoteNextAt = t + this._gap(); }
     if (this.emote) { if (t >= this.emote.t0 + this.emote.dur) { this.endEmote('done'); return; } const a = this.actors.get(this.emote.seatId), s = a && a.seat; if (!a || !s || s.folded || s.inHand === false || s.allin) this.endEmote('actor-busy'); return; }
     if (t < this.emoteNextAt) return;
-    const cands = [...this.actors.values()].filter(a => { const s = a.seat; return s && a.seatId !== st.turn && s.inHand !== false && !s.folded && !s.allin && !a.climbing && !Object.keys(a.fx).length; });
+    const cands = [...this.actors.values()].filter(a => { const s = a.seat; return s && a.seatId !== st.turn && s.inHand !== false && !s.folded && !s.allin && !Object.keys(a.fx).length; });
     if (!cands.length) { this.emoteNextAt = t + .8; return; }
     // 同一角色不连续霸占：优先挑上一位以外的，保持八种动作轮着来
     let pool = cands; if (this.emoteLog.length) { const last = this.emoteLog[this.emoteLog.length - 1]; const others = cands.filter(a => a.seatId !== last.seat); if (others.length) pool = others; }

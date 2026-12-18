@@ -1,9 +1,9 @@
 // 预览用假状态：只影响画面，不参与规则与输赢
-export const PREVIEW_NAMES = ['阿掀', '豹哥', '桂姨', '大帷', '小黄', '夏夏', '老猫', '算盘陈'];
+export const PREVIEW_NAMES = ['赌场保安', '花西装豪客', '老虎机阿姨', '三流魔术师', '代客泊车小哥', '夏威夷游客', '过气驻场猫王', '算牌会计'];
 export const LOOK_BY_SEAT = [0, 1, 2, 3, 4, 5, 6, 7];
 const SUITS = ['s', 'h', 'd', 'c'];
 function emptySeat(id, look, chips = 2000, debt = 0) { return { id, name: PREVIEW_NAMES[look], look, bot: id !== 0, online: true, auto: id !== 0, chips, debt, net: chips - debt, bet: 0, folded: false, allin: false, inHand: true, cards: [], dice: [], hidden: 0, revealed: false }; }
-export function mockSeats(n, you = 0) { const out = []; for (let i = 0; i < n; i++) { const look = (i + you) % 8; out.push(emptySeat(i, look)); } out[0].name = '阿掀'; out[0].bot = false; out[0].auto = false; out[0].look = you % 8; return out; }
+export function mockSeats(n, you = 0) { const out = []; for (let i = 0; i < n; i++) { const look = (i + you) % 8; out.push(emptySeat(i, look)); } out[0].name = PREVIEW_NAMES[you % 8]; out[0].bot = false; out[0].auto = false; out[0].look = you % 8; return out; }
 function base(game, phase, n, you = 0) {
   const now = Date.now(); const seats = mockSeats(n, you);
   return { room: '882101', host: 0, you: 0, game, phase, now, deadline: 0, step: 101, seats, dealer: -1, turn: -1, pot: 0, pots: [], board: [], min: 0, max: 0, call: 0, bid: null, challenge: null, actions: [], result: null, events: [], ante: game === 'dice' ? 50 : 20, smallBlind: game === 'holdem' ? 10 : 0, bigBlind: game === 'holdem' ? 20 : 0, blind: game === 'holdem' ? 20 : 0, street: 0, handNo: 1, chat: [],

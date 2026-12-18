@@ -11,14 +11,14 @@ const TORSO = [[.478, .908, .788], [.702, .994, .855], [1.015, 1, .878], [1.292,
 const SEAL = '241824';
 
 export const LOOKS = [
-  { id: 0, name: '下班保安', tag: '特价菜比命重要', tint: '#3b56b8', blurb: '警帽歪戴，领带松垮，打折菜护在怀里。看表不是赶时间，是等特价。', move: '偷看手表' },
-  { id: 1, name: '暴发户', tag: '这条链子是真的', tint: '#e8a23a', blurb: '豹纹貂披肩上，墨镜摘不下来。金牙一张，菜市场都是他的华尔街。', move: '用钱扇风' },
-  { id: 2, name: '麻将阿姨', tag: '碰！吃！胡了！', tint: '#e0608a', blurb: '一头卷发筒是她的雷达，睡衣口袋里永远有瓜子。牌桌上没有秘密。', move: '嗑瓜子' },
-  { id: 3, name: '蹩脚魔术师', tag: '接下来是见证奇迹', tint: '#8d6be0', blurb: '高帽塌了一半，披风打着补丁。袖子里的手帕，永远抽不完。', move: '袖里甩手帕' },
-  { id: 4, name: '夜班骑手', tag: '您的外卖正在偷跑', tint: '#ffe239', blurb: '亮黄头盔、荧光马甲、蓝色保温箱。跑完最后一单，来桌上冲业绩。', move: '掏面嗦一口' },
-  { id: 5, name: '西瓜头', tag: '夏天限定大脑', tint: '#5cc45a', blurb: '整个脑袋是一只熟透的西瓜，掀开盖全是红瓤黑籽。背心是他的战袍。', move: '抠籽弹人' },
-  { id: 6, name: '过气歌手', tag: '灯光！给我一束光', tint: '#d9d4ff', blurb: '猫王大背头，亮片白西装，麦克风别在腰间。全场都是他的演唱会。', move: '甩头发挡眼' },
-  { id: 7, name: '会计', tag: '这笔账我记下了', tint: '#3fbf8a', blurb: '绿色遮光帽，蓝色袖套，计算器比脸还大。黑眼圈是他的职业勋章。', move: '狂按计算器' },
+  { id: 0, name: '赌场保安', tag: '只查牌，不查特价菜', tint: '#b93145', blurb: '下班保安今晚换到赌场值班，红马甲黑领结站得笔直，怀里那袋特价菜照样不放。', move: '偷看手表', core: '下班保安' },
+  { id: 1, name: '花西装豪客', tag: '这身行头够买三张台', tint: '#b93145', blurb: '暴发户披上大红烫金花貂，袖口金表晃得人睁不开眼。钱还是那叠钱，扇得更响了。', move: '用钱扇风', core: '暴发户' },
+  { id: 2, name: '老虎机阿姨', tag: '先拜我，再投币', tint: '#e8a23a', blurb: '麻将阿姨把睡衣换成大红金边战袍，卷发筒一个没拆，左手还拎着一桶硬币准备再战三百回合。', move: '嗑瓜子', core: '麻将阿姨' },
+  { id: 3, name: '三流魔术师', tag: '接下来，是见证失误', tint: '#a32942', blurb: '蹩脚魔术师终于混进拉斯维加斯，只混到驻场三流。披风补丁还在，金领结倒是擦得锃亮。', move: '袖里甩手帕', core: '蹩脚魔术师' },
+  { id: 4, name: '代客泊车小哥', tag: '钥匙先押这儿', tint: '#b72039', blurb: '夜班骑手改行替人泊车，荧光马甲换成红背心金滚边。车停哪儿先别问，小费可以先给。', move: '掏面嗦一口', core: '夜班骑手' },
+  { id: 5, name: '夏威夷游客', tag: '我只是来晒脑壳的', tint: '#178694', blurb: '西瓜头套上花衬衫就飞去度假，人字拖没换，脑门还是整个夏天最凉快的地方。', move: '抠籽弹人', core: '西瓜头' },
+  { id: 6, name: '过气驻场猫王', tag: '谢谢，今晚只唱给筹码听', tint: '#c92d45', blurb: '过气歌手签下赌场驻场，白西装染成大红亮片款。麦克风还别在腰间，一开口就是加时赛。', move: '甩头发挡眼', core: '过气歌手' },
+  { id: 7, name: '算牌会计', tag: '我没算牌，我在算你', tint: '#1f7a5c', blurb: '会计戴上绿领结来替赌场查账，计算器按得比发牌还快。别问，问就是心算加班费。', move: '狂按计算器', core: '会计' },
 ];
 
 function capZ(x, y) {
@@ -749,6 +749,93 @@ function buildAccountant(S) {
 }
 
 const BUILDERS = [buildGuard, buildTycoon, buildAunt, buildMagician, buildRider, buildMelon, buildSinger, buildAccountant];
+
+// ───────────── 西式赌场版 · 只给衣服加参数；头盖、脸、比例、动作和默认版完全不碰 ─────────────
+// 所有新增零件仍写进 Sculpt 的 body / armL / armR 面片，最终统一走 chalkMaterial() 的哑光 Lambert。
+function recolourCloth(S, map) {
+  for (const f of S.faces) { if (f[0] === 'lid' || f[0] === 'pupilL' || f[0] === 'pupilR') continue; const c = map[f[1]]; if (c) f[1] = c; }
+}
+function bowTie(S, y, z, a, b, k, scale = 1) {
+  S.part = 'body';
+  for (const s of [-1, 1]) {
+    S.oval(s * .15 * scale, y, z, .16 * scale, .095 * scale, .055 * scale, a, 9, 4);
+    S.oval(s * .16 * scale, y + .012, z + .032, .085 * scale, .043 * scale, .028 * scale, b, 7, 3);
+  }
+  S.oval(0, y, z + .045, .072 * scale, .082 * scale, .06 * scale, k, 8, 4);
+}
+function flower(S, x, y, z, r, petal, centre, twist = 0) {
+  for (let k = 0; k < 5; k++) { const a = twist + k * TAU / 5; S.oval(x + cos(a) * r * 1.05, y + sin(a) * r * 1.05, z, r * .72, r * .56, .028, petal, 8, 3); }
+  S.oval(x, y, z + .024, r * .55, r * .55, .035, centre, 8, 3);
+}
+function applyCasinoOutfit(S, look) {
+  S.part = 'body';
+  if (look === 0) { // 下班保安 → 赌场保安：酒红礼服马甲、黑领结，保留歪警帽、金表和特价菜
+    recolourCloth(S, { '273a72': '8f2638', '192449': '3b1826', '1b2548': '24202b', '344b8e': 'a63349', '42589a': 'b4465c', '1a2a5a': '1e1c26', '1b2a5c': '321925', '1c2234': '18151d', '10131d': '0c0a10', '172247': '251b26', 'ffd45a': 'ffd45a' });
+    for (const s of [-1, 1]) {
+      const pts = s < 0 ? [[-.15,1.42],[-.79,1.39],[-.87,.72],[-.16,.7],[-.04,1.04]] : [[.15,1.42],[.79,1.39],[.87,.72],[.16,.7],[.04,1.04]];
+      fplate(S, pts, '191b24', TORSO, .075, .02);
+      const edge = s < 0 ? [[-.15,1.42],[-.04,1.04],[-.16,.7]] : [[.15,1.42],[.04,1.04],[.16,.7]];
+      for (let i = 1; i < edge.length; i++) S.stem([edge[i-1][0],edge[i-1][1],front(TORSO,edge[i-1][0],edge[i-1][1],.1)],[edge[i][0],edge[i][1],front(TORSO,edge[i][0],edge[i][1],.1)],.018,.018,'d9a63a',6);
+    }
+    for (const s of [-1, 1]) for (const y of [.84,1.02,1.2]) S.oval(s * .55, y, front(TORSO, s * .55, y, .11), .036, .036, .024, 'ffd45a', 8, 3);
+    const z = front(TORSO, 0, 1.43, .19);
+    for (const s of [-1, 1]) fplate(S, [[s * .02,1.46],[s * .3,1.425],[s * .22,1.33],[s * .04,1.38]], 'f6ead0', TORSO, .11, .02);
+    bowTie(S, 1.425, z, '18171d', '30303d', 'd9a63a', 1.12);
+  } else if (look === 1) { // 暴发户 → 花西装豪客：大红烫金花貂、绿衬衫、金表
+    recolourCloth(S, { d9913e: 'a9253d', e9a851: 'ed5974', '4f2812': 'ffd35a', f0b055: 'ffeb9a', '7c1f38': '17705b', '2a1c24': '263d39', '231618': '17191b' });
+    S.part = 'body'; const z = front(TORSO, 0, 1.445, .24);
+    bowTie(S, 1.445, z, 'ffd23f', 'fff0a0', 'a9253d', 1.15);
+    S.part = 'armL';
+    S.rings([[.69,.147,.168,-1.116,.139],[.77,.149,.17,-1.116,.139]], 'd49a26', 12);
+    S.oval(-1.116,.735,.314,.126,.126,.042,'ffd85a',12,4);
+    S.oval(-1.116,.735,.35,.092,.092,.026,'fff3bd',12,3);
+    S.oval(-1.116,.735,.374,.033,.033,.015,'7a4a18',8,3);
+  } else if (look === 2) { // 麻将阿姨 → 老虎机阿姨：大红金边战袍、手持硬币桶，发卷原封不动
+    recolourCloth(S, { c94f70: 'bc2948', '4f2c5a': '3a233f', f9b4c8: 'ffd45a', ef7f9d: 'ffb938', f08aa5: 'ffd45a', e87995: 'ffd45a', '8c6048': '402833', e9d3b4: 'e7b94b' });
+    S.part = 'armL';
+    // 装满硬币的小桶挂在左手，桶把挂在手边；随 armL 一起动
+    S.rings([[.315,.17,.16,-1.175,.265],[.345,.205,.19,-1.175,.265]], '8f1d32', 14);
+    S.rings([[.345,.205,.19,-1.175,.265],[.39,.215,.198,-1.175,.265]], 'ffd45a', 14, .5, false);
+    S.rings([[.39,.215,.198,-1.175,.265],[.56,.255,.23,-1.175,.265]], 'dc3b52', 14);
+    S.rings([[.53,.26,.235,-1.175,.265],[.575,.265,.24,-1.175,.265]], 'ffd45a', 14, .5, false);
+    S.oval(-1.175,.58,.26,.215,.065,.195,'8f1d32',14,4);
+    for (const [dx,dz,col] of [[-.09,-.03,'ffd45a'],[.04,-.08,'fff2ae'],[.11,.05,'f2b632'],[-.04,.08,'ffe38a'],[0,.01,'ffd45a'],[.12,-.035,'ffd45a'],[-.12,.05,'f6c444']]) S.oval(-1.175+dx,.605+Math.abs(dx)*.15,.26+dz,.074,.032,.07,col,8,3);
+    S.tube([[-1.40,.55,.265],[-1.39,.63,.265],[-1.3,.69,.26],[-1.17,.71,.255],[-1.04,.69,.25],[-.96,.61,.25]], [.026,.026,.026,.026,.026,.026], 'ffd45a', 7);
+    S.part = 'body';
+    const bp = front(TORSO, .25, 1.31, .115);
+    S.oval(.25,1.31,bp,.14,.12,.05,'ffd45a',12,4); S.oval(.25,1.31,bp+.038,.105,.085,.03,'bc2948',10,3);
+    for (const [dx,dy] of [[0,.06],[.05,-.02],[-.05,-.02]]) S.oval(.25+dx,1.31+dy,bp+.06,.026,.02,.015,'fff2ae',7,3);
+    bowTie(S, 1.435, front(TORSO,0,1.435,.145), 'dbb23c', 'ffe78c', '96223a', .96);
+  } else if (look === 3) { // 蹩脚魔术师 → 拉斯维加斯三流魔术师：酒红燕尾、墨绿披风金内衬、金领结，补丁照留
+    recolourCloth(S, { '50329a': '8f1f39', '2a1b40': '201a26', '242c6c': '152a2b', cf3d6d: 'ebb943', '6a4cc4': 'b12b49', '5d3eaa': '8f1f39', dc3b68: 'ffd04a', f26990: 'fff1a0', 'e6a93c': '40c2b3' });
+  } else if (look === 4) { // 夜班骑手 → 代客泊车小哥：红马甲金滚边、米白衬衫、墨绿箱包
+    recolourCloth(S, { '222c4e': 'f1e4c7', 'd6f03a': 'b31f39', '1b263f': '262530', '2089b4': '214d44', '1a739d': '173c36', '1a6f97': '194038', 'eaf2f4': 'ffe18a', eef5f7: 'ffe18a', '1c2744': '381a26', '8795a0': '8e722b', '172c45': '1b2828', '38a84a': 'ffd45a', 'ff8a2a': 'ffd45a', 'ffb33e': 'ffd45a', 'ffd05a': 'fff1b0', '1d2638': '3a1822' });
+    S.part = 'body'; const Vr = [[.58,.975,.855],[.72,1.035,.9],[1.05,1.048,.918],[1.3,1.0,.878],[1.455,.895,.808]];
+    for (const y of [.92,1.05,1.18,1.31]) { const p = surf(Vr,0,y,.055); S.oval(0,y,p[2]+.035,.042,.042,.025,'ffd45a',8,3); }
+    bowTie(S, 1.44, front(TORSO,0,1.44,.19), 'ffd45a', 'fff1a8', 'a82337', 1.08);
+  } else if (look === 5) { // 西瓜头 → 夏威夷游客：青绿花衬衫短袖，红瓤和瓜皮半个像素不改
+    const HAW = [[.43,1.0,.875],[.6,1.085,.955],[.8,1.115,.985],[1.02,1.125,1.0],[1.23,1.075,.95],[1.38,1.0,.88]];
+    S.part = 'body'; S.rings(HAW, '168695', 20);
+    // 敞领露出的胸口和两片翻领
+    const chest = [[-.25,1.382],[.25,1.382],[0,1.135]].map(([x,y]) => [x,y,front(HAW,x,y,.034)]); S.plate(chest, 'f0b68c', .018);
+    for (const s of [-1,1]) { const pts = [[s*.035,1.38],[s*.39,1.383],[s*.25,1.265],[s*.07,1.19]].map(([x,y]) => [x,y,front(HAW,x,y,.07)]); S.plate(pts, 'ffe08a', .026); }
+    // 胸前大花、叶子与纽扣
+    for (const [px,py,r,col,ctr,rot] of [[-.52,1.07,.115,'fff0c4','ffd04a',.2],[.56,.86,.125,'ff8a8a','ffe17d',.5],[-.58,.68,.1,'ffe08a','e95858',.1],[.18,1.09,.085,'fff0c4','ffb347',.7],[.73,1.22,.09,'ff8a8a','ffe17d',.4],[-.08,.8,.08,'ffe08a','e95858',.6]]) { const z = front(HAW,px,py,.035); flower(S, px, py, z, r, col, ctr, rot); }
+    for (const [px,py,rot] of [[-.3,.98,.5],[.42,1.1,-.5],[-.72,.9,-.4],[.35,.69,.4],[-.32,.62,-.45],[.64,1.06,.6]]) { const z = front(HAW,px,py,.027); S.at(px,py,z,()=>S.oval(0,0,0,.16,.048,.02,'0d6268',8,3),rot); }
+    for (const y of [.62,.8,.98,1.16]) { const z = front(HAW,.04,y,.047); S.oval(.04,y,z,.033,.033,.022,'fff0c4',8,3); }
+    // 同色花纹短袖，仍属于 armL / armR 各自随手臂动
+    for (const s of [-1,1]) { S.part = s < 0 ? 'armL' : 'armR'; S.rings([[.985,.202,.236,s*1.02,.062],[1.08,.22,.25,s*1.015,.054],[1.18,.226,.256,s*.965,.037],[1.30,.174,.20,s*.86,.022]], '168695', 10); S.rings([[.96,.21,.24,s*1.025,.064],[.993,.212,.242,s*1.023,.063]], 'ffe08a', 10, .5, false); S.oval(s*1.15,.91,.214,.092,.076,.03,'fff0c4',8,3); S.oval(s*1.15,.91,.24,.036,.036,.018,'ffd04a',7,3); }
+  } else if (look === 6) { // 过气歌手 → 过气驻场猫王：大红亮片连体礼服、金饰保留，发型麦克风原样
+    recolourCloth(S, { f4efe3: 'cb2d45', fffaf0: 'f8e8bd', 'ffe38a': 'fff0a8' });
+    S.part = 'body'; bowTie(S, 1.43, front(TORSO,0,1.43,.205), 'ffd45a', 'fff0a8', '8d2238', 1.08);
+  } else if (look === 7) { // 会计 → 偷偷算牌的会计：米白衬衫、墨绿背带和领结、赌场红袖套，大计算器照按
+    recolourCloth(S, { f0e8d2: 'e8d7ad', '6c5b43': '252a31', '4d3128': '175445', '5e5140': '0f3c31', '7baaca': 'b62f43', '3f6d96': '821e30', '5f8fb3': 'd6a53b', '463627': '211c21', '2a2018': '121015', 'd9d0bc': 'b7a57e' });
+    S.part = 'body'; bowTie(S, 1.43, front(TORSO,0,1.43,.185), '176a50', '2aa77a', 'ffd45a', 1.12);
+    for (const s of [-1,1]) { const z=front(TORSO,s*.37,.64,.08); S.oval(s*.37,.64,z,.073,.073,.035,'ffd45a',9,3); }
+  }
+  S.part = 'body';
+}
+
 const REST = [
   { armL: { x: .05, z: .04 }, armR: { x: .03, z: .05 } },
   { armL: { x: .02, z: .08 }, armR: { x: -.06, z: .15 } },
@@ -763,10 +850,14 @@ let chalk = null;
 export function chalkMaterial() { if (!chalk) chalk = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); return chalk; }
 function makeMesh(faces, mat) { const m = new THREE.Mesh(geometryFromFaces(faces), mat); return m; }
 
-/** 生成一位角色，返回带可动零件的 figure */
+/** 生成一位角色，返回带可动零件的 figure。不传 outfit 时与旧版共用同一份面片和颜色。 */
 export function makeCharacter(look = 0, opts = {}) {
   look = ((look | 0) % 8 + 8) % 8;
   const S = new Sculpt(); BUILDERS[look](S);
+  if (opts.outfit === 'casino') applyCasinoOutfit(S, look);
+  return assembleFigure(S, look, opts, REST[look]);
+}
+function assembleFigure(S, look, opts = {}, rest = REST[look]) {
   const B = { body: [], lid: [], pupilL: [], pupilR: [], armL: [], armR: [], tool: [] };
   for (const [part, col, ...pts] of S.faces) {
     let key = part, pp = pts;
@@ -778,17 +869,19 @@ export function makeCharacter(look = 0, opts = {}) {
     B[key].push([col, ...pp]);
   }
   const mat = chalkMaterial(), group = new THREE.Group();
-  group.name = 'look-' + look;
-  const fig = { look, group, rest: REST[look], faces: S.faces.length, rig: {} };
+  group.name = opts.outfit === 'casino' ? 'casino-look-' + look : 'look-' + look;
+  const fig = { look, outfit: opts.outfit || null, group, rest, faces: S.faces.length, rig: {} };
   const body = makeMesh(B.body, mat); group.add(body); fig.body = body;
   const lidGroup = new THREE.Group(); lidGroup.position.set(P_LID[0], P_LID[1], P_LID[2]); group.add(lidGroup);
   let lidFaces = B.lid;
+  const skinHex = ['f3bd92', 'e0a377', 'f6c3a1', 'f3c8a8', 'dc9d70', '4ca648', 'f3c29e', 'f2cfa9'];
+  const liningCols = ['8f2d4a', '6d2148', '9c2c62', '6a2d8f', 'a83a5c', 'd92f4c', '6a2457', '1f6b58'];
   // 美术图鉴的掀盖近景：把盖底原来肤色的面换成角色专属的内衬色，留下头发帽子的原本颜色
-  if (opts.lining) { const skinHex = ['f3bd92', 'e0a377', 'f6c3a1', 'f3c8a8', 'dc9d70', '4ca648', 'f3c29e', 'f2cfa9']; const liningCols = ['8f2d4a', '6d2148', '9c2c62', '6a2d8f', 'a83a5c', 'd92f4c', '6a2457', '1f6b58']; const src = skinHex[look], dst = liningCols[look]; lidFaces = B.lid.map(([col, ...pts]) => [String(col).toLowerCase() === src ? dst : col, ...pts]); }
+  if (opts.lining && look < 8) { const src = skinHex[look], dst = liningCols[look]; lidFaces = B.lid.map(([col, ...pts]) => [String(col).toLowerCase() === src ? dst : col, ...pts]); }
   const lid = makeMesh(lidFaces, mat); lidGroup.add(lid); fig.lid = lid; fig.rig.lid = lidGroup;
   // 游戏内掀盖：同一位置再画一层“内衬”，平时隐藏；盖子翻开时以相同深度后绘制，皮肤色的盖底就变成图鉴里的专属色。
-  if (!opts.lining) {
-    const skinHex = ['f3bd92', 'e0a377', 'f6c3a1', 'f3c8a8', 'dc9d70', '4ca648', 'f3c29e', 'f2cfa9']; const liningCols = ['8f2d4a', '6d2148', '9c2c62', '6a2d8f', 'a83a5c', 'd92f4c', '6a2457', '1f6b58']; const src = skinHex[look], dst = liningCols[look];
+  if (!opts.lining && look < 8) {
+    const src = skinHex[look], dst = liningCols[look];
     const innerFaces = B.lid.filter(([col]) => String(col).toLowerCase() === src).map(([, ...pts]) => [dst, ...pts]);
     if (innerFaces.length) { const lining = new THREE.Mesh(geometryFromFaces(innerFaces), mat); lining.renderOrder = 1; lining.visible = false; lidGroup.add(lining); fig.lining = lining; fig.rig.lining = lining; }
   }
@@ -799,6 +892,29 @@ export function makeCharacter(look = 0, opts = {}) {
   if (B.tool.length) { const m = makeMesh(B.tool, mat); group.add(m); fig.rig.tool = m; fig.tool = m; }
   setPose(fig, {});
   return fig;
+}
+
+/** 西式赌场的荷官也是原版圆头大眼、可掀盖面片风格：米白衬衫、台呢绿马甲、金边绿领结，同样只用 chalkMaterial()。 */
+export function makeDealer() {
+  const S = new Sculpt(), skin = 'f2c9a4', shirt = 'f6ead0', green = '176a50';
+  feet(S, { shoe: '191922', sole: '0f1016', x: .36, scale: 1.02 });
+  pantsBase(S, '1f2532'); torsoBase(S, shirt); S.part = 'body';
+  for (const s of [-1, 1]) {
+    fplate(S, [[s * .07,1.43],[s * .77,1.41],[s * .87,.55],[s * .08,.52]], green, TORSO, .035, .022);
+    const edge = [[s * .07,1.43],[s * .31,1.31],[s * .07,1.03]];
+    for (let i = 1; i < edge.length; i++) S.stem([edge[i-1][0],edge[i-1][1],front(TORSO,edge[i-1][0],edge[i-1][1],.07)],[edge[i][0],edge[i][1],front(TORSO,edge[i][0],edge[i][1],.07)],.017,.017,'e0af49',6);
+    for (const y of [.7,.89,1.08,1.27]) S.oval(s * .43, y, front(TORSO, s * .43, y, .09), .034, .034, .023, 'ffd45a', 8, 3);
+  }
+  bowTie(S, 1.428, front(TORSO, 0, 1.43, .155), '0d4b3a', '21916e', 'ffd45a', 1.2);
+  arms(S, 'fff4dc', skin);
+  for (const s of [-1, 1]) { S.part = s < 0 ? 'armL' : 'armR'; S.rings([[.752,.144,.18,s*1.095,.068],[.822,.158,.19,s*1.095,.062]], green, 10); S.rings([[.80,.155,.187,s*1.095,.066],[.822,.159,.19,s*1.095,.062]], 'e0af49', 10, .5, false); }
+  standardHead(S, skin, { browCol: '4d2c1f', browW: .225, browH: .052, browRot: .04, browY: 2.005, pupil: '24151a' });
+  S.part = 'lid';
+  S.rings([[2.02,.84,.78,0,-.06],[2.105,.905,.835,0,-.068],[2.25,.875,.8,0,-.066],[2.4,.695,.64,0,-.05],[2.51,.45,.415,0,-.035],[2.565,.11,.105,0,-.02]], '2b1b19', 18);
+  S.oval(-.22,2.47,.31,.33,.115,.28,'3c2420',14,4);
+  S.tube([[.12,2.55,.33],[.38,2.52,.25],[.57,2.4,.15],[.66,2.25,.09]], [.061,.057,.048,.03], '3c2420', 8);
+  hinges(S); bowl(S, { tongue: 'ee6b8b' });
+  const fig = assembleFigure(S, 8, {}, REST[0]); fig.dealer = true; return fig;
 }
 
 /** 摆姿势：open=掀盖，lookX/lookY=瞳孔转动，arm*=叠加在静止姿势上的旋转，tool*=计算器之类独立零件的小动作 */

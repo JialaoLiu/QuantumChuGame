@@ -1,0 +1,3 @@
+/* 原版圆体 Smile + Noto，本地字体，不引用衬线字体或远程字体。 */
+@font-face{font-family:Smile;src:url('../fonts/smile.woff2') format('woff2');font-display:block}
+@font-face{font-family:Noto;src:url('../fonts/noto.woff2') format('woff2');font-display:block;unicode-range:U+0000-024F,U+2000-206F,U+3000-303F,U+4E00-9FFF,U+FF00-FFEF}

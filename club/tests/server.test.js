@@ -3,6 +3,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
+const fs = require('node:fs')
 const WebSocket = require('ws')
 const { createClub, DEFAULT_ANTE } = require('../server')
 const { makeDeck } = require('../rules/cards')
@@ -173,22 +174,17 @@ test('电脑每步思考 1 到 3 秒；掉线五分钟内由电脑代打，重�
   } finally { await h.club.close() }
 })
 
-test('借款只在局间且筹码不足时：筹码与欠款各加 1000，净额排名不变；进行中拒绝', async () => {
+test('取消借款：局间没有 borrow 动作和债务字段，不足两人有筹码时不能开局', async () => {
   const h = await harness()
   try {
     const a = await h.member('甲', 0, null, true); const b = await h.member('乙', 1, a.room)
     const room = h.club.rooms.get(a.room)
     room.seats[1].chips = 0
     room.afterChange([], h.clock.t); await new Promise(r => setTimeout(r, 20))
-    const lobby = h.latest(b); assert.ok(lobby.actions.includes('borrow')); assert.equal(lobby.rankings[0].seat, 0)
-    let st = await b.request({ type: 'action', action: 'borrow', step: lobby.step }, m => m.type === 'state' && m.step === lobby.step + 1)
-    assert.equal(st.seats[1].chips, 1000); assert.equal(st.seats[1].debt, 1000); assert.equal(st.seats[1].net, 0)
-    assert.equal(st.seats[0].chips - st.seats[0].debt, 2000); assert.equal(st.events[0].type, 'borrow')
-    assert.ok(!st.actions.includes('borrow'))
-    const err = await b.request({ type: 'action', action: 'borrow', step: st.step }, m => m.type === 'error'); assert.equal(err.code, 'CANNOT_BORROW')
-    st = await a.request({ type: 'start' }, m => m.type === 'state' && m.phase === 'play')
-    const inHand = await b.request({ type: 'action', action: 'borrow', step: st.step }, m => m.type === 'error'); assert.equal(inHand.code, 'CANNOT_BORROW')
-    assert.equal(st.seats.reduce((n, s) => n + s.chips, 0) + st.seats.reduce((n, s) => n + s.bet, 0), 3000)
+    const lobby = h.latest(b); assert.equal(lobby.actions.includes('borrow'), false); assert.equal(lobby.seats[1].debt, undefined)
+    assert.equal(lobby.rankings[0].seat, 0); assert.equal(lobby.rankings.every(r => !('debt' in r) && !('net' in r)), true)
+    const err = await a.request({ type: 'start' }, m => m.type === 'error'); assert.equal(err.code, 'NOT_ENOUGH')
+    assert.equal(room.state, null); assert.equal(room.seats[1].chips, 0)
     a.close(); b.close()
   } finally { await h.club.close() }
 })
@@ -241,7 +237,7 @@ test('牌局中掉线：座位保留并标记托管，电脑接手行动；五�
     assert.equal(room.deadline, deadlineAfterBot, '重连不重置当前行动倒计时')
     assert.deepEqual(room.seats[turnId].ws ? room.state.seats[turnId].cards : [], beforeCards, '牌局状态未被重连重置')
     assert.ok(room.state.seats[turnId].chips <= beforeChips, '筹码沿用原牌局')
-    assert.equal(room.seats[turnId].debt, 0); assert.equal(back.seats.length, 2)
+    assert.equal('debt' in room.seats[turnId], false); assert.equal(back.seats.length, 2)
     fresh.close(); stay.close()
   } finally { await h.club.close() }
 })
@@ -572,5 +568,122 @@ test('德州自动摊牌不靠结果窗口：河牌一路超时过牌后立即�
     assert.deepEqual(stateMessages(a).at(-1), viewByA); assert.equal(viewByB.result.wins[0].amount, 40)
     assert.equal(room.state.seats[1].chips, 2020, '过时钟后赢家仍拿稳底池')
     clients.forEach(x => x.close())
+  } finally { await h.club.close() }
+})
+
+test('静态 MP3/OGG 支持 Range 206、Accept-Ranges、HEAD 与 416，未带 Range 仍返回完整 200', async () => {
+  const dir = path.resolve(__dirname, '..', 'public')
+  const h = await harness({ publicDir: dir })
+  try {
+    const base = 'http://127.0.0.1:' + h.port
+    for (const [rel, type] of [['audio/cl-casino-blue.mp3', 'audio/mpeg'], ['audio/sfx/lid.ogg', 'audio/ogg']]) {
+      const bytes = fs.readFileSync(path.join(dir, rel)), size = bytes.length
+      const full = await fetch(base + '/' + rel)
+      assert.equal(full.status, 200); assert.equal(full.headers.get('content-length'), String(size)); assert.equal(full.headers.get('accept-ranges'), 'bytes'); assert.equal(full.headers.get('content-type'), type)
+      assert.deepEqual(Buffer.from(await full.arrayBuffer()), bytes, rel + ' 完整 200 内容不变')
+      const first = await fetch(base + '/' + rel, { headers: { Range: 'bytes=0-1' } })
+      assert.equal(first.status, 206); assert.equal(first.headers.get('accept-ranges'), 'bytes'); assert.equal(first.headers.get('content-range'), 'bytes 0-1/' + size); assert.equal(first.headers.get('content-length'), '2'); assert.equal(first.headers.get('content-type'), type)
+      assert.deepEqual(Buffer.from(await first.arrayBuffer()), bytes.subarray(0, 2))
+      const suffix = await fetch(base + '/' + rel, { headers: { Range: 'bytes=-7' } })
+      assert.equal(suffix.status, 206); assert.equal(suffix.headers.get('content-range'), 'bytes ' + (size - 7) + '-' + (size - 1) + '/' + size); assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), bytes.subarray(size - 7))
+      const open = await fetch(base + '/' + rel, { headers: { Range: 'bytes=4-' } })
+      assert.equal(open.status, 206); assert.equal(open.headers.get('content-range'), 'bytes 4-' + (size - 1) + '/' + size); assert.deepEqual(Buffer.from(await open.arrayBuffer()), bytes.subarray(4))
+      const head = await fetch(base + '/' + rel, { method: 'HEAD', headers: { Range: 'bytes=0-1' } })
+      assert.equal(head.status, 206); assert.equal(head.headers.get('content-range'), 'bytes 0-1/' + size); assert.equal((await head.arrayBuffer()).byteLength, 0)
+      for (const bad of ['bytes=' + size + '-', 'bytes=9-3', 'bytes=-0', 'bytes=abc', 'bytes=', 'bytes=0-1,3-4']) {
+        const no = await fetch(base + '/' + rel, { headers: { Range: bad } })
+        assert.equal(no.status, 416, rel + ' 非法范围 ' + bad); assert.equal(no.headers.get('content-range'), 'bytes */' + size); assert.equal(no.headers.get('accept-ranges'), 'bytes')
+        await no.arrayBuffer()
+      }
+    }
+  } finally { await h.club.close() }
+})
+
+
+test('输光即出局：电脑不会自动借钱，四人局淘汰按筹码排名，只剩一人立刻冠军并可再来一场重置 2000', async () => {
+  const h = await harness()
+  try {
+    const a = await h.member('甲', 0, null, true)
+    let st = await a.request({ type: 'addBot' }, m => m.type === 'state' && m.seats.length === 2)
+    st = await a.request({ type: 'addBot' }, m => m.type === 'state' && m.seats.length === 3)
+    st = await a.request({ type: 'addBot' }, m => m.type === 'state' && m.seats.length === 4)
+    const room = h.club.rooms.get(a.room)
+    room.seats[0].chips = 2000; room.seats[1].chips = 1500; room.seats[2].chips = 1200; room.seats[3].chips = 800
+    st = await a.request({ type: 'start' }, m => m.type === 'state' && m.phase === 'play')
+    assert.equal(st.seats.every(s => !('debt' in s)), true)
+    assert.deepEqual(room.roster().map(s => s.startChips), [2000, 1500, 1200, 800])
+    const botsBefore = room.roster().slice(1).map(s => s.chips)
+    room.state.phase = 'result'; room.state.turn = -1; room.state.seats[1].chips = 0; room.state.seats[2].chips = 0
+    const before = a.messages.length; room.afterChange([{ type: 'win', seat: 0, amount: 3500 }], h.clock.t); await new Promise(r => setTimeout(r, 20))
+    const outMsg = a.messages.slice(before).find(m => m.type === 'state' && m.rankings.some(r => r.out))
+    assert.ok(outMsg, 'state broadcast includes elimination')
+    assert.deepEqual(outMsg.events.filter(e => e.type === 'eliminate').map(e => e.seat).sort(), [1, 2])
+    assert.deepEqual(room.ranking().map(r => r.seat), [0, 3, 1, 2], 'alive by chips; same-hand busts by stack before hand (1500 > 1200)')
+    assert.equal(room.seats[1].out, true); assert.equal(room.seats[2].out, true); assert.equal(room.matchOver, false)
+    assert.equal(room.ranking().some(r => 'debt' in r || 'net' in r), false)
+    assert.equal(botsBefore[0] > 0, true, 'bots really had chips before the settlement')
+    // Next hand deals only to survivors; an out human is refused server-side.
+    const dealt = await a.request({ type: 'next' }, m => m.type === 'state' && m.phase === 'play' && m.handNo === 2)
+    assert.deepEqual(dealt.seats.filter(s => s.inHand || s.hidden > 0 || s.cards.length > 0).map(s => s.id).sort(), [0, 3])
+    assert.equal(dealt.seats[1].out, true); assert.equal(dealt.seats[1].hidden, 0); assert.equal(dealt.seats[1].cards.length, 0)
+    const err = await a.request({ type: 'action', action: 'borrow', step: dealt.step }, m => m.type === 'error')
+    assert.equal(err.code, 'INVALID_ACTION')
+    // Settle the second hand: the last two both bust on the champion's win -> the match ends immediately.
+    room.state.phase = 'result'; room.state.turn = -1; room.state.seats[3].chips = 0; room.state.seats[0].chips = 2000
+    room.afterChange([{ type: 'win', seat: 0, amount: 1000 }], h.clock.t); await new Promise(r => setTimeout(r, 20))
+    const end = h.latest(a)
+    assert.equal(end.matchOver, true); assert.equal(end.champion, 0)
+    assert.equal(end.events.some(e => e.type === 'champion' && e.seat === 0), true)
+    assert.deepEqual(end.rankings.map(r => [r.seat, r.out, r.place]), [[0, false, 1], [3, true, 2], [1, true, 3], [2, true, 4]])
+    assert.equal(room.phase, 'result')
+    const lobby = await a.request({ type: 'next' }, m => m.type === 'state' && m.phase === 'lobby')
+    assert.equal(lobby.events[0].type, 'rematch'); assert.equal(lobby.matchOver, false)
+    assert.deepEqual(lobby.seats.map(s => [s.chips, s.out]), [[2000, false], [2000, false], [2000, false], [2000, false]])
+    const again = await a.request({ type: 'start' }, m => m.type === 'state' && m.phase === 'play' && m.handNo === 1)
+    assert.equal(again.seats.filter(s => s.inGame !== false).length, 4); assert.equal(room.roster().length, 4)
+    a.close()
+  } finally { await h.club.close() }
+})
+
+test('电脑输光后仍保持出局，重连保留状态，不能借 1000 东山再起', async () => {
+  const h = await harness()
+  try {
+    const a = await h.member('甲', 0, null, true); const b = await h.member('乙', 1, a.room)
+    let st = await a.request({ type: 'addBot' }, m => m.type === 'state' && m.seats.length === 3)
+    const room = h.club.rooms.get(a.room)
+    st = await a.request({ type: 'start' }, m => m.type === 'state' && m.phase === 'play')
+    const bot = room.roster().find(s => s.bot); const humanB = room.seats[b.id]
+    room.state.phase = 'result'; room.state.turn = -1; room.state.seats[bot.id].chips = 0; room.state.seats[b.id].chips = 0
+    room.afterChange([{ type: 'win', seat: 0, amount: 500 }], h.clock.t); await new Promise(r => setTimeout(r, 20))
+    assert.equal(bot.out, true); assert.equal(bot.chips, 0); assert.equal(b.humanB || true, true)
+    const bOut = h.latest(b); assert.equal(bOut.actions.includes('borrow'), false); assert.equal(bOut.actions.includes('reveal'), false)
+    // reconnect with the same cookie: still at the same seat and still eliminated
+    b.ws.close(); await new Promise(r => setTimeout(r, 20)); const back = await h.connect(b.cookie)
+    const re = await back.request({ type: 'join', room: a.room, name: '乙' }, m => m.type === 'state' && m.you === b.id)
+    assert.equal(re.seats.find(s => s.id === b.id).out, true); assert.equal(re.actions.length, 0)
+    const rejected = await back.request({ type: 'action', action: 'borrow', step: re.step }, m => m.type === 'error'); assert.equal(rejected.code, 'ELIMINATED')
+    assert.equal(room.seats[bot.id].chips, 0); assert.equal(room.seats[bot.id].out, true)
+    assert.ok(room.seats[humanB.id]); a.close(); back.close()
+  } finally { await h.club.close() }
+})
+
+test('三人局只剩一位有筹码者时比赛立即结束，出局真人仍可聊天但不能再行动', async () => {
+  const h = await harness()
+  try {
+    const a = await h.member('甲', 0, null, true); const b = await h.member('乙', 1, a.room); const c = await h.member('丙', 2, a.room)
+    const room = h.club.rooms.get(a.room)
+    await a.request({ type: 'start' }, m => m.type === 'state' && m.phase === 'play')
+    const myId = c.id
+    room.state.phase = 'result'; room.state.turn = -1; room.state.seats[b.id].chips = 0; room.state.seats[myId].chips = 0
+    const before = a.messages.length; room.afterChange([{ type: 'win', seat: a.id, amount: 4000 }], h.clock.t); await new Promise(r => setTimeout(r, 20))
+    const end = h.latest(c); assert.equal(end.matchOver, true); assert.equal(end.champion, a.id); assert.equal(end.actions.length, 0)
+    const rejected = await c.request({ type: 'action', action: 'fold', step: end.step }, m => m.type === 'error'); assert.equal(rejected.code, 'ELIMINATED')
+    const chatPred = m => m.type === 'state' && m.events.some(e => e.chat === 'hi' || (e.type === 'say' && e.text === '幽灵也能聊天'))
+    // chat is rebroadcast with a say event; an eliminated human can still reach it
+    const wait = c.waitFor(m => m.type === 'state' && m.chat.some(x => x.text === '幽灵也能聊天'))
+    c.send({ type: 'chat', text: '幽灵也能聊天' }); const afterChat = await wait
+    assert.equal(afterChat.chat.some(x => x.text === '幽灵也能聊天'), true)
+    const events = a.messages.slice(before).flatMap(m => m.events || []); assert.equal(events.some(e => e.type === 'champion' && e.seat === a.id), true)
+    a.close(); b.close(); c.close()
   } finally { await h.club.close() }
 })
