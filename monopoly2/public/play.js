@@ -2,22 +2,156 @@
 const shortCash=n=>Math.abs(n)>=1000000?'$'+(n/10000).toFixed(1)+'万':money(n)
 let opening=60000, roundOptions = [], duelRound = 0,
   warned = false
-const help = {
-  路障: '可选自己，本次停在前方相邻格。对手遇到路障就停',
-  乌龟: '可选自己，当次起两天各走一步，再冷却两天',
-  转向: '沿来路掉头',
-  抢夺: '随机拿走对手一张手牌',
-  免租: '落地付租时可免租和住宿。在线超时且现金不足时自动用。托管只在付租会破产时用',
-  免罪: '挡他人陷害、嫁祸入狱和进监狱格，在线超时自动用，托管不用，不能免罚款',
-  遥控骰子: '自己选 1 到 12 步',
-  嫁祸: '转嫁入狱、罚款或大额租金',
-  复仇: '陷害者一起入狱',
-  同盟: '双方各三次行动互免租金',
-  均贫: '和一人平分现金',
-  政变: '按地和楼的当日现价两倍强购',
-  陷害: '可选自己，立即结束本回合，再坐牢两天，不能解救',
-  怪兽: '拆光对方一块地的楼，地契作废。双格一起变为空地，谁踩到都能按原价买',
+// [UI-RULES-PURE-BEGIN]
+const DEVELOPER_STORAGE_KEY = 'night-city/developer'
+const DEVELOPER_STORAGE_VALUE = 'true'
+const DEVELOPER_TAPS_REQUIRED = 10
+const DEVELOPER_RESET_MS = 2000
+const DEVELOPER_HINT_FROM = 6
+
+function readDeveloperFlag(storage) {
+  try { return storage?.getItem(DEVELOPER_STORAGE_KEY) === DEVELOPER_STORAGE_VALUE } catch { return false }
 }
+function saveDeveloperFlag(storage) {
+  try { storage.setItem(DEVELOPER_STORAGE_KEY, DEVELOPER_STORAGE_VALUE); return true } catch { return false }
+}
+function createDeveloperState(enabled = false) {
+  return { enabled: !!enabled, count: 0, lastTap: null, hint: '' }
+}
+function tapDeveloper(state, now, storage = null) {
+  if (state.enabled) return { ...state, hint: '你已经是开发者了' }
+  const gap = state.lastTap == null ? null : now - state.lastTap
+  const count = gap == null || gap > DEVELOPER_RESET_MS || gap < 0 ? 1 : state.count + 1
+  if (count >= DEVELOPER_TAPS_REQUIRED) {
+    if (storage) saveDeveloperFlag(storage)
+    return { enabled: true, count: DEVELOPER_TAPS_REQUIRED, lastTap: now, hint: '已进入开发者模式' }
+  }
+  return {
+    enabled: false, count, lastTap: now,
+    hint: count >= DEVELOPER_HINT_FROM ? '还有 ' + (DEVELOPER_TAPS_REQUIRED - count) + ' 步进入开发者模式' : '',
+  }
+}
+function shouldShowPilot({ developer = false, activePilot = false, viewing = false, hasPlayer = false, out = false, ended = false } = {}) {
+  return !viewing && hasPlayer && !out && !ended && (developer || activePilot)
+}
+
+const GUIDE_CARD_COPY = {
+  路障: {
+    brief: '前方设障，到达即停',
+    detail: '可选自己或对手，在目标前方相邻格设障；目标下次移动到达该格就停。',
+  },
+  乌龟: {
+    brief: '限行两次，每次一格；遥控骰子除外',
+    detail: (G) => '可指定自己或对手，目标接下来 ' + G.slow + ' 次自身行动各只走一格（对自己用从本次开始），之后冷却 ' + G.guard + ' 次行动；限行和冷却期间不能再被施加乌龟。遥控骰子可选 1 至 ' + G.remote + ' 步，不受乌龟限行，但仍消耗一天限行。',
+  },
+  转向: {
+    brief: '沿原路掉头',
+    detail: '下次掷骰沿来路反向走。',
+  },
+  抢夺: {
+    brief: '随机拿走对手一张手牌',
+    detail: '指定一名有手牌的对手，随机拿走其一张手牌；打出的抢夺进弃牌堆，抢来的牌补回空位。',
+  },
+  免租: {
+    brief: '免租也免住宿',
+    detail: '落地付租时可免本次租金及大饭店住宿。在线超时且现金不足会自动用；托管仅在付租会破产时用。自有地和同盟免租不耗卡。',
+  },
+  免罪: {
+    brief: '可挡一次入狱，不能免罚款',
+    detail: '可挡他人陷害、被嫁祸入狱、进监狱格或机会翻到坐牢；不能挡罚款，自己用陷害自囚也不可用。在线超时自动用，托管不用。',
+  },
+  遥控骰子: {
+    brief: '自己选步数',
+    detail: (G) => '掷前使用，可选 1 至 ' + G.remote + ' 步及路线；当次不受乌龟限行，但仍消耗一天限行。',
+  },
+  嫁祸: {
+    brief: '让别人替你承担，不转住宿',
+    detail: (G, snapshot, money) => '他人陷害、机会坐牢或进监狱格时可转；自己用陷害自囚、或已被转嫁入狱时不能再转。罚款或补税满 ' + money(G.fine) + '，或决战保护后的实付租金达到 ' + money(snapshot.highRent) + ' 也可转。可转给其他存活玩家；给房东或其盟友实付零，第三人可用免租但不能继续转。大饭店住宿仍由原踩地者承担。',
+  },
+  复仇: {
+    brief: '拉陷害者一起坐牢',
+    detail: (G) => '被他人用陷害卡指定后，可消耗复仇使陷害者与你一起坐牢 ' + G.stay + ' 天。',
+  },
+  同盟: {
+    brief: '结盟后互不收租',
+    detail: (G) => '出牌者可选一名未结盟对手。从本次行动开始，双方各 ' + G.alliance + ' 次自身轮次互免租金，停走也计一次；免租时也不触发对方大饭店住宿。陷害盟友立即解盟，一方出局同盟结束。',
+  },
+  均贫: {
+    brief: '与对手近乎平分现金',
+    detail: '指定现金差额至少 $2 的存活对手，按差额的一半转账，只动现金；差额为奇数时双方最终相差 $1。',
+  },
+  政变: {
+    brief: '强购脚下地产',
+    detail: '仅可对本次落脚处的他人地产使用。付给原业主地价与各层重建费合计的两倍，地契和全部楼层一并过户；免本次租金及大饭店住宿。现金不足不能用。',
+  },
+  陷害: {
+    brief: '送目标进监狱',
+    detail: (G) => '令对手坐牢 ' + G.stay + ' 天；对方可用免罪、嫁祸或复仇，被其嫁祸者也可免罪。选自己则立即结束回合并坐牢 ' + G.stay + ' 天，不可解救、同盟保留。',
+  },
+  怪兽: {
+    brief: '拆光对方一处的楼，地契作废',
+    detail: '只能对对手一处有楼地产使用，无目标时不能打出。拆光该处全部楼层、原地主失去地契且无退款；双格大地两格一起变为无主空地，之后谁踩到都按原价购买。',
+  },
+}
+
+function guideCardDetail(name, G, snapshot, money) {
+  const copy = GUIDE_CARD_COPY[name]
+  if (!copy) throw new Error('Missing guide copy: ' + name)
+  return typeof copy.detail === 'function' ? copy.detail(G, snapshot, money) : copy.detail
+}
+function guideCardRows(G, snapshot, money) {
+  return Object.entries(G.cards).map(([name, [price, weight]]) => {
+    const copy = GUIDE_CARD_COPY[name]
+    if (!copy) throw new Error('Missing guide copy: ' + name)
+    const shown = name === '免租' && snapshot.mode !== 'fast' ? G.freeShanghai : price * snapshot.shopScale
+    return [name, copy.brief, guideCardDetail(name, G, snapshot, money) + '　全桌 ' + weight + ' 张 · ' + money(shown)]
+  })
+}
+function guideDeckNote(G) {
+  const cards = Object.values(G.cards)
+  const total = cards.reduce((sum, card) => sum + card[1], 0)
+  return '牌堆只含这 ' + cards.length + ' 种道具牌，全桌共用 ' + total + ' 张，每人手牌上限 ' + G.handLimit + ' 张。用掉、换掉、没买的和出局者的牌都进弃牌堆；牌堆空了才洗回弃牌。抢来的牌直接补回抢夺卡的空位；满手抽牌或买牌时，超时或托管放弃新牌。点牌堆看弃牌。'
+}
+function guideChanceRows(G) {
+  return [
+    ['拆迁队', '有楼才拆，只拆一层', '这是机会事件；场上有楼时，当场拆除当前租金最高的一处有楼地产的顶层一层（可能拆到自己的楼）。产权保留；无楼则无事发生。', '拆迁队'],
+  ]
+}
+function guideCityRow(mode) {
+  if (mode === 'dubai') return [
+    '沙尘暴', '预告该街，次日清空一处地产',
+    '仅迪拜图。首次预定第 20 至 30 天；场上有有主有楼的物业时，提前一天随机选一条有楼街道，预告沙尘暴经过。次日若该街仍有有主有楼的物业，就在其中随机选一处：全部楼层清空，原地主失去地契且无补偿；双格大地两格一起恢复无主空地并按原价待售。若预告街提前无楼且尚未到第 30 天，会重新选街并再次预告次日；到第 30 天该街仍无楼则本局不触发，即使别街有楼也不改道。若第 29 天仍无合格楼而未形成预告，第 30 天也不能补发。每局最多命中一次，沙尘暴不拦路、不停租。',
+    'tile:news',
+  ]
+  if (mode === 'venice') return [
+    '水怪', '冒泡提示候选，符合条件次日命中',
+    '仅威尼斯图。首次预定第 20 至 30 天；场上有有主有楼的物业时，提前一天在水面冒泡提示候选，若仍符合条件次日命中。若候选已不再有主有楼，次日从届时其他合格地产中随机另选一处。命中时全部楼层清空，原地主失去地契且无补偿；双格大地两格一起恢复无主空地并按原价待售。若原定日无楼可顺延，但最晚只能命中第 30 天，当天不再新发预告；届时没有有效预告或已无合格地产，本局不触发。每局最多命中一次。',
+    'tile:news',
+  ]
+  return [
+    '东方明珠', '有楼才发激光，随机打掉一层',
+    '仅标准上海图。首次预定第 20 至 30 天；有可拆的楼才提前一天闪红光，次日从当时有主有楼的物业中随机选一处，打掉顶层一层并保留地契（降到 0 级也不易主）。首次命中后，下一次预定在 22 至 28 天后。到预定日若场上无合格楼就顺延，直到某天有楼才预告次日发射，因此实际首次可能晚于第 30 天。',
+    'tile:news',
+  ]
+}
+function guideCardSections({ G, snapshot, mode, std, money }) {
+  const cards = Object.values(G.cards)
+  const total = cards.reduce((sum, card) => sum + card[1], 0)
+  const sections = [
+    { id: 'cards', title: '可入手道具牌（' + cards.length + ' 种 · ' + total + ' 张）', note: guideDeckNote(G), rows: guideCardRows(G, snapshot, money) },
+    { id: 'chance', title: '机会事件（不是手牌）', note: '只在机会格翻到对应结果时结算；不会进入手牌，也不在 ' + total + ' 张道具牌堆里。', rows: guideChanceRows(G) },
+  ]
+  if (std) sections.push({ id: 'city', title: '城市事件（不是卡牌）', note: '按日期自动结算的城市天气；不是道具牌，不进入牌堆，也不能留在手里或打出。', rows: [guideCityRow(mode)] })
+  return sections
+}
+function flattenGuideSections(sections) {
+  return sections.flatMap(section => [{ section: section.id, title: section.title, note: section.note }, ...section.rows])
+}
+// [UI-RULES-PURE-END]
+const help = {}
+for (const name of Object.keys(GUIDE_CARD_COPY)) Object.defineProperty(help, name, { enumerable: true, get: () => guideCardDetail(name, G, snapshot, money) })
+const developerStore = { getItem: key => store(key), setItem: (key, value) => store(key, value) }
+let developerState = createDeveloperState(readDeveloperFlag(developerStore))
 const symbols = {
   遥控骰子:
     '<rect x="4" y="4" width="24" height="24" rx="6" fill="#5276ce"/><path stroke="white" stroke-width="4.2" d="M10 10h.1M22 10h.1M16 16h.1M10 22h.1M22 22h.1"/>',
@@ -800,16 +934,7 @@ function sketch(key,level){
   return root
 }
 function guideCards(){
-  const brief=['前方设障，遇到就停','每天只走一格','沿原路掉头','拿走对方一张牌','免租也免住宿','挡住一次入狱','自己选步数','让别人替你承担','拉陷害者一起坐牢','结盟后互不收租','两人现金平分','强购脚下地产','送目标进监狱','踩平一块地的楼']
-  const detail={
-    乌龟:'可选自己，当次生效。持续 '+G.slow+' 天，再冷却 '+G.guard+' 天，期间不能追加。',
-    遥控骰子:'任选 1 至 '+G.remote+' 步，当天不受乌龟限制。',
-    嫁祸:'入狱、罚款满 '+money(G.fine)+' 或租金满 '+money(snapshot.highRent)+' 可转。转给房东实付零。',
-    同盟:'从本次行动开始，双方各 '+G.alliance+' 次轮次互免，停走也计一次。陷害盟友立即解盟。',
-    陷害:'坐牢 '+G.stay+' 天。对手可免罪、嫁祸或复仇。选自己立即结束回合，不可解救，同盟保留。',
-    政变:'付当天地价和各层重建费合计的两倍，免本次租金，现金不足不能用。'
-  }
-  return Object.entries(G.cards).map(([name,[price,weight]],i)=>[name,brief[i],(detail[name]||help[name])+'　全桌 '+weight+' 张 · '+money(name==='免租' && snapshot.mode!=='fast'?G.freeShanghai:price*snapshot.shopScale)])
+  return guideCardRows(G,snapshot,money)
 }
 function guidePages(){
   const std=M!==MODES.fast,s=snapshot
@@ -832,7 +957,7 @@ function guidePages(){
   const buildings=std?[['商业中心','转盘决定租金','空地至五级底租为地价 × '+G.mall.join('、')+'，盖楼后再乘转盘 1～3。'],['大饭店','固定租金，停一天','空地至五级为地价 × '+G.hotel.join('、')+'。只收一次。']]:[]
   return [
     [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线托管时，电脑先帮你走，牌给你留着。照常买地盖楼，免费抽卡，不买卡。只有付租会破产时用一张免租。重连自动回座。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'经过或停在银行领钱。':'经过起点领钱。')],['买地',std?'踩到空地可以买':'地价全局固定',std?'放弃就留空，不拍卖。':'空地按标价购买，盖一层花地价的一半。两项都不随收入涨。放弃后仍是空地。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'小地空地收地价 ×'+G.street[0]+'，同主同街相邻的地合收。':'决战前房租不随天数涨，凑齐同组租金翻倍。'],['获胜',std?'守地标或剩一人':'最后没破产的人赢',std?'守住 '+s.landmarks.required+' 块 '+s.landmarks.level+' 级以上地标满 '+s.landmarks.days+' 天也能赢。':'付不起先变卖，仍不足就出局。']],
-    [['抽卡','共用 100 张，手牌最多 5 张','用掉、换掉、没买的和出局者的牌都进弃牌堆。牌堆空了洗回。抢来的牌直接补回抢夺卡的空位。满手抽牌或买牌时，超时或托管放弃新牌。点牌堆看弃牌。'],...guideCards(),...(std?[[M===MODES.std?'东方明珠':M===MODES.dubai?'沙尘暴':'水怪',M===MODES.std?'激光随机打掉一层':'随机摧毁一块地产',M===MODES.std?'第 20 至 30 天首次发射，之后每隔 22 至 28 天一次。提前一天闪红光，随机打掉一层，地契保留。':(M===MODES.dubai?'提前一天预告街道，随机卷走该街一处有楼地产。':'提前一天冒泡露背，随机拍掉一处有楼地产。')+'第 20 至 30 天随机出现，每局最多一次，最晚到第 30 天，到时没楼则不触发。双格一起变回无主空地，原价待售。','tile:news']]:[]),['拆迁队','拆掉一层楼','这是机会事件，当场拆除租金最高的楼的一层。']],
+    flattenGuideSections(guideCardSections({ G, snapshot, mode, std, money })),
     Object.entries(tiles).filter(([k])=>L.some(t=>t.type===k)).map(([k,row])=>[...row,'tile:'+k]),
     [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),(std?'小地地价 ×':'基础租金 ×')+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'固定地价和建造费')+'退一半，免费层不退钱。超时尽量少损失本金。']],
     [['决战',s.duelRound?'第 '+s.duelRound+' 天开始':'本局不限','每人走一次算一天。进入决战后房租逐步上涨。'],
@@ -868,7 +993,16 @@ function openBook(page=0){
     const b=document.createElement('button');b.textContent=name;b.classList.toggle('selected',i===page)
     b.onclick=()=>openBook(i);tabs.append(b)
   })
-  for(const row of guidePages()[page])grid.append(guideBox(row))
+  for(const row of guidePages()[page]){
+    if(typeof row.section==='string'){
+      const heading=document.createElement('div')
+      heading.className='guideHeading'
+      heading.dataset.section=row.section
+      const title=document.createElement('b'),note=document.createElement('small')
+      title.textContent=row.title;note.textContent=row.note
+      heading.append(title,note);grid.append(heading)
+    }else grid.append(guideBox(row))
+  }
   grid.classList.toggle('steps',!page)
   panel.scrollTop=0
 }
@@ -1319,24 +1453,27 @@ function showHeadings(h, reversed=false) {
   const trail=$('headingTrail')
   trail.replaceChildren()
   const paths=h.actor===my && h.kind==='ask' && (reversed?h.aboutFace:h.headingRoutes)
-  const tone=reversed?'#ff9a50':'#52f3dc'
+  // One source of truth for every arrow: the player's own HUD/token colour.
+  const tone=pl[my]?.c||HUE[my]||'#ff5a5f'
   const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI
   for(const player of pl){
     const group=player.pointerGroup
     group.replaceChildren()
     if(player.out || player.stay || h.rolls || h.scene || h.path || h.kind==='end')continue
     const active=player.i===my && paths
-    if(player.i===my && !active)continue
+    const color=player.c||HUE[player.i%HUE.length]
     const origin=P[player.pos]
     const targets=active?new Set(paths.map(path=>path[0])):player.heading
     for(const id of targets??[]){
-      const dir=angle(origin,P[id])
-      const base=S('g',{transform:'rotate('+dir+')'},group)
-      S('path',{
-        d:active?'M15 -5H30V-13L49 0 30 13V5H15Z':'M16 -7L30 0 16 7 19 0Z',
-        fill:active?tone:'#f6f5dc',stroke:'#0a1d32','stroke-width':active?4:2.5,
-        'stroke-linejoin':'round',opacity:active?1:.8
-      },base)
+      const dir=angle(origin,P[id]),rad=dir*Math.PI/180,ux=Math.cos(rad),uy=Math.sin(rad)
+      // Step the badge just off the pawn: below it for board directions, to its right if vertical.
+      const beside=Math.abs(ux)>=Math.abs(uy)?[0,1]:[ux>=0?1:-1,0],gap=active?5:7
+      // Start the arrow beyond the pawn silhouette: larger arrows must not cover it or its name tag.
+      const base=S('g',{transform:'translate('+beside[0]*gap+' '+beside[1]*gap+') rotate('+dir+') translate('+(active?13:8)+' 0) scale('+(active?1.15:1.4)+')'},group)
+      const shape=active?'M15 -5H30V-13L49 0 30 13V5H15Z':'M16 -7L30 0 16 7 19 0Z'
+      // Pale 2px outer keyline under the dark outline keeps every colour legible on any tile.
+      S('path',{d:shape,fill:'none',stroke:'#fff8e6','stroke-width':active?7.6:6.2,'stroke-linejoin':'round','stroke-linecap':'round',opacity:1},base)
+      S('path',{d:shape,fill:color,stroke:'#0a1d32','stroke-width':active?4:2.5,'stroke-linejoin':'round',opacity:1},base)
     }
   }
   if(!paths)return
@@ -1351,7 +1488,7 @@ function showHeadings(h, reversed=false) {
       const len=Math.hypot(b.x-a.x,b.y-a.y)
       const segment=S('g',{transform:'translate('+a.x+' '+(a.y-5)+') rotate('+angle(a,b)+')',
         opacity:1-i*.13,stroke:tone,fill:'none','stroke-linecap':'round'},trail)
-      S('path',{d:'M4 0H'+(len-4),'stroke-width':5,opacity:.45},segment)
+      S('path',{d:'M4 0H'+(len-4),'stroke-width':5,opacity:reversed?.72:.45,...(reversed?{'stroke-dasharray':'10 8'}:{})},segment)
       const tip=S('g',{transform:'translate('+(len*.58)+' 0)'},segment)
       const arrow=S('path',{d:'M-7 -8L2 0 -7 8 M4 -8L13 0 4 8','stroke-width':4.5,
         'stroke-linejoin':'round',class:'flowTip'},tip)

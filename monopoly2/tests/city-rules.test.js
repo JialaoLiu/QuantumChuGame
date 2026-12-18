@@ -280,20 +280,20 @@ test('jail, hospital, release and both kinds of bankruptcy follow the Shanghai r
     const jailTile = g.lots.find(t => t.type === 'jail')
     p.pos = jailTile.i
     await g.land(p, 1)
-    assert.deepEqual([p.cash, p.skip, p.jailed || 0, p.stay], [20000, 0, 0, undefined], mode + ' visiting jail is not a sentence')
+    assert.deepEqual([p.cash, p.skip, p.jailed || 0, p.stay], [20000, 0, 0, null], mode + ' visiting jail is not a sentence')
     q.cash = 20000; q.items = []; delete q.jailed; q.skip = 0
     await g.penalty(q, null)
     assert.equal(q.skip, 2, mode + ' jail skips two turns'); assert.equal(q.jailed, 2); assert.equal(q.stay, 'jail')
     assert.equal(g.lot(q.pos).type, 'jail'); assert.ok(g.m.links[q.pos].includes(q.from)); assert.equal(q.cash, 20000)
     await g.release(q)
-    assert.equal(q.stay, undefined); assert.ok(g.m.links[q.pos].includes(q.from)); assert.notEqual(g.lot(q.pos).type, 'jail')
+    assert.equal(q.stay, null); assert.ok(g.m.links[q.pos].includes(q.from)); assert.notEqual(g.lot(q.pos).type, 'jail')
     assert.ok(g.paths(q, 1).length > 0)
     const hospitalTile = g.lots.find(t => t.type === 'hospital')
     p.cash = 10000; p.skip = 0; p.pos = hospitalTile.i; p.from = g.m.links[hospitalTile.i][0]
     await g.land(p, 1)
     assert.equal(p.cash, 9500, mode + ' hospital fee'); assert.equal(p.skip, 1); assert.equal(p.stay, 'hospital'); assert.equal(g.lot(p.pos).type, 'hospital')
     await g.release(p)
-    assert.equal(p.stay, undefined); assert.notEqual(g.lot(p.pos).type, 'hospital'); assert.ok(g.paths(p, 1).length > 0)
+    assert.equal(p.stay, null); assert.notEqual(g.lot(p.pos).type, 'hospital'); assert.ok(g.paths(p, 1).length > 0)
   }
   for (const mode of ALL) {
     const g = fresh(mode, { n: 3, duelRound: 25 }), [p, creditor] = g.players; g.round = 3

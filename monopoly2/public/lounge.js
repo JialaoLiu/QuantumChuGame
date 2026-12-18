@@ -47,7 +47,27 @@ const recordings = {
     [18.7315, 2.7396],
   ],
 }
-const playlist = ['velvet', 'lobby', 'cafe','barbara','blue','walk']
+// 每张图独立的对局歌单。首轮按表内顺序，之后每完整一轮洗牌；跨轮不连续重复同一首。
+// 新曲母带统一约 -16 LUFS；与现役旧曲混排时按增益衰减到旧曲的平均听感，迪拜/威尼斯仍只用原六首。
+const rotations = {
+  std: [
+    { name: 'velvet' }, { name: 'sh-sheridan-square', gain: 0.53 }, { name: 'lobby' }, { name: 'sh-kellis-number', gain: 0.53 },
+    { name: 'cafe' }, { name: 'sh-not-on-the-bus', gain: 0.53 }, { name: 'barbara' }, { name: 'sh-sakura', gain: 0.53 },
+    { name: 'blue' }, { name: 'sh-reunion-dues', gain: 0.53 }, { name: 'walk' }, { name: 'sh-uno-mas', gain: 0.53 },
+  ],
+  fast: [
+    { name: 'velvet' }, { name: 'sh-sheridan-square', gain: 0.53 }, { name: 'lobby' }, { name: 'sh-not-on-the-bus', gain: 0.53 }, { name: 'cafe' }, { name: 'sh-sakura', gain: 0.53 },
+    { name: 'barbara' }, { name: 'sh-reunion-dues', gain: 0.53 }, { name: 'walk' }, { name: 'sh-uno-mas', gain: 0.53 }, { name: 'blue' },
+  ],
+  // 迪拜、威尼斯只播放各自城市的新母带；与上海新曲采用相同播放增益，切图不忽大忽小。
+  dubai: ['db-footsteps-sand','db-coffee-hookah','db-desert-sands','db-mystic-crayon','db-desert-winds','db-celestial-sands','db-goldfinch','db-low-whistle','db-eastern-wind'].map(name => ({ name, gain: 0.53 })),
+  venice: ['vn-spring-strings','vn-two-mandolins','vn-autumn-strings','vn-spring-accordion','vn-polka','vn-autumn-accordion','vn-boat-song-1','vn-boat-song-2','vn-gondola-song'].map(name => ({ name, gain: 0.53 })),
+}
+const cityFinale = { dubai: 'db-eastern-wind', venice: 'vn-gondola-song' }
+const CROSSFADE = 3.5
+const FADE_STEPS = 64
+const fadeInCurve = Float32Array.from({ length: FADE_STEPS + 1 }, (_, i) => Math.sin(i / FADE_STEPS * Math.PI / 2))
+const fadeOutCurve = Float32Array.from({ length: FADE_STEPS + 1 }, (_, i) => Math.cos(i / FADE_STEPS * Math.PI / 2))
 let ctx, bus, tableGain, musicGain, bank, currentSong, loadSongTimer
 let tablePaused=false, stopTimer, audioEpoch=0, pendingSong
 function pauseAudio(paused) {
@@ -105,7 +125,7 @@ function level(node, value, time = 0.025) {
   node.gain.cancelScheduledValues(ctx.currentTime)
   node.gain.setTargetAtTime(value, ctx.currentTime, time)
 }
-let generation=0, loading=false, queue=[], finaleBuffer, sting
+let generation=0, loading=false, queue=[], rotationKey='', roundsPlayed=0, roundLast=null, finaleBuffer, sting
 const tracks=new Set()
 function syncMusic(final){
   document.body.classList.toggle('showdown',final)
@@ -122,10 +142,53 @@ function syncMusic(final){
     }
   }
 }
+function scheduleFadeIn(param,start,duration){
+  param.cancelScheduledValues(start)
+  param.setValueCurveAtTime(fadeInCurve,start,duration)
+}
+function scheduleFadeOut(param,start,duration,from=1){
+  const curve=from===1?fadeOutCurve:Float32Array.from(fadeOutCurve,v=>v*from)
+  param.cancelScheduledValues(start)
+  param.setValueCurveAtTime(curve,start,duration)
+}
+function usesStandaloneFinale(){return mode==='std'||mode==='fast'}
 function prepareFinale(){
-  if(ctx&&musicOn&&!finaleBuffer)finaleBuffer=recording('finale').catch(()=>{finaleBuffer=null})
+  if(usesStandaloneFinale()&&ctx&&musicOn&&!finaleBuffer)finaleBuffer=recording('finale').catch(()=>{finaleBuffer=null})
+}
+// Dubai and Venice never fetch or play the Shanghai-style finale. Their closing cue is one of their own tracks,
+// crossfaded with the same 3.5 s equal-power overlap as regular rotation changes.
+async function announceCityFinale(){
+  const key=activeRotation(),name=cityFinale[key]
+  if(!ctx||!musicOn||document.hidden||tablePaused||!name||!currentSong)return
+  if(currentSong.name===name)return
+  const token=++generation
+  loading=true
+  clearTimeout(loadSongTimer)
+  let buffer
+  try{buffer=await recording(name)}catch{
+    if(token===generation){loading=false;planNext(currentSong,token)}
+    return
+  }
+  if(token!==generation||!ctx||!musicOn||document.hidden||tablePaused||activeRotation()!==key){if(token===generation)loading=false;return}
+  const now=ctx.currentTime+.05,track=rotations[key].find(t=>t.name===name)
+  const source=ctx.createBufferSource(),mix=ctx.createGain(),fade=ctx.createGain()
+  source.buffer=buffer;source.loop=true;mix.gain.value=track?.gain??1
+  source.connect(mix).connect(fade).connect(musicGain)
+  scheduleFadeIn(fade.gain,now,CROSSFADE)
+  for(const song of tracks){
+    const gain=Math.max(0,Math.min(1,Number(song.fade.gain.value)||0))
+    scheduleFadeOut(song.fade.gain,now,CROSSFADE,gain)
+    song.source.stop(now+CROSSFADE+.05)
+  }
+  source.start(now)
+  const song=currentSong={source,mix,fade,start:now,end:now+buffer.duration,index:-1,name,round:roundsPlayed}
+  tracks.add(song)
+  source.onended=()=>tracks.delete(song)
+  loading=false
+  planNext(song,token)
 }
 async function announceFinale(){
+  if(!usesStandaloneFinale())return announceCityFinale()
   if(!ctx||!musicOn||document.hidden||tablePaused||sting)return
   prepareFinale()
   const buffer=await finaleBuffer
@@ -172,14 +235,27 @@ function planNext(song,token){
     loadSongTimer=setTimeout(()=>planNext(song,token),Math.max(750,wait*1000))
   }else nextTrack()
 }
+function activeRotation() {
+  return Object.hasOwn(rotations, mode) ? mode : 'std'
+}
 function nextIndex() {
-  if(!queue.length){
-    queue=playlist.map((_,i)=>i)
-    for(let i=queue.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1))
-      ;[queue[i],queue[j]]=[queue[j],queue[i]]
+  const key = activeRotation(), list = rotations[key]
+  if (rotationKey !== key) { rotationKey = key; queue = []; roundsPlayed = 0; roundLast = null }
+  if (!queue.length) {
+    const round = list.map((_, i) => i)
+    if (roundsPlayed > 0) {
+      for (let i = round.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[round[i], round[j]] = [round[j], round[i]]
+      }
+      if (round.length > 1 && round[0] === roundLast) {
+        const j = 1 + Math.floor(Math.random() * (round.length - 1))
+        ;[round[0], round[j]] = [round[j], round[0]]
+      }
     }
-    if(queue.at(-1)===currentSong?.index)queue.unshift(queue.pop())
+    roundLast = round[round.length - 1]
+    queue = round.reverse()
+    roundsPlayed++
   }
   return queue.pop()
 }
@@ -187,29 +263,28 @@ async function nextTrack(immediate=false) {
   if(loading||!ctx||!musicOn||tablePaused)return
   loading=true
   clearTimeout(loadSongTimer)
-  const token=generation,index=nextIndex()
+  const token=generation,index=nextIndex(),track=rotations[rotationKey][index]
   try{
-    const buffer=await recording(playlist[index])
+    const buffer=await recording(track.name)
     if(tablePaused)await new Promise(resolve=>{pendingSong=resolve})
-    if(token!==generation)return
-    const source=ctx.createBufferSource(),fade=ctx.createGain()
+    if(token!==generation||rotationKey!==activeRotation()){if(token===generation)loading=false;return}
+    const source=ctx.createBufferSource(),mix=ctx.createGain(),fade=ctx.createGain()
     source.buffer=buffer
     source.loop=true
-    source.connect(fade).connect(musicGain)
+    mix.gain.value=track.gain ?? 1
+    source.connect(mix).connect(fade).connect(musicGain)
     const prior=currentSong
-    const start=Math.max(ctx.currentTime+.03,immediate||!prior?0:prior.end-3.5)
-    const blend=immediate?.65:3.5
-    fade.gain.setValueAtTime(0,start)
-    fade.gain.linearRampToValueAtTime(1,start+blend)
+    const start=Math.max(ctx.currentTime+.03,immediate||!prior?0:prior.end-CROSSFADE)
+    const blend=CROSSFADE
+    scheduleFadeIn(fade.gain,start,blend)
     for(const song of tracks){
       if(!immediate && song!==prior)continue
-      song.fade.gain.cancelScheduledValues(start)
-      song.fade.gain.setValueAtTime(song.start>start?0:1,start)
-      song.fade.gain.linearRampToValueAtTime(0,start+blend)
+      const gain=Math.max(0,Math.min(1,Number(song.fade.gain.value)||0))
+      scheduleFadeOut(song.fade.gain,start,blend,immediate?gain:1)
       song.source.stop(start+blend+.01)
     }
     source.start(start)
-    const song=currentSong={source,fade,start,end:start+buffer.duration,index}
+    const song=currentSong={source,mix,fade,start,end:start+buffer.duration,index,name:track.name,round:roundsPlayed}
     tracks.add(song)
     source.onended=()=>tracks.delete(song)
     loading=false
@@ -220,6 +295,11 @@ async function nextTrack(immediate=false) {
     loadSongTimer=setTimeout(()=>nextTrack(immediate),3000)
   }
 }
+// 换图时立即交叉淡入新图的第一首；未解锁音频或暂停时保持安静，等下次解锁按当前图起播。
+setInterval(() => {
+  if (!ctx || !currentSong || loading || !musicOn || document.hidden || tablePaused || sting) return
+  if (rotationKey !== activeRotation()) nextTrack(true)
+}, 350)
 function unlockSound() {
   if (document.hidden || tablePaused) return
   try {

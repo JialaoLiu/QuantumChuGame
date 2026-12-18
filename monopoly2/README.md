@@ -238,7 +238,9 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 声音来源
 
-平时随机轮播六首 U.S. Army Blues 在 Blues Alley 的现场器乐录音，来源页标注 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。以下链接可逐首核对。选取独奏和合奏片段，压到单声道 64 kbps，统一响度，曲尾前 12 秒才请求下一首，交叉渐变约 3.5 秒。每六首洗牌一次，两轮交界不重复。
+对局音乐由 `public/lounge.js` 的 `rotations` 按地图读取：上海 `std` 为十二首（六首现役 + 六首新曲），快速 `fast` 为十一首；迪拜 `dubai` 只用 `db-` 开头的九首新母带，威尼斯 `venice` 只用 `vn-` 开头的九首新母带，均不含上海曲目或旧曲。各图首轮按表列顺序，播完一轮再洗牌，跨轮首尾不重复。曲尾前 12 秒准备下一首，曲末与下一首开头做 3.5 秒等功率交叉淡化；换地图同样用 3.5 秒交叉淡化。宣布决战时上海和快速图仍用原贝多芬号角 `finale`；迪拜、威尼斯不加载该号角，而是用 3.5 秒交叉切到本图收尾曲（迪拜 `db-eastern-wind`、威尼斯 `vn-gondola-song`），随后继续本图轮播。
+
+原六首为 U.S. Army Blues 在 Blues Alley 的现场器乐录音，来源页标注 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，文件未改，按下表核对：
 
 - [Dance Of The Stargazer](https://commons.wikimedia.org/wiki/File:US_Army_Blues_-_03_-_Dance_Of_The_Stargazer.ogg) · 156 秒
 - [Oginiland](https://commons.wikimedia.org/wiki/File:US_Army_Blues_-_06_-_Oginiland.ogg) · 138 秒
@@ -246,6 +248,8 @@ sudo nginx -t && sudo systemctl reload nginx
 - [Barbara](https://commons.wikimedia.org/wiki/File:US_Army_Blues_-_09_-_Barbara.ogg) · 149 秒
 - [BugaBlue](https://commons.wikimedia.org/wiki/File:US_Army_Blues_-_10_-_BugaBlue.ogg) · 152 秒
 - [Walk That Dog](https://commons.wikimedia.org/wiki/File:US_Army_Blues_-_11_-_Walk_That_Dog.ogg) · 143 秒
+
+上海/快速新增六首：U.S. Army Blues 的《Not On The Bus》《Kelli’s Number》（Wikimedia Commons，CC0 1.0）与 Airmen of Note 的《Sheridan Square》《Uno Mas》《Reunion Dues》《Sakura》（美国空军官方公有领域曲库，Wikimedia Commons 标注 Public domain）。迪拜新增九首取自 Free Music Archive，威尼斯的九首取自 Wikimedia Commons；两城 18 首只使用 CC0、Public domain、CC BY 4.0 或 CC BY 3.0，由原件裁去首尾长静音、加首尾淡入淡出并做响度归一（约 −16 LUFS，实测 −16.1 至 −16.4 LUFS，真峰值不高于 −0.91 dBTP）后转为游戏用 192k MP3。上海/快速新曲混排旧曲时由单轨 0.53 倍增益对齐；城市新曲全部同用 0.53 倍播放增益。逐首作者、出处、授权链接、改动和实测见 [public/audio/CREDITS.md](public/audio/CREDITS.md)。
 
 只在宣布决战时播放 Skidmore College Orchestra 演奏的[贝多芬第五交响曲第一乐章](https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._5_in_c_minor,_op._67_-_i._allegro_con_brio.ogg)，取开头两句约 6.8 秒，尾部用 2 秒交叉淡回原曲，之后照常轮播。无人声，录音由乐团释入公有领域。所有音频由游戏服务本地提供。
 

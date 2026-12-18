@@ -509,7 +509,7 @@ function playScene(h, prev) {
       const zoom=Math.min(k,room/196,innerWidth/235)
       const enter=smooth(span(u,short?.125:0,.24))
       const leave=smooth(span(u,short?.74:.82,short?.875:1))
-      const weight=enter*(1-leave)
+      const weight=h.weather==='沙尘暴'?enter:enter*(1-leave)
       const focus={x:origin.x+x,y:origin.y-39+(innerHeight-top-bottom)/(2*zoom),w:innerWidth/zoom,h:innerHeight/zoom}
       if(h.weather==='红色激光')laserView(focus,origin,u,top,bottom)
       for(const key in cam)cam[key]=aim[key]=mixAt(start[key],focus[key],weight)

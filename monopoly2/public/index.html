@@ -459,6 +459,7 @@ body.cinema #btns:empty {min-height:0}
     </div>
     <div id="growClock" hidden></div><aside id="shoe" hidden>
       <button id="pilot" type="button" aria-pressed="false" hidden>托管</button>
+      <button id="evolvedPilot" type="button" aria-pressed="false" hidden>新托管（试用）</button>
       <button id="deckKey" aria-expanded="false" aria-label="查看弃牌堆"><i class="pokerBack"></i><b></b></button>
       <div id="discardList" hidden></div>
     </aside>
@@ -498,7 +499,7 @@ body.cinema #btns:empty {min-height:0}
       </div>
       <div id="btns"></div>
     </div>
-    <aside id="rules" hidden><header><b>玩法图解</b><button class="closeBook">关闭</button><nav></nav></header><section></section></aside>
+    <aside id="rules" hidden><header><b id="devTitle" role="button" tabindex="0">玩法图解</b><small id="devHint" aria-live="polite" hidden></small><button class="closeBook" type="button">关闭</button><nav></nav></header><section></section></aside>
     <div id="tip"></div>
     <div id="pick">
       <h2></h2>
@@ -1235,6 +1236,7 @@ body.cinema #btns:empty {min-height:0}
             if(own)o.b.prepend(mark)
           }
         }
+        if (M.frontage && globalThis.CityLife?.groundBuilding) globalThis.CityLife.groundBuilding(o.b,t,M)
         if (t.level===5 || mode==='fast')isolateDetails(o.b)
         if (fx && own) {
           const r = S(
@@ -2516,14 +2518,26 @@ body.cinema #btns:empty {min-height:0}
         return h?.fork && h.kind === 'ask' && turn === my ? h : null
       }
       $('pilot').onclick=()=>{
-        if(!viewing && snapshot && roster[my])
+        if(viewing || !snapshot || !roster[my]) return
+        if(developerState.enabled && roster[my].evolved)
+          send({type:'pilotMode',mode:'original',matchId:snapshot.matchId})
+        else
           send({type:'pilot',enabled:!roster[my].pilot,matchId:snapshot.matchId})
       }
+      $('evolvedPilot').onclick=()=>{
+        if(!developerState.enabled || viewing || !snapshot || !roster[my]) return
+        send({type:'pilotMode',mode:roster[my].evolved?'off':'evolved',matchId:snapshot.matchId})
+      }
       function refreshHud() {
-        const pilot=$('pilot'), active=!!roster[my]?.pilot
-        pilot.hidden=viewing||!pl[my]||pl[my].out||snapshot.phase.kind==='end'
-        pilot.textContent=active?'取消托管':'托管'
-        pilot.setAttribute('aria-pressed',String(active))
+        const pilot=$('pilot'), evolvedButton=$('evolvedPilot'), active=!!roster[my]?.pilot,
+          evolvedActive=active&&!!roster[my]?.evolved, me=pl[my],
+          showPilot=shouldShowPilot({developer:developerState.enabled,activePilot:active,viewing,hasPlayer:!!me,out:!!me?.out,ended:snapshot.phase.kind==='end'})
+        pilot.hidden=!showPilot
+        pilot.textContent=active?(developerState.enabled&&evolvedActive?'切回原托管':'取消托管'):'托管'
+        pilot.setAttribute('aria-pressed',String(active&&!evolvedActive))
+        evolvedButton.hidden=!showPilot || !developerState.enabled
+        evolvedButton.textContent=evolvedActive?'取消新托管':'新托管（试用）'
+        evolvedButton.setAttribute('aria-pressed',String(evolvedActive))
         rankCards()
         pl.forEach((p) => {
           p.card.classList.toggle('turn', p.i === turn && !p.out && !snapshot.phase.rolls)
@@ -2633,6 +2647,15 @@ body.cinema #btns:empty {min-height:0}
       }
       $('guide').onclick=()=>{if($('rules').hidden)openBook();else $('rules').hidden=true}
       $('rules').querySelector('button').onclick=()=>$('rules').hidden=true
+      const devTitle=$('devTitle'),devHint=$('devHint')
+      function tapGuideTitle(){
+        developerState=tapDeveloper(developerState,Date.now(),developerStore)
+        devHint.textContent=developerState.hint
+        devHint.hidden=!developerState.hint
+        if(developerState.enabled&&snapshot?.players)refreshHud()
+      }
+      devTitle.onclick=tapGuideTitle
+      devTitle.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapGuideTitle()}}
       function promptUI(h, p) {
         pl.forEach(q=>{q.pickTarget=null;q.card.classList.remove('targetable')})
         if(h.kind==='ask' && h.actor===my && !roster[my]?.pilot)$('rules').hidden=true
@@ -2933,6 +2956,7 @@ body.cinema #btns:empty {min-height:0}
         pl.forEach((p, i) => {
           const delta = m.players[i].cash - p.cash
           Object.assign(p, m.players[i])
+          p.stay = m.players[i].stay ?? null
           if (!first) {
             if (p.rig.mode === 'walk') pose(p.rig)
             if (delta && h.scene!=='rent') {
@@ -2957,6 +2981,7 @@ body.cinema #btns:empty {min-height:0}
         } else place()
         updateBeacon(m.forecast)
 
+        if(globalThis.CityLife?.weather)globalThis.CityLife.weather(m,h)
         $('scene').replaceChildren()
         document.body.classList.toggle('cinema',!!h.scene)
         for(const q of pl)q.tok.style.visibility=''

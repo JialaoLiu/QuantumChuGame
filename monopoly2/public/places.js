@@ -9,6 +9,7 @@ function cityTerrain(g){
  const rnd=n=>((r=r*16807%2147483647)/2147483647)*n
  const path=(d,fill,stroke='none',w=1,opacity=1)=>S('path',{d,fill,stroke,'stroke-width':w,opacity},g)
  S('rect',{x:-3800,y:-2200,width:7600,height:5600,fill:sand?'#cd8f54':'#197589'},g)
+ if(globalThis.CityLife?.paintGround)CityLife.paintGround(g,M,sand)
  const put=(x,y,k,html)=>{const a=fxGroup(g,html);fxMove(a,x,y,k);return a}
  const camel='<path fill="#824733" stroke="#66312d" stroke-width="3" stroke-linejoin="round" d="M-19 -1l3 -19q-3 -9 5 -11q8 -13 17 0q9 6 9 -13q1 -9 13 -3l3 5h-9q2 23 -9 25l3 17h-4l-5 -16h-16l-5 15z"/><path fill="#bf5342" stroke="#f2b84b" stroke-width="2" d="M-12 -28h17v9h-17z"/>'
  const palm='<ellipse rx="20" ry="6" fill="#624939" opacity=".4"/><path d="M0 0q-1 -23 8 -44" stroke="#704537" stroke-width="7"/><path d="M8 -40q-18 -27 -36 -2q16 -6 25 1q-22 -3 -20 22q14 -19 30 -18q22 4 25 19q5 -23 -14 -25q16 -8 25 1q-10 -23 -33 -5q-7 -21 -22 -14Z" fill="#36755c" stroke="#2f5349" stroke-width="2"/><path d="M-19 -48q17 -8 27 7l18 -13" stroke="#8daa50" fill="none" stroke-width="3"/>'
@@ -38,16 +39,20 @@ function cityTerrain(g){
    for(let j=0;j<4;j++)put(x-rx+j*29,y-10+rnd(20),.67+rnd(.52),palm)
   }
   for(const [x,y] of [[535,850],[130,1005],[966,533],[314,560],[-926,740],[-480,967],[1012,922]]){
+   if(CityLife.avoidStatic(x,y,'camel',M))continue
    for(let i=0;i<3;i++)put(x+i*51,y-i*12,i===1?.72:.92,camel)
   }
   for(const [x,y] of [[-610,284],[-1,272],[-296,271],[-28,435]]){
    for(let j=0;j<4;j++){
-    const pos=put(x+j*35,y+Math.abs(j-2)*12,.85,'<path d="M-22 -1v-33l21 -11 23 8v32L0 7Z" fill="#c79264" stroke="#905946" stroke-width="2"/><path d="M-11 -35v-32h20v32l-10 5Z" fill="#ecc68d" stroke="#995f44" stroke-width="3"/><path d="M-6 -61v16m10 -16v16M-13 -26v12M3 -20v14M14 -26v14" stroke="#7e503e" stroke-width="5"/>')
+    const pos=put(x+j*35,y+Math.abs(j-2)*12,.85,'<ellipse cx="9" cy="3" rx="30" ry="9" fill="#53363b" opacity=".2"/><ellipse cx="6" cy="1.5" rx="23" ry="6.5" fill="#53363b" opacity=".21"/><ellipse cx="3" cy=".5" rx="14" ry="4" fill="#53363b" opacity=".24"/><path d="M-22 -1v-33l21 -11 23 8v32L0 7Z" fill="#c79264" stroke="#905946" stroke-width="2"/><path d="M-11 -35v-32h20v32l-10 5Z" fill="#ecc68d" stroke="#995f44" stroke-width="3"/><path d="M-6 -61v16m10 -16v16M-13 -26v12M3 -20v14M14 -26v14" stroke="#7e503e" stroke-width="5"/>')
     pos.setAttribute('opacity','.76')
    }
    put(x+140,y+22,1,palm)
   }
-  for(let i=0;i<55;i++)put(rnd(2450)-1200,350+rnd(740),.4+rnd(.54),palm)
+  for(let i=0;i<55;i++){
+   const x=rnd(2450)-1200,y=350+rnd(740),k=.4+rnd(.54)
+   if(!CityLife.avoidStatic(x,y,'palm',M))put(x,y,k,palm)
+  }
   for(const {x,y} of P)path('M'+(x-65)+' '+(y+10)+'l65 32 65 -32','none','#fbce82',10,.78)
  }else{
   for(let i=0;i<1750;i++)path('M'+(rnd(3600)-1800)+' '+(rnd(2040)-430)+'q12 5 29 -1t24 1','none',i%3?'#83e8d1':'#064663',1+rnd(2),.34)
@@ -56,7 +61,7 @@ function cityTerrain(g){
    const count=[3,4,5,2,4,3,5][n%7]
    for(let j=0;j<count;j++){
     const h=31+Math.floor(rnd(45)),c=['#e39067','#eabe83','#c3664f','#dcab82','#95b4a5'][(n+j)%5]
-    const f=fxGroup(a,'<path d="M-17 0h34v-'+h+'h-34z" fill="'+c+'" stroke="#534458" stroke-width="2"/><path d="M-22 -'+h+'l22 -14 22 14z" fill="#aa4938" stroke="#773937" stroke-width="3"/><path d="M-9 -5v-19M0 -5v-19M9 -5v-19M-8 -30v-9M8 -30v-9" stroke="#455064" stroke-width="5"/>')
+    const f=fxGroup(a,'<ellipse cx="9" cy="2" rx="26" ry="7.4" fill="#17465e" opacity=".22"/><ellipse cx="6" cy="1" rx="20" ry="5.5" fill="#17465e" opacity=".24"/><ellipse cx="3" cy=".3" rx="13" ry="3.8" fill="#12364e" opacity=".26"/><path d="M-17 0h34v-'+h+'h-34z" fill="'+c+'" stroke="#534458" stroke-width="2"/><path d="M-22 -'+h+'l22 -14 22 14z" fill="#aa4938" stroke="#773937" stroke-width="3"/><path d="M-9 -5v-19M0 -5v-19M9 -5v-19M-8 -30v-9M8 -30v-9" stroke="#455064" stroke-width="5"/>')
     fxMove(f,-69+j*(139/(count-1)), -11-Math.min(j,count-1-j)*13, .77+(j+n)%4*.14)
     if((n+j)%5===2)f.insertAdjacentHTML('beforeend','<path d="M-17 -'+h+'q0 -47 34 0Z" fill="#64bdaa" stroke="#604757" stroke-width="2"/>')
     if((n+j)%6===1)f.insertAdjacentHTML('beforeend','<path d="M-12 -17h23l5 9h-34Z" fill="#f1bc68"/>')
@@ -76,6 +81,8 @@ function cityTerrain(g){
   }
   for(let i=0;i<42;i++)put(rnd(2720)-1360, rnd(1320)-120,.48+rnd(.52),boat)
  }
+ if(globalThis.CityLife?.mount)CityLife.mount(M)
+ if(globalThis.CityLife?.finishGround)CityLife.finishGround(g,M,sand)
 }
 function townHouse(g,t,color,flag){
  if(t.rubble&&!t.level)return groundLot(g,t,color,flag)
@@ -183,12 +190,6 @@ function updateBeacon(alert,force=false){
   g.setAttribute("transform","translate(64 228)")
   g.innerHTML='<ellipse cy="125" rx="42" ry="13" fill="#37577b"/><path d="M-26 124L0 76 26 124M-6 122V30M6 122V30" fill="none" stroke="#fff3df" stroke-width="6"/><path d="M0 0V91" stroke="#ed505c" stroke-width="5"/><circle cy="84" r="20" fill="#c9365c" stroke="#ffe1cf" stroke-width="3"/><circle cy="30" r="13" fill="#c9365c" stroke="#ffe1cf" stroke-width="3"/><path d="M-17 79h34M-11 27h22" stroke="#ffbeab" stroke-width="5"/>'
   if(alert)g.innerHTML+='<circle r="9" fill="#fff"/><circle r="17" fill="#ff172b"><animate attributeName="opacity" values=".1;1;.1" dur=".7s" repeatCount="indefinite"/></circle><circle fill="none" stroke="#ff4352" stroke-width="4"><animate attributeName="r" values="5;43" dur=".8s" repeatCount="indefinite"/></circle>'
- }else if(alert?.event==='水怪'){
-  for(const [x,y] of [[48,384],[-310,555],[320,838]]){
-   const a=fxGroup(g,'<ellipse rx="61" ry="10" fill="#7fe5d4"/><path d="M-38 0Q-22 -20 -18 -32L-9 -21 6 -40 14 -20 29 -29 39 0Z" stroke="#143855" stroke-width="3" fill="#4fbd96"/>')
-   fxMove(a,x,y)
-   for(let j=0;j<7;j++)a.insertAdjacentHTML('beforeend','<circle cx="'+(j*16-44)+'" r="'+(3+j%3*2)+'" fill="#bff7ff" stroke="white"><animate attributeName="cy" values="0;-62" dur="1.6s" begin="-'+j*.43+'s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.6s" begin="-'+j*.43+'s" repeatCount="indefinite"/></circle>')
-  }
  }else if(alert?.street){
   for(const t of L.filter(t=>t.name===alert.street)){
    const a=fxGroup(g,'<path d="M-69 -10L0 24 69 -10 0 -44Z" fill="none" stroke="#ffdc72" stroke-width="9"><animate attributeName="opacity" values=".35;1;.35" dur="1.3s" repeatCount="indefinite"/></path>')
@@ -228,6 +229,28 @@ function weatherEffect(g,h,motion,prop){
    fxMove(beast,-67,26-33*rise,.88*rise,4+Math.sin(u*20)*5)
    fxMove(paw,-57,-42,rise,-68+83*smooth(span(u,.32,.438))-56*smooth(span(u,.49,.65)))
    burst(span(u,.42,.74),0,-25,80)
+  }
+ }
+ if(h.weather==='沙尘暴'){
+  // The one-shot wall, sand, yellow veil and flying shards live in #traffic (CityLife.weather).
+  // Here only the scene camera tracks the wall and the old building facade is carried off.
+  const roof=prop.cloneNode(true)
+  roof.querySelectorAll('[data-flag]').forEach(n=>n.remove())
+  roof.style.pointerEvents='none'
+  art.append(roof)
+  fxMove(roof,0,0,1,0,0)
+  const keys=[[0,-820,-45],[.24,-560,-28],[.58,-120,-8],[.72,0,0]]
+  const camAt=u=>{
+   let i=0;while(i<keys.length-2&&u>keys[i+1][0])i++
+   const a=keys[i],b=keys[i+1],t=clamp((u-a[0])/(b[0]-a[0]),0,1)
+   return {x:Math.min(0,mixAt(a[1],b[1],t)),y:Math.min(0,mixAt(a[2],b[2],t))}
+  }
+  return u=>{
+   motion(u)
+   const v=span(u,.56,.86),lift=smooth(span(v,0,.74)),a=span(v,0,.1)*(1-span(v,.72,1))
+   fxMove(roof,18*v+128*v*v,-15*lift-72*lift+19*v,1-.28*v,-8+235*v,a)
+   const c=camAt(u)
+   return [c.x,c.y,1]
   }
  }
  const curls=Array.from({length:10},(_,j)=>S('path',{d:'M-61 2Q-10 22 62 0Q-4 10 -42 -10',fill:j%2?'#e59640':'#ffdb8e',stroke:'#ffd687','stroke-width':2},art))

@@ -5,7 +5,7 @@ import { bag } from './game.js'
 
 const cards = [...bag].sort().join(',')
 const fields = ['matchId','round','turn','turnOrder','boom','final','baseRent','pairDay','duelRound',
-  'nextEvent','forecast','eliminations','players','lots','pile','discard','shuffles','log']
+  'nextEvent','forecast','omenTarget','eliminations','players','lots','pile','discard','shuffles','log']
 const validName = /^[\w-]{1,24}$/
 
 // Only capture settled boundaries. Never serialize timers, sockets or a pending shop.
@@ -58,7 +58,7 @@ export function storage(dir) {
     const {id,mode,opening,stdRounds,fastTier,active,chat,autoPaused}=r
     const data={version:1,id,mode,opening,stdRounds,fastTier,active,chat,autoPaused,
       owner:r.seats.indexOf(r.owner),paused:!!r.game?.paused,
-      seats:r.seats.map(s=>({name:s.name,look:s.look,bot:s.bot,client:s.client,pilot:!!s.pilot,
+      seats:r.seats.map(s=>({name:s.name,look:s.look,bot:s.bot,client:s.client,pilot:!!s.pilot,evolved:!!s.evolved,
         expected:!!s.ws||!!s.expected,managed:!!r.game&&s.managed===r.game.matchId})),
       game:r.game?r.saved:null}
     const tmp=file(id)+'.tmp'

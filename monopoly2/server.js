@@ -5,6 +5,8 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { readFileSync, createReadStream, statSync } from 'node:fs'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game, guideData, showdownRules, choices, defaultLimit, funds } from './game.js'
+import { pilotChoice } from './pilot.js'
+import { evolvedChoice } from './ai/evolved.js'
 import { MODES, MAPS } from './board.js'
 
 const port = Number(process.env.PORT || 8080)
@@ -38,7 +40,7 @@ const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8
   .replace('/* LOUNGE */', () => readFileSync(new URL('./public/lounge.js', import.meta.url), 'utf8'))
   .replace('/* PLAY_UI */', () => readFileSync(new URL('./public/play.js', import.meta.url), 'utf8'))
   .replace('/* CITY_ART */',()=>artwork+'\n;\n'+readFileSync(new URL('./public/places.js',import.meta.url),'utf8'))
-  .replace('/* BOARD_SCENES */', () => readFileSync(new URL('./public/scenes.js', import.meta.url), 'utf8'))
+  .replace('/* BOARD_SCENES */', () => readFileSync(new URL('./public/scenes.js', import.meta.url), 'utf8') + '\n;\n' + readFileSync(new URL('./public/city-life.js', import.meta.url), 'utf8'))
 const rooms = new Map()
 const LOOKS = 8,
   SEATS = 8
@@ -48,7 +50,7 @@ const send = (ws, event) => {
 const error = (ws, message) => send(ws, { type: 'error', message })
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0]
-  const audio = path.match(/\/audio\/(table|velvet|lobby|cafe|finale|blue|barbara|walk)\.mp3$/)
+  const audio = path.match(/\/audio\/(table|velvet|lobby|cafe|finale|blue|barbara|walk|sh-not-on-the-bus|sh-kellis-number|sh-sheridan-square|sh-uno-mas|sh-reunion-dues|sh-sakura|db-footsteps-sand|db-coffee-hookah|db-desert-sands|db-mystic-crayon|db-desert-winds|db-celestial-sands|db-goldfinch|db-low-whistle|db-eastern-wind|vn-spring-strings|vn-two-mandolins|vn-autumn-strings|vn-spring-accordion|vn-polka|vn-autumn-accordion|vn-boat-song-1|vn-boat-song-2|vn-gondola-song)\.mp3$/)
   if (req.method === 'GET' && audio) {
     const file = new URL('./public/audio/' + audio[1] + '.mp3', import.meta.url)
     res.writeHead(200, {
@@ -95,7 +97,7 @@ function hasPilot(room) {
   return !!room.game && room.game.phase?.kind!=='end' && room.seats.some(s=>s.pilot&&!s.bot)
 }
 function seats(room) {
-  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws, pilot: !!room.game && !!s.pilot && !s.bot, managed: !!room.game && !s.bot && (!!s.pilot || s.managed===room.game.matchId && !s.ws) }))
+  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws, pilot: !!room.game && !!s.pilot && !s.bot, evolved: !!room.game && !!s.pilot && !!s.evolved && !s.bot, managed: !!room.game && !s.bot && (!!s.pilot || s.managed===room.game.matchId && !s.ws) }))
 }
 function broadcast(room, event) {
   for (const s of room.seats) if (s.ws) send(s.ws, event)
@@ -298,6 +300,19 @@ function start(room, saved) {
       online: (i) => !!room.seats[i].ws,
       bot: (i) => room.seats[i].bot,
       pilot: i => room.seats[i]?.pilot,
+      choosePolicy: (current, player, options, bot, data, strategy, text) => {
+        const seat = room.seats[player.i]
+        if (seat?.pilot && seat.evolved && !seat.bot) {
+          try { return evolvedChoice(current, player, options, bot, data, strategy, text) }
+          catch (error) {
+            console.error('Evolved hosted choice failed', room.id, player.i, error)
+            seat.evolved = false
+            postLine(room, { system: true, text: seat.name + ' 的新托管暂时不可用，已切回原托管' })
+            info(room, true)
+          }
+        }
+        return pilotChoice(current, player, options, bot, data, strategy)
+      },
       checkpoint: () => {
         room.saved=checkpoint(game)
         save(room)
@@ -322,6 +337,7 @@ function start(room, saved) {
   for(const seat of room.seats){
     clearTimeout(seat.noticeTimer)
     seat.pilot = false
+    seat.evolved = false
     seat.managed = !seat.bot && !seat.ws ? game.matchId : null
     seat.announced = false
     seat.nextNotice = 0
@@ -361,8 +377,8 @@ function finishRecovery(room){
 }
 function recover(data){
   const {id,mode,active,opening,stdRounds,fastTier,autoPaused,chat=[]}=data
-  const seats=data.seats.map(({name,look,bot,client,managed,expected,pilot})=>({
-    name,look,bot:!!bot,client,pilot:!!pilot&&!bot&&!!data.game,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
+  const seats=data.seats.map(({name,look,bot,client,managed,expected,pilot,evolved})=>({
+    name,look,bot:!!bot,client,pilot:!!pilot&&!bot&&!!data.game,evolved:!!evolved&&!bot&&!!data.game,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
   }))
   const r={id,mode,active:active??Date.now(),opening,stdRounds,fastTier,autoPaused,
     seats,chat,lastChat:chat.at(-1)?.id||0,owner:seats[data.owner]||seats.find(s=>!s.bot),recovering:true}
@@ -554,11 +570,22 @@ function handle(ws, msg) {
   }
   const r = ws.room
   if (ws.seat.ws !== ws || !r.seats.includes(ws.seat)) return
-  if(msg.type==='pilot'){
+  if(msg.type==='pilot' || msg.type==='pilotMode'){
     const game=r.game, i=r.seats.indexOf(ws.seat)
-    if(!game || game.matchId!==msg.matchId || game.phase?.kind==='end' || ws.seat.bot ||
-       game.players[i].out || typeof msg.enabled!=='boolean' || !!ws.seat.pilot===msg.enabled)return
-    ws.seat.pilot=msg.enabled
+    if(!game || game.matchId!==msg.matchId || game.phase?.kind==='end' || ws.seat.bot || game.players[i].out)return
+    let pilot=!!ws.seat.pilot, evolved=!!ws.seat.evolved
+    if(msg.type==='pilot'){
+      if(typeof msg.enabled!=='boolean')return
+      pilot=msg.enabled; evolved=false
+    } else if(msg.mode==='evolved'){
+      pilot=true; evolved=true
+    } else if(msg.mode==='original'){
+      evolved=false
+    } else if(msg.mode==='off'){
+      pilot=false; evolved=false
+    } else return
+    if(pilot===!!ws.seat.pilot && evolved===!!ws.seat.evolved)return
+    ws.seat.pilot=pilot; ws.seat.evolved=pilot&&evolved
     info(r,true)
     if(game.phase?.kind==='opening')state(r,ws)
     if(game.phase?.kind==='ask' && game.phase.actor===i){

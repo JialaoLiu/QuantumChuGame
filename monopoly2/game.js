@@ -182,6 +182,7 @@ export class Game {
       items: [],
       out: false,
       skip: false,
+      stay: null,
     }))
     this.lots = m.data.map(([type, name, v, group], i) => ({
       i,
@@ -310,6 +311,8 @@ export class Game {
     return {
       mode: this.mode,
       forecast:this.forecast, landmarks:this.m.landmarks,
+      eventIn: (this.mode==='dubai'||this.mode==='venice') && this.forecast?.day ? this.forecast.day-this.round : (this.mode==='dubai'||this.mode==='venice') && this.nextEvent>this.round ? this.nextEvent-this.round : null,
+      omenTarget: this.mode==='venice' && this.forecast ? (this.omenTarget??null) : null,
       remaining:this.pile.length, discards:this.discard.map(k=>items[k]), shuffles:this.shuffles,
       pairDay:this.pairDay,growthEvery:this.growthEvery,rentEvery:this.rentEvery,raiseText:this.raiseText,
       matchId: this.matchId,
@@ -328,6 +331,7 @@ export class Game {
 
       players: this.players.map((p) => ({
         ...p,
+        stay: p.out ? null : (p.stay ?? null),
         heading: p.out ? [] : this.paths(p, 1).map(path => path[0]),
         heldSince:p.heldSince??null,
         landmarkIds:this.m.landmarks?this.landmarkIds(p):undefined,
@@ -479,7 +483,7 @@ export class Game {
       { ...data, actor },
       { options, get auto() {
         if(!game.piloting(actor))return game.managed(actor) ? fallback() : auto
-        const pick=pilotChoice(game,game.players[actor],options,bot,data,strategy)
+        const pick=game.io.choosePolicy?.(game,game.players[actor],options,bot,data,strategy,text)??pilotChoice(game,game.players[actor],options,bot,data,strategy)
         return (data.routes||options).some(o=>(data.routes?o.key:o[1])===pick)?pick:auto
       }, bot },
     )
@@ -630,7 +634,7 @@ export class Game {
     await this.show('walk',p.name+(p.stay==='jail'?' 出狱':' 出院')+' · 返回路口',805,{path,release:true})
     p.pos=path[2]
     p.from=path[1]
-    delete p.stay
+    p.stay=null
   }
   saleCosts(t) {
     return this.std ? [...t.costs] : [this.price(t), ...Array.from({length:t.level},(_,i)=>t.costs[i+1]===0?0:this.cost(t))]
@@ -808,6 +812,9 @@ export class Game {
   async eliminate(p) {
     this.discard.push(...p.items.splice(0))
     p.out = this.round
+    p.stay=null
+    p.skip=0
+    p.jailed=0
     if(this.duel && this.alive.length===2)this.pairDay=this.duel
     p.exitOrder = ++this.eliminations
     await this.show('broke', p.name + ' 破产出局', 4600, {
@@ -825,12 +832,13 @@ export class Game {
   async cityDawn() {
     if(this.nextEvent===0)return
     const eligible=this.lots.filter(t=>t.owner>=0&&t.level>0)
-    const alert=this.forecast
+    const alert=this.forecast, hinted=this.mode==='venice'?this.omenTarget:null
     this.forecast=null
+    this.omenTarget=null
     if(alert?.day===this.round){
       const pool=alert.street?eligible.filter(t=>t.name===alert.street):eligible
       if(pool.length){
-        const t=sample(pool)
+        const t=(hinted!=null&&pool.find(x=>x.i===hinted))||sample(pool)
         if(this.mode==='std'){
           this.nextEvent=this.round+25+randomInt(-3,4)
           await this.demolish(t,alert.event)
@@ -847,6 +855,9 @@ export class Game {
     if(this.round<this.nextEvent-1||!eligible.length)return
     const street=this.mode==='dubai'?sample(eligible).name:null
     const event=this.mode==='dubai'?'沙尘暴':this.mode==='venice'?'水怪':'红色激光'
+    // Venice keeps its forecast text generic. A private omen target lets the forecast bubbles gather
+    // around the candidate that the next dawn will destroy if it is still eligible.
+    this.omenTarget=this.mode==='venice'?sample(eligible).i:null
     this.forecast={day:this.round+1,street,event}
     await this.show('news',street?'明天沙尘暴经过'+street:event==='水怪'?'水面冒泡了，明天水怪出没':'东方明珠闪红光，明天发射激光',1650)
   }
