@@ -1,3 +1,4 @@
+import { batchRoom } from './west-static.js?v=1218b';
 // 西式赌场前厅：单人聚光灯选角 + 真三维赌场一角大厅。人物只穿 people.js 的赌场换装，全部哑光 Lambert。
 import * as THREE from '../vendor/three.module.min.js';
 import { makeCharacter, setPose } from './people.js';
@@ -20,7 +21,7 @@ export class WestFront {
     this.h = innerHeight; this.w = innerWidth; this.time = 0; this.last = performance.now(); this.mode = 'pick';
     this.actors = new Map(); this.leavers = []; this.pick = null; this.leftPick = []; this.greetQueue = []; this.activeGreet = null;
     this.safe = { top: 54, bottom: 128 }; this._look = new THREE.Vector3(0, 1.5, 0); this._camFrom = null; this._camTo = null;
-    this.build(); this.resize(); this.show(); this._raf = t => this.loop(t); requestAnimationFrame(this._raf);
+    this.build(); batchRoom(this.scene); this.resize(); this.show(); this._raf = t => this.loop(t); requestAnimationFrame(this._raf);
   }
   lam(c, o = {}) { return new THREE.MeshLambertMaterial({ color: c, ...o }); }
   box(w, h, d, c, x, y, z, parent = this.scene, o = {}) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.lam(c, o)); m.position.set(x, y, z); parent.add(m); return m; }
@@ -79,7 +80,7 @@ export class WestFront {
     for (const z of [-.62, .72, 2.06]) { const c = this.ball(1.05, 0x37201d, 0, .13, z, this.seatTable); c.scale.set(1, .24, 1); }
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.renderer.setPixelRatio(min(devicePixelRatio || 1, 2)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
+    const w = innerWidth, h = innerHeight; this.w = w; this.h = h; this.renderer.setPixelRatio(min(devicePixelRatio || 1, w<h ? 1.25 : 1.5)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
     if (this.mode !== 'lobby' && this.mode !== 'seat') this.snapCam();
   }
   show() { this.canvas.style.display = 'block'; }
@@ -126,14 +127,15 @@ export class WestFront {
     }
     seats.forEach((s, i) => {
       let a = this.actors.get(s.id), slot = this.slotFor(i, n);
-      if (a && opts.choosing && s.id===opts.you && a.look!==s.look) {
+      const replacing = a && !a.leaving && a.look !== s.look;
+      if (replacing && s.id===opts.you) {
         if(this.swap)this.kill(this.swap.old);
         this.swap={old:a,start:now,dir:this.swapDirection||1};
         this.actors.delete(s.id); a=null;
       }
       if (a && (a.leaving || a.look !== (((s.look | 0) % 8 + 8) % 8) || a.name !== s.name)) { this.kill(a); this.actors.delete(s.id); a = null; }
       if (!a) {
-        const direct = !!opts.instantAll || !!opts.choosing && s.id === opts.you || (opts.initial && s.id !== opts.you);
+        const direct = replacing || !!opts.instantAll || !!opts.choosing && s.id === opts.you || (opts.initial && s.id !== opts.you);
         a = this.player(s.look, direct ? slot.x : DOOR.x, direct ? slot.z : DOOR.z); a.scale = slot.scale; a.id = s.id; a.name = s.name; a.look = ((s.look | 0) % 8 + 8) % 8; a.slotFront = slot.front;
         if (direct || opts.quiet) { a.mode = 'idle'; a.qx = slot.x; a.qz = slot.z; a.quiet = true; } else { a.mode = 'enter'; a.qx = slot.x; a.qz = slot.z; a.needGreet = true; added.push({ id: s.id, name: s.name, look: a.look }); }
         this.actors.set(s.id, a);
@@ -163,7 +165,7 @@ export class WestFront {
   }
   cameraLobby(k = 1) {
     const h = this.h, w = this.w, top = this.safe.top || 0, bottomY = h - (this.safe.bottom || 0), center = (top + bottomY) / 2, dy = h / 2 - center;
-    const count = this.actors.size, portrait = w < h && w < 600; const z = portrait ? (count <= 3 ? 17 : count >= 8 ? 28 : 25.5) : h < 500 ? 11.0 : count >= 7 ? 11.25 : count >= 5 ? 11.05 : 10.8, camY = portrait ? 4.7 : 2.18, fov = 31, ppu = h / (2 * z * Math.tan(fov * PI / 360));
+    const count = this.actors.size, portrait = w < h && w < 600; const goalZ = portrait ? ([...this.actors.values()].some(a=>a.leaving) ? 44 : count <= 3 ? 17 : count >= 8 ? 28 : 25.5) : h < 500 ? 11.0 : count >= 7 ? 11.25 : count >= 5 ? 11.05 : 10.8, z = this.lobbyZ = (this.lobbyZ ?? goalZ) + (goalZ - (this.lobbyZ ?? goalZ))*.14, camY = portrait ? 4.7 : 2.18, fov = 31, ppu = h / (2 * z * Math.tan(fov * PI / 360));
     const targetY = 1.2 - dy / ppu; const pos = { x: 0, y: camY, z }, look = { x: 0, y: targetY, z: 0 };
     if (k >= 1) { this.camera.position.set(pos.x, pos.y, pos.z); this._look.set(look.x, look.y, look.z); } else { this.camera.position.lerp(new THREE.Vector3(pos.x, pos.y, pos.z), k); this._look.lerp(new THREE.Vector3(look.x, look.y, look.z), k); }
     this.camera.fov = fov; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.camera.lookAt(this._look);
@@ -180,7 +182,7 @@ export class WestFront {
     let y = 0;
     if (a.mode === 'enter' || a.mode === 'walk' || a.mode === 'leave' || a.mode === 'seat' || a.mode === 'exit') {
       const r = this.poseWalk(a, pose, t, dt);
-      if (r === false) { this.kill(a); this.actors.delete(a.id); return null; }
+      if (r === false) { this.kill(a); if(this.actors.get(a.id)===a)this.actors.delete(a.id); return null; }
       if (r && r.bounce) y += min(.032, r.bounce);
       if (a.mode === 'seat') { const k = Math.min(1, dt * 8); a.rot += wrap(Math.atan2(-a.x, .72 - a.z) - a.rot) * k; pose.headPitch -= .035; pose.armL.z -= .08; pose.armR.z += .08; }
     } else {
@@ -212,7 +214,7 @@ export class WestFront {
   }
   updateActorVisual(a, y, pose) { a.fig.group.position.set(a.x, y, a.z); a.fig.group.rotation.set(0, a.rot, 0); a.fig.group.scale.setScalar(a.scale || .88); setPose(a.fig, pose); a.poseOpen = pose.open; a.y = y; }
   loop(now) {
-    requestAnimationFrame(this._raf); const dt = Math.min(.05, Math.max(.001, (now - this.last) / 1000 || .016)); this.last = now; this.time += dt; const t = this.time; if (this.canvas.style.display === 'none') return;
+    requestAnimationFrame(this._raf); const dt = Math.min(.05, Math.max(.001, (now - this.last) / 1000 || .016)); this.last = now; this.time += dt; const t = this.time; if (document.hidden || this.canvas.style.display === 'none') return;
     if (this.mode === 'pick') {
       if (this.h !== innerHeight || this.w !== innerWidth) { this.resize(); } this.snapCam();
       for (let i = this.leftPick.length - 1; i >= 0; i--) { const a = this.leftPick[i]; const pose = this.blankPose(t, a.look); const y = this.posePickActor(a, dt, t, pose); if (y == null) { this.kill(a); this.leftPick.splice(i, 1); } else this.updateActorVisual(a, y, pose); }

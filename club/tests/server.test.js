@@ -93,8 +93,17 @@ test('房主权限、唯一人物、设置底注与加电脑；进行中不能�
     st = await a.request({ type: 'addBot', style: 'aggressive' }, m => m.type === 'state' && m.seats.length === 3)
     const bot = st.seats.find(s => s.bot); assert.ok(bot); assert.equal(bot.style, 'aggressive'); assert.equal(bot.chips, 2000); assert.equal(st.seats.length, 3)
     assert.ok(st.seats.every(s => typeof s.revealed === 'boolean'), '所有座位（含大厅/电脑/等待者）都带 revealed 布尔值')
+    const kick = { type: 'removeBot', seat: bot.id }
+    assert.equal((await b.request(kick, m => m.type === 'error')).code, 'HOST_ONLY')
+    assert.equal((await a.request({ type: 'look', look: 1 }, m => m.type === 'error')).code, 'LOOK_TAKEN')
+    const swapped = await b.request({ type: 'look', look: bot.look },
+      m => m.type === 'state' && m.seats.some(s => s.id === b.id && s.look === bot.look))
+    assert.equal(swapped.seats.find(s => s.bot).look, 1)
+    assert.equal(new Set(swapped.seats.map(s => s.look)).size, 3)
     st = await a.request({ type: 'start' }, m => m.type === 'state' && m.phase === 'play' && m.game === 'dice')
     assert.equal(st.game, 'dice'); assert.equal(st.ante, 100); assert.ok(st.seats.every(s => s.chips === 2000), '大话骰底注只在结算时转移，不预扣筹码')
+    assert.equal((await a.request(kick, m => m.type === 'error')).code, 'NOT_LOBBY')
+    assert.ok(!h.club.rooms.get(a.room).seats[bot.id].expired)
     assert.equal(st.bid, null); assert.equal(st.turn, st.seats.find(s => s.chips === 2000).id >= 0 ? st.turn : st.turn)
     err = await a.request({ type: 'set', game: 'holdem' }, m => m.type === 'error'); assert.equal(err.code, 'HAND_ACTIVE')
     assert.equal(h.club.rooms.get(a.room).game, 'dice')

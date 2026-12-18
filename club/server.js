@@ -358,10 +358,12 @@ class Room {
     if (!s || s.ws !== ws || this.seats[s.id] !== s) return
     if (m.type === 'action') return this.clientAction(s, m, now)
     if (m.type === 'look') {
-      if (this.phase === 'play' || this.matchOver) return
+      if (this.phase !== 'lobby') return
       if (!Number.isInteger(m.look) || m.look < 0 || m.look > 7) return this.sendError(s, 'BAD_LOOK', '角色编号不合法')
-      if (this.roster().some(x => x.id !== s.id && x.look === m.look)) return this.sendError(s, 'LOOK_TAKEN', '这个角色已经被选了，换一个吧')
+      const owner = this.roster().find(x => x.id !== s.id && x.look === m.look)
+      if (owner && !owner.bot) return this.sendError(s, 'LOOK_TAKEN', '这个角色已经被选了，换一个吧')
       if (s.look === m.look) return
+      if (owner) owner.look = s.look
       s.look = m.look; this.step++; this.afterRosterChange(now, [{ type: 'look', seat: s.id, look: m.look }])
       return
     }
@@ -439,7 +441,7 @@ class Room {
     const targetId = Number.isInteger(m.seat) ? m.seat : (Number.isInteger(m.id) ? m.id : Number(m.bot))
     const bot = this.seats[targetId]
     if (!bot || !bot.bot) return this.sendError(s, 'NOT_BOT', '这个座位不是电脑')
-    if (this.phase === 'play') { bot.expired = true; this.sendStateTo(s, []); return }
+    if (this.phase !== 'lobby') return this.sendError(s, 'NOT_LOBBY', '只能在开局前请走电脑')
     this.removeRosterSeat(targetId)
     this.step++
     this.afterRosterChange(now, [])

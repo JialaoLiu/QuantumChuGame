@@ -1,8 +1,8 @@
 // 掀盖俱乐部 · 界面与联网。所有画面状态以服务器发来的 state 为准，动作只负责演出。
 import * as THREE from '../vendor/three.module.min.js';
-import { ClubScene, TABLE_Y } from './west-scene.js';
+import { ClubScene, TABLE_Y } from './west-scene.js?v=1218b';
 import { LOOKS } from './people.js';
-import { WestFront } from './west-front.js';
+import { WestFront } from './west-front.js?v=1218b';
 import { mockScenario, makeLobby, legalBidsLocal, validateBidLocal, PREVIEW_NAMES } from './mock.js';
 import { RULES } from './rules-text.js';
 
@@ -72,7 +72,7 @@ class ClubApp {
   cacheEls() { for (const id of ['scene', 'hud', 'seatLabels', 'bubbleLayer', 'turnPill', 'turnName', 'turnNum', 'gameChip', 'roomChip', 'centerFx', 'handRack', 'raisePanel', 'diceDock', 'actionDock', 'rulesPanel', 'chatPanel', 'btnRules', 'btnChat', 'btnSound', 'btnSfx', 'btnBill', 'btnLeave', 'betLabels']) this[id] = document.getElementById(id); this.toastEl = document.getElementById('toast'); this.sceneEl = this.scene; this.screenPick = document.getElementById('screen-pick'); this.screenLobby = document.getElementById('screen-lobby'); this.screenResult = document.getElementById('screen-result'); }
   initScene() {
     try {
-      this.scene = new ClubScene(this.sceneEl, { onFx: (t, d) => this.onFx(t, d) });
+      this.scene = new ClubScene(this.sceneEl, { active: () => !this.introPending && (this.screen==='table' || this.screen==='result' && this.screenResult.classList.contains('farewell')), onFx: (t, d) => this.onFx(t, d) });
       this.scene.onFrame = (dt, t) => this.frame(dt, t);
       this.scene.resize(window.innerWidth, window.innerHeight);
       this.scene.start();
@@ -94,10 +94,30 @@ class ClubApp {
   bind() {
     window.addEventListener('resize', () => { if (this.scene) this.scene.resize(window.innerWidth, window.innerHeight); if (this.front) this.front.resize(); if (this.screen === 'lobby') this.setLobbySafeArea(); });
     document.addEventListener('visibilitychange', () => { if (!this.scene) return; if (document.hidden) this.scene.stop(); else { this.scene.start(); } });
-    window.addEventListener('keydown', e => { if (this.screen==='pick' && !(e.target&&e.target.matches&&e.target.matches('input,textarea'))) { if(e.key==='ArrowLeft'){e.preventDefault();this.changeLook(-1)} else if(e.key==='ArrowRight'){e.preventDefault();this.changeLook(1)} } });
+    const canChoose = () => this.state?.phase === 'lobby' && (this.choosing || this.screen === 'lobby');
+    window.addEventListener('keydown', e => {
+      if (!canChoose() || e.target.closest?.('input,textarea') || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (!e.repeat) this.changeLook(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+    });
     document.addEventListener('click', e => this.retryAudioOnButton(e), true);
     this.app.addEventListener('click', e => this.onClick(e));
-    let swipeX=null,swipeY=null; this.screenPick.addEventListener('touchstart',e=>{if(this.screen==='pick'&&e.touches.length===1&&!(e.target.closest&&e.target.closest('input,button'))){swipeX=e.touches[0].clientX;swipeY=e.touches[0].clientY}else{swipeX=null}},{passive:true}); this.screenPick.addEventListener('touchend',e=>{if(swipeX==null||this.screen!=='pick')return;const t=e.changedTouches[0],dx=t.clientX-swipeX,dy=t.clientY-swipeY;if(Math.abs(dx)>38&&Math.abs(dx)>Math.abs(dy)*1.2)this.changeLook(dx<0?1:-1);swipeX=null},{passive:true});
+    let drag;
+    this.app.addEventListener('pointerdown', e => {
+      drag = null;
+      if (!canChoose() || !e.isPrimary || e.button || e.target.closest('button,input,.lobby-deck,.lobby-bar')) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.app.setPointerCapture(e.pointerId);
+    });
+    this.app.addEventListener('pointercancel', () => { drag = null; });
+    this.app.addEventListener('pointerup', e => {
+      if (!drag || drag.id !== e.pointerId || !canChoose()) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag = null;
+      if (Math.abs(dx) > 38 && Math.abs(dx) > 1.2 * Math.abs(dy)) this.changeLook(dx < 0 ? 1 : -1);
+    });
     this.app.addEventListener('input', e => this.onInput(e));
     this.app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.matches('input')) { const act = e.target.dataset.enter; if (act === 'join') this.doJoin(); else if (act === 'chat') this.sendChat(e.target.value); } });
   }
@@ -116,7 +136,11 @@ class ClubApp {
   frame(dt, t) {
     const now = performance.now();
     if (now >= this.lastHudTick) { this.lastHudTick = now + 90; this.updateClock(); if (this.bubbles.length) { let changed = false; const before = this.bubbles.length; this.bubbles = this.bubbles.filter(b => b.until > now); if (this.bubbles.length !== before) { changed = true; const map = new Map([...this.bubbleNodes].filter(([b]) => this.bubbles.includes(b))); this.bubbleLayer.innerHTML = ''; this.bubbleNodes = new Map(); for (const b of this.bubbles) { const el = document.createElement('div'); el.className = 'bubble ' + b.cls; el.textContent = b.text; this.bubbleLayer.appendChild(el); this.bubbleNodes.set(b, el); } } } }
-    this.layoutDom();
+    if (this.screen === 'table' && (this.lastLayoutState !== this.state || now >= this.nextLayout)) {
+      this.lastLayoutState = this.state;
+      this.nextLayout = now + 80;
+      this.layoutDom();
+    }
     if (this.screen === 'lobby' && this.front) this.layoutLobbyLabels();
   }
   // ———————— 名牌排布：用投影矩形做避障，保证贴近本人又不挡脸和牌桌中央 ————————
@@ -159,7 +183,7 @@ class ClubApp {
       if(bank){cand.push({kind:'bankL',x:Math.round(bank.x-o.w-12),y:Math.round(bank.y-o.h*.25),cost:2});cand.push({kind:'bankR',x:Math.round(bank.x+12),y:Math.round(bank.y-o.h*.25),cost:2});}
       o.cand=cand.filter(k=>k.x>=5&&k.y>=42&&k.x+o.w<=W-5&&k.y+o.h<=H-5).map(k=>({...k,w:o.w,h:o.h}));return o});
     const placed=[];let best=null;const fits=k=>!rects.some(r=>this.rectOverlap(k,r,3))&&!placed.some(p=>this.rectOverlap(k,p,4));
-    const assign=(i,list,score)=>{if(best&&score>=best.score)return;if(i>=opp.length){best={score,list:list.slice()};return}const o=opp[i];for(const k of o.cand.filter(fits).sort((a,b)=>a.cost-b.cost)){if(best&&score+k.cost>=best.score)break;list.push(k);placed.push(k);assign(i+1,list,score+k.cost);placed.pop();list.pop()}};assign(0,[],0);
+    let budget=800;const assign=(i,list,score)=>{if(--budget<0)return;if(best&&score>=best.score)return;if(i>=opp.length){best={score,list:list.slice()};return}const o=opp[i];for(const k of o.cand.filter(fits).sort((a,b)=>a.cost-b.cost)){if(best&&score+k.cost>=best.score)break;list.push(k);placed.push(k);assign(i+1,list,score+k.cost);placed.pop();list.pop()}};assign(0,[],0);
     if(best)for(let i=0;i<opp.length;i++){const o=opp[i],k=best.list[i];if(k)fixed[o.id]={x:k.x,y:k.y,w:k.w,h:k.h}}else{for(const o of opp){const k=o.cand[0];if(k)fixed[o.id]={x:k.x,y:k.y,w:k.w,h:k.h}}}
     this.lastLabelSolved=!!best;return fixed;
   }
@@ -243,9 +267,9 @@ class ClubApp {
       if (this.bubbleNodes && this.bubbleNodes.size) for (const [b, el] of this.bubbleNodes) { const p = this.labelEls.get(b.seatId); const pp = sc.projectSeat(b.seatId); if (!pp) continue; const h = p ? p.offsetHeight : 26; el.style.transform = 'translate(' + pp.x.toFixed(1) + 'px,' + (pp.y - 3 - h).toFixed(1) + 'px) translate(-50%,-100%)'; const age = performance.now() - b.born; el.style.marginTop = (-.25 * Math.max(0, 1 - age / 260)).toFixed(2) + 'rem'; }
     }
   }  // ———————— 选人物 / 进门页 ————————
-  changeLook(dir){let n=((this.uiLook+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;const taken=(this.state?.seats||[]).filter(s=>s.id!==this.state.you).map(s=>s.look);for(let tries=0;tries<LOOKS.length&&taken.includes(n);tries++)n=((n+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;if(n===this.uiLook||taken.includes(n))return this.toast('八位角色都到齐啦');this.uiLook=n;localStorage.setItem('clubLook',String(n));if(this.state&&this.ws&&this.ws.readyState===1){if(this.front)this.front.swapDirection=dir;this.send({type:'look',look:n});}this.updatePick(dir);if(this.front&&!this.state)this.front.setPick(n,dir);}
+  changeLook(dir){if(this.state?.phase!=='lobby')return;let n=((this.uiLook+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;const taken=(this.state?.seats||[]).filter(s=>!s.bot&&s.id!==this.state.you).map(s=>s.look);for(let tries=0;tries<LOOKS.length&&taken.includes(n);tries++)n=((n+dir)%LOOKS.length+LOOKS.length)%LOOKS.length;if(n===this.uiLook||taken.includes(n))return this.toast('八位角色都到齐啦');this.uiLook=n;localStorage.setItem('clubLook',String(n));if(this.state&&this.ws&&this.ws.readyState===1){if(this.front)this.front.swapDirection=dir;this.send({type:'look',look:n});}if(this.choosing)this.updatePick(dir);}
   buildPick(){this.screenPick.innerHTML='<div class="solo-top"><div class="brand-stamp solo-stamp"><span>掀盖</span></div><strong>掀盖俱乐部 <small>西式大厅</small></strong><div class="solo-join"><input id="inName" maxlength="12" placeholder="你的外号" aria-label="名字" autocomplete="off" value="'+String(this.myName).replace(/"/g,'&quot;')+'"><input id="inRoom" inputmode="numeric" maxlength="6" placeholder="六位房号（新开桌留空）" aria-label="房号" autocomplete="off"></div></div><button class="solo-arrow prev" data-look-step="-1" aria-label="上一位">‹</button><button class="solo-arrow next" data-look-step="1" aria-label="下一位">›</button><section class="solo-info"><span class="solo-count" id="soloCount"></span><h1 id="soloName"></h1><div class="solo-tag" id="soloTag"></div><p id="soloBlurb"></p><div class="solo-move"><i>招牌动作</i><b id="soloMove"></b></div></section><button class="solo-choose" id="btnCreate">就他了</button><button id="btnJoin" hidden></button><div id="joinStatus" hidden><span class="dot wait"></span><span id="joinStatusText"></span></div><div class="solo-dots" id="soloDots">'+LOOKS.map((_,i)=>'<i data-dot="'+i+'"></i>').join('')+'</div>';this.updatePick(0,true);const room=new URLSearchParams(location.search).get('room');if(room){const r=document.getElementById('inRoom');if(r)r.value=room.replace(/\D/g,'').slice(0,6)}}
-  updatePick(dir=0){const l=LOOKS[this.uiLook];const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};set('soloName',l.name);set('soloTag',l.tag||'');set('soloBlurb',l.blurb||'');set('soloMove',l.move||'');set('soloCount','第 '+(this.uiLook+1)+' / '+LOOKS.length+' 位');const taken=this.choosing&&this.state?(this.state.seats||[]).find(x=>x.id!==this.state.you&&x.look===this.uiLook):null;const choose=document.getElementById('btnCreate');if(choose){choose.disabled=!!taken;choose.textContent=!this.choosing?'进入大厅':taken?('已被'+(taken.bot?'电脑':taken.name)+'选了'):'就他了'}const solo=document.getElementById('screen-pick');if(solo)solo.classList.toggle('taken-look',!!taken);for(const d of $$('#soloDots i'))d.classList.toggle('on',+d.dataset.dot===this.uiLook);if(dir&&this.front&&!this.choosing)this.front.setPick(this.uiLook,dir);}
+  updatePick(dir=0){const l=LOOKS[this.uiLook];const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};set('soloName',l.name);set('soloTag',l.tag||'');set('soloBlurb',l.blurb||'');set('soloMove',l.move||'');set('soloCount','第 '+(this.uiLook+1)+' / '+LOOKS.length+' 位');const taken=this.choosing&&this.state?(this.state.seats||[]).find(x=>!x.bot&&x.id!==this.state.you&&x.look===this.uiLook):null;const choose=document.getElementById('btnCreate');if(choose){choose.disabled=!!taken;choose.textContent=!this.choosing?'进入大厅':taken?('已被'+(taken.bot?'电脑':taken.name)+'选了'):'就他了'}const solo=document.getElementById('screen-pick');if(solo)solo.classList.toggle('taken-look',!!taken);for(const d of $$('#soloDots i'))d.classList.toggle('on',+d.dataset.dot===this.uiLook);if(dir&&this.front&&!this.choosing)this.front.setPick(this.uiLook,dir);}
   pickName() { const v = ($('#inName')?.value || '').trim(); if (!v) { this.toast('先起个称呼，牌桌上好喊你', 'err'); return null; } if (/^电脑/.test(v)) { this.toast('“电脑”是给机器人留的名字', 'err'); return null; } if (v.length > 12) { this.toast('称呼最多十二个字', 'err'); return null; } return v; }
   setJoinBusy(busy, text) { const b1 = $('#btnCreate'), b2 = $('#btnJoin'); if (b1) b1.disabled = busy; if (b2) b2.disabled = busy; const t = $('#joinStatusText'); if (t && text) { t.textContent = text; const d = $('#joinStatus .dot'); if (d) d.className = 'dot ' + (busy ? 'wait' : 'off'); } }
   doCreate() {
@@ -334,7 +358,7 @@ class ClubApp {
     this.state = raw; this.clockOffset = raw.now ? raw.now - Date.now() : 0; if (this.raiseOpen && !raw.previewOpenRaise) this.closeRaise();
     if (opts.events && opts.events.length) { (this.eventLog ||= []).push(...opts.events.map(e => ({ ...e, gotAt: Date.now() }))); }
     if (this.scene) { try { this.scene.setState(raw, { instantClimb: !!opts.instantClimb }); } catch (e) { console.error(e); } }
-    if (this.choosing && raw.phase === 'lobby' && raw.you != null) { const mine = raw.seats.find(s => s.id === raw.you); if (mine) this.uiLook = mine.look; }
+    if (raw.phase === 'lobby' && raw.you != null) { const mine = raw.seats.find(s => s.id === raw.you); if (mine) { this.uiLook = mine.look; localStorage.setItem('clubLook',String(mine.look)); } }
     let screen = opts.screen || (raw.phase === 'lobby' ? (this.choosing ? 'pick' : 'lobby') : raw.phase === 'result' ? 'result' : 'table');
     if (this.screen === 'pick') { this.billPeek = false; }
     if (this.raiseOpen && opts.forceNoRaise) this.closeRaise();
@@ -419,7 +443,23 @@ class ClubApp {
     if (!this.front || !this.screenLobby) return; const bar = this.screenLobby.querySelector('.lobby-bar'), deck = this.screenLobby.querySelector('.lobby-deck'); if (!bar || !deck) return; const br = bar.getBoundingClientRect(), dr = deck.getBoundingClientRect(); const extraTop = innerHeight < 500 ? 27 : 8; this.front.setSafeArea(Math.max(0, Math.round(br.bottom + extraTop)), Math.max(0, Math.round(innerHeight - dr.top + 1)));
   }
   layoutLobbyLabels() {
-    if (!this.front || !this.screenLobby) return; const pos = this.front.projectLobby(); for (const el of this.screenLobby.querySelectorAll('[data-lobby-label]')) { const p = pos[el.dataset.lobbyLabel]; if (!p) { el.style.display = 'none'; continue; } el.style.display = 'inline-flex'; el.style.transform = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px) translate(-50%,-100%)'; el.classList.toggle('greet', !!p.greet); }
+    if (!this.front || !this.screenLobby) return;
+    const pos = this.front.projectLobby();
+    const crowded = innerWidth < 600 && this.state.seats.length >= 4;
+    const labels = [...this.screenLobby.querySelectorAll('[data-lobby-label]')];
+    // Keep touch targets in seat order even while a departing bot pulls the camera back.
+    const slotX = el => this.front.actors.get(+el.dataset.lobbyLabel)?.qx ?? 0;
+    if (crowded) labels.sort((a,b) => slotX(a) - slotX(b));
+    labels.forEach((el,i) => {
+      const p = pos[el.dataset.lobbyLabel];
+      if (!p) { el.style.display = 'none'; return; }
+      el.style.display = 'inline-flex';
+      const column = (i+.5)*innerWidth/labels.length;
+      const x = Math.round(clamp(crowded ? column : p.x, 28, innerWidth-28));
+      const y = Math.round(p.y - (crowded && i%2 ? 57 : 0));
+      el.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-100%)';
+      el.classList.toggle('greet', !crowded && p.greet);
+    });
   }
   addLobbyLog(text, kind = '') { this.lobbyLog.push({ text, kind, at: Date.now() }); if (this.lobbyLog.length > 24) this.lobbyLog.shift(); }
   renderLobby() {
@@ -446,8 +486,17 @@ class ClubApp {
       controls = '<div class="lobby-wait-card"><div class="lw-face">' + (isHost ? '你' : '等') + '</div><div><h2>等房主开局</h2><p>' + esc(host ? host.name : '房主') + ' 正在点兵点将，先在大厅歇歇脚。玩法 <b>' + g.name + '</b>，底注 <b>' + (st.ante || g.ante) + '</b>。</p></div>' + borrowBtn + '</div>';
     }
     const lines = this.lobbyLog.slice(-5); const feedHTML = lines.length ? lines.map(x => '<div class="feed-line ' + x.kind + '">' + esc(x.text) + '</div>').join('') : '<div class="feed-line warm">大厅刚开门，等第一位牌友进门。</div>';
-    const labels = st.seats.map(s => '<div class="lobby-name ' + (s.id === st.you ? 'me' : '') + '" data-lobby-label="' + s.id + '"><span class="ln-badge">' + (s.id === st.host ? '房主' : s.bot ? '电脑' : s.id === st.you ? '你' : '客人') + '</span><b>' + esc(s.name) + '</b><i class="ln-hi">嗨～</i></div>').join('');
-    this.screenLobby.innerHTML = '<div id="lobbyLabels">' + labels + '</div>' +
+    const labels = st.seats.map(s => {
+      if (isHost && s.bot) return '<button class="bot-kick" data-lobby-label="' + s.id +
+        '" data-lobby="removeBot" data-seat="' + s.id + '"><span>' + esc(s.name) + '</span>请走</button>';
+      const badge = s.id === st.host ? '房主' : s.id === st.you ? '你' : s.bot ? '' : '客人';
+      return '<div class="lobby-name ' + (s.id === st.you ? 'me' : '') + '" data-lobby-label="' + s.id +
+        '">' + (badge ? '<span class="ln-badge">' + badge + '</span>' : '') +
+        '<b>' + esc(s.name) + '</b><i class="ln-hi">嗨～</i></div>';
+    }).join('');
+    const picker = '<div class="room-picker"><button data-look-step="-1" aria-label="上一位">‹</button><b>换角色 · ' +
+      esc(LOOKS[this.uiLook].name) + '</b><button data-look-step="1" aria-label="下一位">›</button></div>';
+    this.screenLobby.innerHTML = picker + '<div id="lobbyLabels">' + labels + '</div>' +
       '<header class="lobby-bar"><div class="lb-brand"><span class="lb-stamp">掀盖</span><div><strong>掀盖俱乐部</strong><small>赌场大厅 · 先唠两句，再上桌</small></div></div>' +
       '<div class="lb-facts"><span class="fact room">房号 <b>' + esc(st.room) + '</b></span><span class="fact count">已到 <b>' + n + '</b> / 8</span><span class="fact game">' + g.name + ' · 底注 ' + (st.ante || g.ante) + '</span></div>' +
       '<div class="lb-tools"><button class="tbtn ' + (this.musicOn ? 'on' : 'off') + '" data-lobby="sound">' + (this.musicOn ? '音乐开' : '音乐关') + '</button><button class="tbtn" data-lobby="rules">规则</button><button class="tbtn" data-lobby="copy">请柬</button><button class="tbtn leave" data-lobby="leave">离席</button></div></header>' +
@@ -648,7 +697,7 @@ class ClubApp {
     const t = e.target; if (!t || !t.closest) return;
     const lookEl = t.closest('[data-look]'); if (lookEl) { this.uiLook = +lookEl.dataset.look; localStorage.setItem('clubLook', String(this.uiLook)); this.updatePick(); return; }
     const arrow=t.closest('[data-look-step]'); if(arrow){this.changeLook(+arrow.dataset.lookStep);return;}
-    if (t.closest('#btnCreate')) { if (this.state && this.state.phase === 'lobby' && this.choosing) { const taken=(this.state.seats||[]).some(s=>s.id!==this.state.you&&s.look===this.uiLook); if(taken){this.toast('这个角色已经被选了，换一个吧','err');return;} this.choosing=false; this.pendingChoose=false; this.app.classList.remove('choosing'); this.setScreen('lobby'); this.syncAll(); return; } const rr=($('#inRoom')?.value||'').trim(); if (rr) { this.doJoin(); } else this.doCreate(); return; }
+    if (t.closest('#btnCreate')) { if (this.state && this.state.phase === 'lobby' && this.choosing) { const taken=(this.state.seats||[]).some(s=>!s.bot&&s.id!==this.state.you&&s.look===this.uiLook); if(taken){this.toast('这个角色已经被选了，换一个吧','err');return;} this.choosing=false; this.pendingChoose=false; this.app.classList.remove('choosing'); this.setScreen('lobby'); this.syncAll(); return; } const rr=($('#inRoom')?.value||'').trim(); if (rr) { this.doJoin(); } else this.doCreate(); return; }
     if (t.closest('#btnJoin')) { this.doJoin(); return; }
     // 大厅
     const lb = t.closest('[data-lobby]');
@@ -663,7 +712,7 @@ class ClubApp {
       if (act === 'game') { this.send({ type: 'set', game: lb.dataset.game }); return; }
       if (act === 'ante') { this.send({ type: 'set', ante: +lb.dataset.ante }); return; }
       if (act === 'addBot') { this.send({ type: 'addBot' }); return; }
-      if (act === 'removeBot') { this.send({ type: 'removeBot', seat: +lb.dataset.seat }); return; }
+      if (act === 'removeBot' && this.state?.phase === 'lobby' && this.state.host === this.state.you) { this.send({ type: 'removeBot', seat: +lb.dataset.seat }); return; }
       if (act === 'start') { this.send({ type: 'start' }); return; }
       return;
     }
