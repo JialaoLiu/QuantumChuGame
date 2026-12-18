@@ -1162,7 +1162,7 @@ test('random ledger reconciles each charge, investment, issue, transfer and card
         const k=x.i, count=x.costs.length
         if(x.owner!==owners[k]){
           if(x.owner<0)assert.ok(['sell','monster'].includes(h.scene)||['水怪','沙尘暴'].includes(h.weather))
-          else if(owners[k]>=0)assert.ok(['coup','inherit'].includes(h.scene))
+          else if(owners[k]>=0)assert.equal(h.scene,'coup')
           owners[k]=x.owner
         }
         if(count>depth[k]){assert.equal(count,depth[k]+1);balance-=x.costs.at(-1)}
@@ -1978,9 +1978,9 @@ test('Shanghai dawn grows each title once, free layers are worth zero and growth
   assert.ok(!p.out)
 })
 
-test('Shanghai rent insolvency bypasses sales, transfers titles, cancels debt, and preserves the same rent schedule',async()=>{
-  for(const bank of [false,true]){
-    const g=game('std',3),[p,q]=g.players,lot=g.lot(3),scenes=[]
+test('City insolvency returns lots to the market and pays only liquidation proceeds',async()=>{
+  for(const mode of ['std','dubai','venice'])for(const bank of [false,true]){
+    const g=game(mode,3),[p,q]=g.players,lot=g.lots.find(t=>t.type==='big'&&g.lot(t.i)===t),scenes=[]
     g.final=2;g.round=5
     Object.assign(p,{cash:300,debt:7500,borrowed:7500})
     give(g,p,'coup','slow')
@@ -1990,14 +1990,12 @@ test('Shanghai rent insolvency bypasses sales, transfers titles, cancels debt, a
     await g.charge(p,5301,bank?null:q)
     assert.ok(p.out)
     assert.equal(g.discard.length,2)
-    assert.equal(scenes.includes('sell'),bank)
-    assert.equal(scenes.includes('inherit'),!bank)
-    assert.equal(lot.owner,bank?-1:1)
-    if(!bank){
-      assert.deepEqual(lot.costs,[8000,2000,0])
-      assert.equal(lot.building,'大饭店')
-      assert.deepEqual([p.debt,q.debt,q.cash],[0,0,before+300])
-    }
+    assert.ok(scenes.includes('sell'))
+    assert.ok(!scenes.includes('inherit'))
+    assert.deepEqual([lot.owner,lot.level,lot.building,lot.costs],[-1,0,null,[]])
+    assert.equal(g.rent(lot),0)
+    assert.deepEqual([q.debt,q.cash],[0,before+(bank?0:5300)])
+    if(!bank)assert.equal(p.debt,0)
     assert.equal(g.mult,1)
     g.round++
     assert.equal(g.mult,1)
@@ -2044,7 +2042,7 @@ test('Shanghai showdown pays bank, interest, cash tiles and gifts at fixed price
   checkCards(g)
 })
 
-test('Fast showdown grows free hotels, transfers insolvent titles and keeps the same pace for the final pair',async()=>{
+test('Fast showdown grows free hotels, releases insolvent titles and keeps the same pace for the final pair',async()=>{
   const g=game('fast',3),[p,q]=g.players
   const land=g.lots.find(t=>t.type==='prop'),rail=g.lots.find(t=>t.type==='rail')
   for(const t of [land,rail])Object.assign(t,{owner:p.i,costs:[t.price]})
@@ -2062,8 +2060,10 @@ test('Fast showdown grows free hotels, transfers insolvent titles and keeps the 
   q.cash=200000
   await g.charge(p,p.cash+g.recovery(p)+1,q,land.i)
   assert.ok(p.out)
-  assert.equal(land.owner,q.i)
-  assert.equal(land.level,4)
+  assert.equal(land.owner,-1)
+  assert.equal(rail.owner,-1)
+  assert.equal(land.level,0)
+  assert.deepEqual(land.costs,[])
   assert.equal(g.mult,4.75)
   g.round++
   assert.equal(g.mult,5)

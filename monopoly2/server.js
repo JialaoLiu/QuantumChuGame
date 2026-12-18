@@ -288,7 +288,7 @@ function state(room, ws) {
   const phase=event.phase
   if(room.lastView?.id!==phase?.id){
     const before=[]
-    if(room.lastView?.match===event.matchId && ['sell','build','demolish','monster','coup','growth','inherit'].includes(phase?.scene)){
+    if(room.lastView?.match===event.matchId && ['sell','build','demolish','monster','coup','growth'].includes(phase?.scene)){
       room.lastView.lots.forEach((prior,i)=>{
         if(prior.some((x,j)=>x!==event.lots[i][j]))before.push([i,prior])
       })

@@ -739,8 +739,7 @@ export class Game {
       }
     }
     const startingCash = p.cash
-    const inherit = this.duel && to && n>p.cash && p.cash+this.recovery(p)<n
-    const sales = !inherit && n>p.cash ? await this.salePlan(p,n-p.cash,lot) : []
+    const sales = n>p.cash ? await this.salePlan(p,n-p.cash,lot) : []
     if (sales.length) {
       const reason = to ? (bill.place || this.lot(lot).name) + ' · 应付' + to.name + '租金 ' : '应付银行 '
       await this.show('result', p.name + ' 现金不足，开始变卖', 2450, {
@@ -799,16 +798,7 @@ export class Game {
       await this.show('result',to.name+' 用租金还贷 '+cash(repayment)+' · 待还 '+cash(to.debt),1100,{repayment})
     }
     if (paid >= n) return
-    if (inherit) {
-      const titles=this.mine(p)
-      for(const t of titles)t.owner=to.i
-      this.trackLandmarks()
-      p.debt=0
-      if(titles.length)await this.show('result',p.name+' 的地归 '+to.name,2150,{
-        scene:'inherit', roots:titles.map(t=>t.i), source:p.i, target:to.i,
-        note:titles.length+' 处地产连楼过户'+(this.std?' · 贷款不转移':''),
-      })
-    }
+    if (this.duel && to) p.debt=0
     await this.eliminate(p)
   }
   async eliminate(p) {

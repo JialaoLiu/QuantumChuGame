@@ -3153,7 +3153,7 @@ body.cinema #btns:empty {min-height:0}
           say(h.text,'点亮起的头像', '',detail[h.portraits])
         }
         else if(h.swap && mine)say('',h.price?'选一张换掉，确认后付 '+money(h.price):'选一张换掉，或不要新牌')
-        else if(h.scene==='growth'||h.scene==='inherit')say('',h.text,'',h.note||'')
+        else if(h.scene==='growth')say('',h.text,'',h.note||'')
         else if (h.title)
           say(
             ask || h.kind === 'auto' ? who : '',
@@ -3316,7 +3316,7 @@ body.cinema #btns:empty {min-height:0}
         if(h.rolls) drawLineup(h)
         else clearLineup()
         look()
-        if(h.scene==='growth'||h.scene==='inherit'){tip(-1);cityWave(h,prev)}
+        if(h.scene==='growth'){tip(-1);cityWave(h,prev)}
         else if(h.scene){tip(-1);playScene(h,prev)}
         else animatePhase(h, pl[turn])
       }
