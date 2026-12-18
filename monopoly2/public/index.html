@@ -506,7 +506,7 @@ body.cinema #btns:empty {min-height:0}
     </div>
     <div id="growClock" hidden></div><aside id="shoe" hidden>
       <button id="pilot" type="button" aria-pressed="false" hidden>托管</button>
-      <button id="evolvedPilot" type="button" aria-pressed="false" hidden>新托管（试用）</button>
+      <button id="evolvedPilot" type="button" aria-pressed="false" hidden>超级托管</button>
       <button id="deckKey" aria-expanded="false" aria-label="查看弃牌堆"><i class="pokerBack"></i><b></b></button>
       <div id="discardList" hidden></div>
     </aside>
@@ -1678,6 +1678,7 @@ body.cinema #btns:empty {min-height:0}
             score.className='landScore'
             c.append(score)
           }
+          addTrustBadge(c,p.look)
           c.querySelector('.n').textContent = p.name
           c.onclick = (e) => {
             e.stopPropagation()
@@ -1819,6 +1820,10 @@ body.cinema #btns:empty {min-height:0}
           const k = (p.tok = S('g', { class: 'tok' }, g))
           p.shade = S('ellipse', { rx: 22, ry: 9, cy: 2, fill: '#060915', opacity: 0.68 }, k)
           S('ellipse', { class: 'foot', rx: 19, ry: 7, fill: p.c, stroke: '#080c18', 'stroke-width': 2 }, k)
+          const aura=S('g',{class:'pilotAura','pointer-events':'none'},k)
+          S('ellipse',{rx:28,ry:10,fill:'#ffbf33',opacity:.45,stroke:'#fff0a1','stroke-width':3},aura)
+          S('path',{d:'M0 6Q-36 3 -35 -35L-26 -25L-29 -63L-15 -48L-9 -74L0 -61L11 -78L16 -49L30 -60L26 -26L36 -37Q36 3 0 6Z',fill:'#ffac19','fill-opacity':.52,stroke:'#ffe680','stroke-width':2},aura)
+          S('path',{d:'M-19 0Q-29 -9 -30 -26M24 -8L30 -36M-29 -47L-33 -60M27 -52L33 -68M-22 -68L-23 -75',stroke:'#fff9ba','stroke-width':3,'stroke-linecap':'round',fill:'none'},aura)
           p.actor = S('g', {class:'boardActor'}, k)
           p.actor.innerHTML = figure(p.look)
           p.rig = addRig(p.actor, p.i)
@@ -2841,13 +2846,13 @@ body.cinema #btns:empty {min-height:0}
       }
       $('pilot').onclick=()=>{
         if(viewing || !snapshot || !roster[my]) return
-        if(developerState.enabled && roster[my].evolved)
+        if(superEnabled() && roster[my].evolved)
           send({type:'pilotMode',mode:'original',matchId:snapshot.matchId})
         else
           send({type:'pilot',enabled:!roster[my].pilot,matchId:snapshot.matchId})
       }
       $('evolvedPilot').onclick=()=>{
-        if(!developerState.enabled || viewing || !snapshot || !roster[my]) return
+        if(!superEnabled() || viewing || !snapshot || !roster[my]) return
         send({type:'pilotMode',mode:roster[my].evolved?'off':'evolved',matchId:snapshot.matchId})
       }
       function refreshHud() {
@@ -2855,10 +2860,10 @@ body.cinema #btns:empty {min-height:0}
           evolvedActive=active&&!!roster[my]?.evolved, me=pl[my],
           showPilot=shouldShowPilot({developer:developerState.enabled,activePilot:active,viewing,hasPlayer:!!me,out:!!me?.out,ended:snapshot.phase.kind==='end'})
         pilot.hidden=!showPilot
-        pilot.textContent=active?(developerState.enabled&&evolvedActive?'切回原托管':'取消托管'):'托管'
+        pilot.textContent=active?(superEnabled()&&evolvedActive?'切回原托管':'取消托管'):'托管'
         pilot.setAttribute('aria-pressed',String(active&&!evolvedActive))
-        evolvedButton.hidden=!showPilot || !developerState.enabled
-        evolvedButton.textContent=evolvedActive?'取消新托管':'新托管（试用）'
+        evolvedButton.hidden=!showPilot || !superEnabled()
+        evolvedButton.textContent=evolvedActive?'取消超级托管':'超级托管'
         evolvedButton.setAttribute('aria-pressed',String(evolvedActive))
         rankCards()
         pl.forEach((p) => {

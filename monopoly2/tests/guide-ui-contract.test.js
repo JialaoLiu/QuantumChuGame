@@ -219,7 +219,7 @@ test('the page wires default-hidden pilot and inline title hint to the pure help
   assert.match(indexSource, /<b id="devTitle" role="button" tabindex="0">玩法图解<\/b><small id="devHint" aria-live="polite" hidden><\/small>/)
   assert.ok(indexSource.includes("showPilot=shouldShowPilot({developer:developerState.enabled,activePilot:active,viewing,hasPlayer:!!me,out:!!me?.out,ended:snapshot.phase.kind==='end'})"))
   assert.ok(indexSource.includes('pilot.hidden=!showPilot'))
-  assert.ok(indexSource.includes('evolvedButton.hidden=!showPilot || !developerState.enabled'))
+  assert.ok(indexSource.includes('evolvedButton.hidden=!showPilot || !superEnabled()'))
   assert.ok(indexSource.includes('developerState=tapDeveloper(developerState,Date.now(),developerStore)'))
   assert.ok(indexSource.includes('devHint.textContent=developerState.hint'))
   assert.ok(indexSource.includes('devHint.hidden=!developerState.hint'))

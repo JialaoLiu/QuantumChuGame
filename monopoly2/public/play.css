@@ -1109,3 +1109,19 @@ body:not(.phone):has(#chatToggle:not([hidden])) #cast:not(.solo){margin-right:66
 #tl .managed.voluntary .seatFace{filter:none}
 body.phone :is(#pilot,#evolvedPilot) {padding:0 9px;min-width:54px;font-size:13px}
 body.lobby #shoe:not([hidden]),body:has(.screen.on) #shoe:not([hidden]){display:none}
+
+#evolvedPilot {background:linear-gradient(#55401c,#302315);color:#ffe395;box-shadow:inset 0 0 0 2px #edbc56}
+#evolvedPilot[aria-pressed=true] {background:linear-gradient(#fff3ac,#ffbd39);color:#422709;box-shadow:inset 0 0 0 2px #fff0ac,0 0 9px #ffc13366}
+#tl .card.managed.superPilot {background:linear-gradient(115deg,#654622,#271f21);box-shadow:inset 0 0 0 2px #ffc54c,0 0 8px #ffc54855;color:#fff6da}
+#tl .card.superPilot.turn {background:linear-gradient(120deg,#fff3a3,#f2b13d);color:#30210d}
+#tl .managed.superPilot .seatFace {filter:drop-shadow(0 0 3px #ffcd51)}
+#tl .superPilot :is(.sleepEyes,.signalOff,.trustBadge svg) {display:none}
+#tl .superPilot .trustBadge {background:#ffd66a;color:#41260a;box-shadow:inset 0 0 0 1px #fff1b8;padding:0 3px;font-size:10px}
+.pilotAura {display:none}
+.tok.superPilot .pilotAura {display:inline}
+.tok.superPilot .boardActor {filter:drop-shadow(0 0 4px #ffe371)}
+.tok.superPilot .tokenTrust rect {fill:#68420c;stroke:#ffe687}
+@media(prefers-reduced-motion:no-preference){
+ .tok.superPilot .pilotAura {animation:goldPulse 1.45s ease-in-out infinite alternate}
+ @keyframes goldPulse {from{opacity:.72;transform:scale(.94,.92)}to{opacity:1;transform:scale(1.03,1)}}
+}

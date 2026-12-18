@@ -1377,7 +1377,14 @@ function addTrustToken(p){
   S('text',{x:8,y:4,'text-anchor':'middle',style:'font:700 12px var(--disp);fill:#e9f7ff'},badge).textContent='托管'
 }
 function updateTrust(p,managed){
-  const c=p.card
+  const c=p.card, gold=managed&&!!roster[p.i]?.evolved
+  p.tok?.classList.toggle('superPilot',gold)
+  if(c.classList.contains('superPilot')!==gold){
+    c.classList.toggle('superPilot',gold)
+    c.querySelector('.trustBadge b').textContent=gold?'超级托管':'托管中'
+    const label=p.tok?.querySelector('.tokenTrust text')
+    if(label)label.textContent=gold?'超级':'托管'
+  }
   p.tok?.classList.toggle('managed',managed)
   if(managed===c.classList.contains('managed') && !(p.out&&c.classList.contains('returned')))return
   const back=!managed&&!p.out&&snapshot.phase.kind!=='end'
@@ -1385,12 +1392,24 @@ function updateTrust(p,managed){
   c.classList.toggle('managed',managed)
   arrangeLabels()
   c.classList.toggle('returned',back)
-  c.querySelector('.trustBadge b').textContent=back?'回来了':'托管中'
+  c.querySelector('.trustBadge b').textContent=back?'回来了':gold?'超级托管':'托管中'
   if(back)c.badgeTimer=setTimeout(()=>c.classList.remove('returned'),1200)
 }
 
 // The draw order never leaves the server. Only discards can be inspected.
+const superKey=DEVELOPER_STORAGE_KEY+'/super'
+let superState=createDeveloperState(developerState.enabled&&store(superKey)==='1')
+const superEnabled=()=>developerState.enabled&&superState.enabled
+function tapMonster(){
+  if(!developerState.enabled||superEnabled()||$('discardList').hidden)return
+  superState=tapDeveloper(superState,Date.now())
+  if(superState.enabled){
+    store(superKey,'1')
+    refreshHud()
+  }
+}
 $('deckKey').onclick=()=>{
+  if(!superEnabled())superState=createDeveloperState()
   const list=$('discardList')
   list.hidden=!list.hidden
   $('deckKey').setAttribute('aria-expanded',String(!list.hidden))
@@ -1417,6 +1436,11 @@ function updateDeck(prev){
       row.textContent=name
       n.textContent=count
       row.append(n)
+      if(name==='怪兽'){
+        row.style.touchAction='manipulation'
+        row.style.userSelect='none'
+        row.onclick=tapMonster
+      }
       row.classList.toggle('empty',!count)
       list.append(row)
     }
