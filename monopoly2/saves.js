@@ -5,7 +5,7 @@ import { bag } from './game.js'
 
 const cards = [...bag].sort().join(',')
 const fields = ['matchId','round','turn','turnOrder','boom','final','baseRent','pairDay','duelRound',
-  'nextEvent','forecast','omenTarget','eliminations','players','lots','pile','discard','shuffles','log']
+  'nextEvent','laserDay','forecast','omenTarget','eliminations','players','lots','pile','discard','shuffles','log']
 const validName = /^[\w-]{1,24}$/
 
 // Only capture settled boundaries. Never serialize timers, sockets or a pending shop.
@@ -23,12 +23,16 @@ export function restoreGame(g,data) {
     !Number.isInteger(data.round) || data.round<1)throw Error('Invalid turn')
   const restored=players.map((p,i)=>{
     if(!Number.isSafeInteger(p.cash)||p.cash<0||!Array.isArray(p.items)||p.items.length>5)throw Error('Invalid balance')
-    return {...g.players[i],...p,i,name:g.players[i].name}
+    const heldSince=g.m.landmarks && Number.isInteger(p.heldSince) && p.heldSince>=1 && p.heldSince<=data.round ? p.heldSince : null
+    return {...g.players[i],...p,i,name:g.players[i].name,heldSince}
   })
   const all=[...data.pile,...(data.discard??[]),...restored.flatMap(p=>p.items)]
   if(all.sort().join(',')!==cards)throw Error('Invalid card inventory')
   const titles=lots.map((t,i)=>{
     const lot={...g.lots[i],...t,i}
+    // Old desert bonus squares had no deeds. Restore their new map definitions.
+    if(g.mode==='dubai' && t.owner===-1 && t.type!==g.lots[i].type &&
+        [107,108,109,110,112,115,122,124,128,129].includes(i)) Object.assign(lot,g.lots[i])
     if(!Number.isInteger(lot.owner)||lot.owner < -1||lot.owner>=players.length||
        !Array.isArray(lot.costs)||lot.costs.length!==(lot.owner<0?0:1+lot.level))throw Error('Invalid property')
     return lot
@@ -37,6 +41,7 @@ export function restoreGame(g,data) {
   g.players=restored
   if(g.duel && !g.pairDay && g.alive.length===2)g.pairDay=g.duel
   g.lots=titles
+  g.trackLandmarks()
   if(!Array.isArray(g.log)||!Array.isArray(g.discard)||!Array.isArray(g.pile))throw Error('Invalid arrays')
   g.treaties=new Map(data.treaties??[])
   if(g.std){
@@ -54,9 +59,9 @@ export function storage(dir) {
     try{unlinkSync(file(id))}catch(e){if(e.code!=='ENOENT')throw e}
   }
   function save(r){
-    if(!r.seats.length||r.game?.phase?.kind==='end')return remove(r.id)
+    if((!r.seats.length && !r.roomName)||r.game?.phase?.kind==='end')return remove(r.id)
     const {id,mode,opening,stdRounds,fastTier,active,chat,autoPaused}=r
-    const data={version:1,id,mode,opening,stdRounds,fastTier,active,chat,autoPaused,
+    const data={version:1,id,mode,roomName:r.roomName,isPrivate:r.isPrivate,opening,stdRounds,fastTier,active,chat,autoPaused,
       owner:r.seats.indexOf(r.owner),paused:!!r.game?.paused,
       seats:r.seats.map(s=>({name:s.name,look:s.look,bot:s.bot,client:s.client,pilot:!!s.pilot,evolved:!!s.evolved,
         expected:!!s.ws||!!s.expected,managed:!!r.game&&s.managed===r.game.matchId})),
@@ -73,10 +78,10 @@ export function storage(dir) {
       try{
         const r=JSON.parse(readFileSync(path,'utf8'))
         if(r.version!==1||name!=='table-'+r.id+'.json'||!Object.hasOwn(MODES,r.mode)||
-           !Array.isArray(r.seats)||!r.seats.length||r.seats.length>8||
+           !Array.isArray(r.seats)||(!r.seats.length&&!r.roomName)||r.seats.length>8||
            r.seats.some(s=>typeof s.name!=='string'||!Number.isInteger(s.look)||s.look<0||s.look>=8)||
            (r.chat&&!Array.isArray(r.chat)))throw Error('Invalid table')
-        if(Date.now()-r.active>86400000){remove(r.id);continue}
+        if(Date.now()-r.active>(r.seats.length?86400000:300000)){remove(r.id);continue}
         accept(r)
       }catch(e){
         console.error('Unreadable table',name,e.message)

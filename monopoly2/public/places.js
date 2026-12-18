@@ -179,17 +179,62 @@ function townHouse(g,t,color,flag){
  if(t.owner>=0)flag(b,-h-11,t.owner)
  return b
 }
-function towerTop(){return {x:64,y:228}}
-function updateBeacon(alert,force=false){
- const slab=$('gSlab'),key=(alert?.day||0)+'/'+(alert?.street||'')
+function towerTop(){return {x:48,y:229}}
+function pearlTower(g,stage){
+ const steel=['#53607c','#89788a','#c38590','#ffdfc6'][stage]
+ const ruby=['#772748','#a3224f','#ce2051','#f01d45'][stage]
+ const trim=['#98617a','#ca8491','#f69690','#fff4c1'][stage]
+ const ink='#141a32'
+ const path=(d,fill)=>S('path',{d,fill},g)
+ const line=(d,stroke,w)=>S('path',{d,stroke,'stroke-width':w,fill:'none'},g)
+ const oval=(x,y,rx,ry,fill)=>S('ellipse',{cx:x,cy:y,rx,ry,fill},g)
+ const ball=(y,r)=>{
+  oval(0,y,r,r,'#421c39')
+  oval(-r*.07,y-r*.12,r*.91,r*.87,ruby)
+  oval(-r*.32,y-r*.52,r*.27,r*.12,trim)
+  path(`M-${r} ${y-2}q${r} 5 ${2*r} 0v4q-${r} 5 -${2*r} 0Z`,ink)
+  line(`M-${r-1} ${y}q${r-1} 5 ${2*r-2} 0`,trim,1.8).setAttribute('stroke-dasharray','2.4 1.8')
+ }
+ path('M-48 224L-4 204 48 224 4 246Z','#19223b')
+ oval(0,225,37,11,'#0d1226')
+ oval(0,222,37,10,'#303e5d')
+ oval(0,220,30,7,ink)
+ line('M0 1V58',steel,2.5)
+ line('M0 12V50',ruby,3.4).setAttribute('stroke-dasharray','5 5')
+ path('M-3 46H3L6 103H-6Z',steel)
+ path('M0 46H3L6 103H1Z','#374366')
+ line('M-4 67H4M-5 74H5M-5 80H5',trim,2)
+ oval(0,56,6.5,7,ruby)
+ oval(-1.5,54,3,1.6,trim)
+ for(const x of [-7,0,7]){
+  line('M'+x+' 92v127',steel,5.5)
+  line('M'+(x+2)+' 92v127','#354267',1.6)
+ }
+ for(const y of [118,130,142,154,166]){
+  oval(0,y,4.6,4.5,'#48233f')
+  oval(-.6,y-.5,4,3.8,ruby)
+  line('M-3 '+y+'h6',trim,1.3)
+ }
+ for(const [x,y] of [[-29,219],[27,217],[4,229]]){
+  const d='M'+x+' '+y+'L0 181'
+  line(d,'#25304c',10)
+  line(d,steel,6.2)
+  oval(x,y,5,2.6,steel)
+ }
+ ball(188,17)
+ ball(98,13.7)
+ oval(0,0,stage===3?5:2.3,stage===3?5:2.3,stage===3?'#fff9cd':ruby)
+}
+function updateBeacon(alert,force=false,stage=snapshot?.pearlStage??(alert?2:0)){
+ const slab=$('gSlab'),key=(alert?.day||0)+'/'+(alert?.street||'')+(M===MODES.std?'/'+stage:'')
  if(!force&&slab.dataset.signal===key)return
  slab.dataset.signal=key
  $('beacon')?.remove()
  const g=S('g',{id:'beacon','pointer-events':'none'},slab)
  if(M===MODES.std){
-  g.setAttribute("transform","translate(64 228)")
-  g.innerHTML='<ellipse cy="125" rx="42" ry="13" fill="#37577b"/><path d="M-26 124L0 76 26 124M-6 122V30M6 122V30" fill="none" stroke="#fff3df" stroke-width="6"/><path d="M0 0V91" stroke="#ed505c" stroke-width="5"/><circle cy="84" r="20" fill="#c9365c" stroke="#ffe1cf" stroke-width="3"/><circle cy="30" r="13" fill="#c9365c" stroke="#ffe1cf" stroke-width="3"/><path d="M-17 79h34M-11 27h22" stroke="#ffbeab" stroke-width="5"/>'
-  if(alert)g.innerHTML+='<circle r="9" fill="#fff"/><circle r="17" fill="#ff172b"><animate attributeName="opacity" values=".1;1;.1" dur=".7s" repeatCount="indefinite"/></circle><circle fill="none" stroke="#ff4352" stroke-width="4"><animate attributeName="r" values="5;43" dur=".8s" repeatCount="indefinite"/></circle>'
+  const top=towerTop()
+  g.setAttribute('transform','translate('+top.x+' '+top.y+')')
+  pearlTower(g,stage)
  }else if(alert?.street){
   for(const t of L.filter(t=>t.name===alert.street)){
    const a=fxGroup(g,'<path d="M-69 -10L0 24 69 -10 0 -44Z" fill="none" stroke="#ffdc72" stroke-width="9"><animate attributeName="opacity" values=".35;1;.35" dur="1.3s" repeatCount="indefinite"/></path>')
@@ -198,10 +243,13 @@ function updateBeacon(alert,force=false){
  }
 }
 function laserView(f,origin,u,top,bottom){
- const w=1-smooth(span(u,.41,.68)),dx=towerTop().x-origin.x,dy=towerTop().y-origin.y
+ const w=1-smooth(span(u,.41,.68)),tip=towerTop()
  if(phone&&!$('chatPanel').hidden)bottom=Math.min(bottom,$('chatPanel').getBoundingClientRect().top-16)
- const k=Math.min(innerWidth/(Math.abs(dx)+145),Math.max(120,bottom-top)/(Math.abs(dy)+180),1.7)
- const wide={x:origin.x+dx/2,y:origin.y+dy/2-20+(innerHeight-bottom-top)/(2*k),w:innerWidth/k,h:innerHeight/k}
+ const left=Math.min(origin.x-80,tip.x-54),right=Math.max(origin.x+80,tip.x+54)
+ const high=Math.min(origin.y-112,tip.y-45),low=Math.max(origin.y+46,tip.y+252)
+ const margin=phone?12:Math.min(210,innerWidth*.18)
+ const k=Math.min((innerWidth-2*margin)/(right-left),Math.max(120,bottom-top)/(low-high),1.7)
+ const wide={x:(left+right)/2,y:(low+high)/2+(innerHeight-bottom-top)/(2*k),w:innerWidth/k,h:innerHeight/k}
  for(const key in f)f[key]=mixAt(f[key],wide[key],w)
 }
 function weatherEffect(g,h,motion,prop){

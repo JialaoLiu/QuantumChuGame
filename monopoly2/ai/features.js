@@ -64,7 +64,6 @@ function incomeAndRent(g, owner) {
     const r = g.rent(t);
     count++; levels += t.level; if (t.level > 0) developed++;
     income += r; if (r > best) best = r;
-    if (g.guarded(t)) guarded++;
   }
   return { income, best, count, levels, developed, guarded };
 }
@@ -88,7 +87,7 @@ export function stateFeatures(g, actor) {
   const worth = g.worth(p);
   const recovery = g.recovery(p);
   const rule = g.m.landmarks;
-  const landmarks = g.landmarkIds(p).length;
+  const landmarks = 0;
   const required = rule?.required ?? 1;
   const days = rule?.days ?? 1;
   const holdFrac = p.heldSince != null ? clamp((g.round - p.heldSince) / days, 0, 1.5) : 0;
@@ -144,7 +143,7 @@ export function stateFeatures(g, actor) {
     const qm = g.mine(q);
     const qw = g.worth(q);
     const qi = incomeAndRent(g, q.i);
-    const qlm = g.landmarkIds(q).length;
+    const qlm = 0;
     cashSum += q.cash; cashMax = Math.max(cashMax, q.cash); worthMax = Math.max(worthMax, qw);
     propSum += qm.length; levelSum += qi.levels;
     threatMax = Math.max(threatMax, qi.best); threatSum += qi.income;
@@ -249,7 +248,7 @@ function fillTarget(v, g, actor, id) {
   v[ActionIndex.target_cash_norm] = norm(q.cash, scale);
   v[ActionIndex.target_property_norm] = normPos(qm.length, 10);
   v[ActionIndex.target_threat_norm] = norm(threat, scale);
-  v[ActionIndex.target_landmark_norm] = normPos(g.landmarkIds(q).length, Math.max(1, rule?.required ?? 1));
+  v[ActionIndex.target_landmark_norm] = normPos(0, Math.max(1, rule?.required ?? 1));
   v[ActionIndex.target_disrupted] = (q.skip || q.slow || q.jailed) ? 1 : 0;
   v[ActionIndex.target_is_self] = id === actor ? 1 : 0;
   v[ActionIndex.target_skip_norm] = normPos(q.skip, 4);

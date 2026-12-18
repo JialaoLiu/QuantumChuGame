@@ -252,6 +252,15 @@ test('quoted rent matches the rent after buying and building', () => {
     }
   }
 })
+function assertWinner(g){
+  if(g.phase.winningSites){
+    const p=g.players[g.phase.winner]
+    assert.ok(g.m.landmarks)
+    assert.ok(g.landmarkIds(p).length>=4 && g.round-p.heldSince>=5)
+    assert.equal(g.phase.winningSites.length,4)
+    assert.deepEqual(g.phase.winners,[p.i])
+  }else assert.deepEqual(g.phase.winners,g.alive.map(p=>p.i))
+}
 test('2 to 8 players finish with surviving winners, legal balances and no bankrupt owner', async () => {
   for (const mode of ['fast', 'std'])
     for (let n = 2; n <= 8; n++) {
@@ -261,7 +270,7 @@ test('2 to 8 players finish with surviving winners, legal balances and no bankru
       g.show = async () => {}
       await g.run()
       assert.equal(g.phase.kind, 'end')
-      assert.deepEqual(g.phase.winners,g.phase.winningSites?[g.phase.order[0]]:g.alive.map(p=>p.i))
+      assertWinner(g)
       assert.ok(g.players.every((p) => Number.isFinite(p.cash) && p.cash >= 0))
       assert.ok(g.lots.every((t) => t.owner < 0 || !g.players[t.owner].out))
       assert.ok(g.phase.winners.length && (g.phase.winners.length>1 ? g.phase.winner===null : !g.players[g.phase.winner].out))
@@ -1175,7 +1184,7 @@ test('random ledger reconciles each charge, investment, issue, transfer and card
       return v
     }
     await g.run()
-    assert.deepEqual(g.phase.winners,g.phase.winningSites?[g.phase.order[0]]:g.alive.map(p=>p.i))
+    assertWinner(g)
   }
 })
 
@@ -2132,63 +2141,63 @@ test('showdown protects exactly half the average, including paid buildings and e
   }
 })
 
-test('shared landmark titles hold for five days, reset on loss and survive recovery',async()=>{
-  const {checkpoint,restoreGame}=await import('../saves.js')
-  const g=game(),p=g.players[0]
-  g.show=async()=>{}
-  g.round=12
-  for(const i of [3,33,46,81]){
-    const t=g.lot(i)
-    Object.assign(t,{owner:0,building:'大饭店',level:3,costs:[t.price,2000,3000,7000]})
+test('a hold starting on day 30 ends all three city games on day 35 without interference',async()=>{
+  for(const mode of ['std','dubai','venice']){
+    const g=game(mode,3)
+    g.round=30
+    g.nextEvent=0
+    for(const id of Object.keys(g.m.landmarks.sites).slice(0,4)){
+      const t=g.lot(+id)
+      Object.assign(t,{owner:1,level:3,costs:[t.price,0,0,0],building:'大饭店'})
+    }
+    g.show=async()=>{}
+    g.roll=async()=>[1,1]
+    g.move=async()=>{}
+    await g.run()
+    assert.equal(g.round,35)
+    assert.equal(g.alive.length,3)
+    assert.equal(g.phase.winner,1)
+    assertWinner(g)
   }
-  g.trackLandmarks()
-  assert.equal(g.snapshot().players[0].landmarkIds.length,4)
-  assert.equal(p.heldSince,12)
-  g.round=16
-  assert.equal(g.winners(),null)
-  await g.demolish(g.lot(4))
-  assert.equal(p.heldSince,null)
-  g.final=13
-  await g.showdownDawn(false)
-  assert.equal(p.heldSince,16)
-  const recovered=game()
-  restoreGame(recovered,checkpoint(g))
-  recovered.round=20
-  assert.equal(recovered.winners(),null)
-  recovered.round=21
-  recovered.io.online=()=>false
-  await recovered.run()
-  assert.equal(recovered.phase.winner,0)
-  assert.deepEqual(recovered.phase.winningSites,['外滩','豫园','中心公园东园','陆家嘴'])
-  assert.ok(!game('fast').snapshot().landmarks)
 })
 
-test('a bot breaks a landmark hold with monster or takeover before pursuing ordinary rent',async()=>{
-  for(const card of ['monster','coup']){
-    const g=game(),[p,q]=g.players
-    g.io.online=()=>false
-    g.io.bot=()=>true
-    g.show=async()=>{}
-    for(const id of [3,33,46,81]){
-      const t=g.lot(id)
-      Object.assign(t,{owner:1,level:3,building:'大饭店',costs:[t.price,2000,3000,7000]})
-    }
-    Object.assign(g.lot(55),{owner:2,level:5,building:'大饭店'})
-    g.trackLandmarks()
-    give(g,p,card,'equal')
-    p.cash=100000;q.cash=200000
-    if(card==='monster')await g.roll(p)
-    else{
-      p.pos=3
-      g.lot(3).building='商业中心'
-      g.rent=()=>1
-      await g.property(p,g.lot(3),1)
-    }
-    assert.equal(q.heldSince,null)
-    assert.equal(g.landmarkIds(q).length,3)
-    assert.equal(g.lot(55).level,5)
-    assert.ok(!p.items.includes(card))
+test('four promoted landmarks win after five consecutive days, including after a restart',async()=>{
+  const {checkpoint,restoreGame}=await import('../saves.js')
+  const g=game('std',4)
+  g.show=async()=>{}
+  g.round=46
+  g.final=43
+  for(const i of [33,46,55,81]){
+    const t=g.lot(i)
+    Object.assign(t,{owner:1,building:'大饭店',level:2,costs:[t.price,2000,3000]})
   }
+  await g.showdownDawn(false)
+  for(const i of [33,46,55,81])assert.equal(g.lot(i).level,3)
+  const saved=checkpoint(g)
+  assert.equal(saved.players[1].heldSince,46)
+  const recovered=game('std',4)
+  restoreGame(recovered,saved)
+  recovered.round=50
+  assert.equal(recovered.winners(),null)
+  recovered.round=51
+  assert.deepEqual(recovered.winners(),[recovered.players[1]])
+  assert.equal(recovered.winningSites.length,4)
+  const legacy=game('std',4)
+  delete saved.players[1].heldSince
+  saved.round=49
+  restoreGame(legacy,saved)
+  assert.equal(legacy.players[1].heldSince,49)
+  legacy.show=async()=>{}
+  await legacy.demolish(legacy.lot(46))
+  assert.equal(legacy.players[1].heldSince,null)
+  legacy.round=50
+  await legacy.showdownDawn(false)
+  assert.equal(legacy.players[1].heldSince,50)
+  await legacy.clearDeed(legacy.lot(55))
+  assert.equal(legacy.players[1].heldSince,null)
+  assert.equal(game('fast').snapshot().landmarks,undefined)
+  for(const p of recovered.players)p.out=p.i!==2
+  assert.deepEqual(recovered.winners(),[recovered.players[2]])
 })
 
 test('a redirected showdown bill uses the actual payer and never caps bank charges',async()=>{
@@ -2203,28 +2212,6 @@ test('a redirected showdown bill uses the actual payer and never caps bank charg
   assert.deepEqual([p.cash,q.cash,r.cash],[60000,70000,30000])
   await g.charge(r,30001,null)
   assert.ok(r.out)
-})
-
-test('selling a qualifying floor cancels a hold immediately and simultaneous holds follow turn order',async()=>{
-  const g=game('std',3),p=g.players[0]
-  const ids=Object.keys(g.m.landmarks.sites).map(Number)
-  g.m={...g.m,landmarks:{...g.m.landmarks,required:3}}
-  g.turnOrder=[1,0,2]
-  for(const [k,i] of ids.entries()){
-    const t=g.lot(i)
-    Object.assign(t,{owner:k<3?0:1,level:3,costs:[t.price,2000,3000,7000],building:'大饭店'})
-  }
-  g.trackLandmarks()
-  g.round+=5
-  assert.equal(g.winners()[0].i,1)
-  g.show=async(k,text,ms,h,d)=>{
-    if(h.scene==='sell')assert.equal(p.heldSince,null)
-    return d?.auto
-  }
-  p.cash=0
-  await g.charge(p,3500,null)
-  assert.equal(g.landmarkIds(p).length,2)
-  assert.equal(p.heldSince,null)
 })
 
 test('pre-roll guides follow the same exits and reverse as actual movement',async()=>{
@@ -2250,12 +2237,13 @@ test('pre-roll guides follow the same exits and reverse as actual movement',asyn
   }
 })
 
-test('city boards share bank payments, opening presets, route previews and landmark rules',async()=>{
+test('city boards share bank payments, opening presets, route previews and elimination rules',async()=>{
   for(const key of ['std','dubai','venice']){
     const g=game(key),p=g.players[0]
     assert.deepEqual([p.cash,g.duelRound,g.cashTile,g.growthEvery],[60000,25,2000,4])
-    assert.equal(Object.keys(g.m.landmarks.sites).length,6)
-    for(const id of Object.keys(g.m.landmarks.sites))assert.equal(g.lot(+id).i,+id)
+    const rule=g.snapshot().landmarks
+    assert.deepEqual([Object.keys(rule.sites).length,rule.required,rule.level,rule.days],[6,4,3,5])
+    for(const id of Object.keys(rule.sites))assert.equal(g.lot(+id).type,'big')
     g.show=async(k,t,ms,h,d)=>d?.auto
     for(const bank of g.lots.filter(t=>t.type==='bank')){
       for(const final of [0,25]){
@@ -2466,22 +2454,13 @@ test('pilot cancellation leaves the pending choice live and ignores stale automa
   assert.equal(await answer,0)
 })
 
-test('pilot values contested landmarks, ignores hidden order and blocks a landmark win',async()=>{
+test('pilot route decisions ignore hidden pile order',async()=>{
   for(const mode of ['std','dubai','venice']){
-    const g=pilotGame(mode),[p,q]=g.players
-    const site=Object.keys(g.m.landmarks.sites).map(Number).find(i=>g.lot(i).price)
-    const t=g.lot(site)
-    const ordinary=g.lots.find(x=>x.type==='prop'&&!g.m.landmarks.sites[x.i])
-    const routes=[ordinary,t].map(x=>({steps:1,key:'to'+x.i,path:[x.i]}))
-    for(let i=0;i<2;i++){
-      assert.equal(await g.choose('',[['',1]],0,{routes},0),routes[1].key)
-      g.pile.reverse()
-    }
-    Object.assign(t,{owner:1,level:3})
-    q.heldSince=1
-    Object.assign(ordinary,{owner:2,level:5})
-    give(g,p,'monster')
-    await g.roll(p)
-    assert.equal(t.owner,-1)
+    const g=pilotGame(mode)
+    const routes=['prop','big'].map(type=>g.lots.find(t=>t.type===type)).map(x=>({steps:1,key:'to'+x.i,path:[x.i]}))
+    const decide=()=>g.choose('',[['',1]],0,{routes},0)
+    const first=await decide()
+    g.pile.reverse()
+    assert.equal(await decide(),first)
   }
 })

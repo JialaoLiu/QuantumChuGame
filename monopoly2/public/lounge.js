@@ -289,7 +289,8 @@ async function nextTrack(immediate=false) {
     source.onended=()=>tracks.delete(song)
     loading=false
     planNext(song,token)
-  }catch{
+  }catch(error){
+    console.warn('music track transition failed',error)
     if(token!==generation)return
     loading=false
     loadSongTimer=setTimeout(()=>nextTrack(immediate),3000)

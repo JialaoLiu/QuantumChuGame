@@ -199,6 +199,53 @@ button.flip:not(:disabled):hover { transform: translateY(-10px); }
 #tableState:not(:empty){font:700 15px/1.45 var(--disp);margin:0 0 16px;overflow-wrap:anywhere}
 #idleChoices:not([hidden]){display:flex;gap:8px;margin:0 0 14px}
 #idleChoices button{background:var(--ink);color:white;border-radius:12px;height:44px;flex:1;font-weight:700}
+#openRooms{order:5;margin:10px 0 0;flex-shrink:0;background:var(--ink);color:var(--moon);box-shadow:none}
+#openRooms span{font:700 15px var(--num);opacity:.8;margin-left:8px}
+#roomList{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));background:#070a14d0}
+#roomList[hidden]{display:none}
+#roomList>section{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:18px;background:var(--moon);color:var(--ink);box-shadow:0 18px 60px #000c;overflow:hidden}
+#roomList header{display:flex;align-items:center;gap:8px;padding:16px 16px 12px 20px}
+#roomList header b{font:700 24px var(--disp);flex:1}
+#roomList header small{font:700 14px var(--disp);opacity:.65;margin-left:8px}
+#roomList header button{height:40px;padding:0 14px;border-radius:10px;box-shadow:inset 0 0 0 2px var(--ink);font:700 15px var(--disp)}
+#roomList header button:disabled{opacity:.4}
+#roomRows{list-style:none;margin:0;padding:0 12px;overflow:auto;flex:1;min-height:90px}
+#roomRows li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:12px;border-radius:12px;margin-bottom:8px;background:#0b10200f}
+#roomRows li.quiet:not(.here){opacity:.62}
+#roomRows li.here{box-shadow:inset 0 0 0 2px var(--ink)}
+#roomRows li.empty{display:block;text-align:center;background:none;font:700 16px var(--disp);opacity:.7;padding:26px 12px}
+#roomRows .name{font:700 19px/1.25 var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roomRows .meta{grid-column:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:700 13px/1.4 var(--disp)}
+#roomRows .tag{padding:1px 8px;border-radius:99px;background:var(--ink);color:var(--moon)}
+#roomRows .tag.lobby{background:#1f8a4c;color:#fff}
+#roomRows .tag.playing{background:#c2410c;color:#fff}
+#roomRows .tag.paused,#roomRows .tag.ended{background:#5b6478;color:#fff}
+#roomRows .go{grid-column:2;grid-row:1 / span 2;height:44px;min-width:76px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--moon);font:700 16px var(--disp)}
+#roomRows .go:disabled{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);opacity:.55}
+#roomList footer{padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px}
+#roomList footer button{height:50px;border-radius:14px;background:var(--ink);color:var(--moon);font:700 18px var(--disp)}
+#roomList footer small{font-size:12px;line-height:1.4;opacity:.7;text-align:center;min-height:17px}
+#roomRows .lock{font-size:.8em;margin-right:6px}
+#createRoom{position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;padding:calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));background:#070a14d0}
+#createRoom[hidden]{display:none}
+#createRoom form{width:min(440px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:18px;background:var(--moon);color:var(--ink);box-shadow:0 18px 60px #000c}
+#createRoom b{font:700 24px var(--disp)}
+#createRoom label{display:block;font:700 15px var(--disp)}
+#createRoomName{display:block;width:100%;height:50px;margin-top:6px;padding:0 14px;border:0;border-radius:12px;background:#fff;color:var(--ink);font:700 18px var(--disp);user-select:text}
+#createRoomName::placeholder{color:#8b91a5;font-weight:400}
+#createRoom fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+#createRoom legend{font:700 15px var(--disp);padding:0;margin-bottom:6px}
+#createRoom fieldset label{position:relative;padding:10px 12px;border-radius:12px;box-shadow:inset 0 0 0 2px #0b102040;cursor:pointer}
+#createRoom fieldset input{position:absolute;opacity:0;pointer-events:none}
+#createRoom fieldset label:has(input:checked){background:var(--ink);color:var(--moon);box-shadow:none}
+#createRoom fieldset label:has(input:focus-visible){outline:3px solid #2563eb;outline-offset:2px}
+#createRoom fieldset span{display:block;font:700 17px var(--disp)}
+#createRoom fieldset small{display:block;font-size:12px;line-height:1.4;opacity:.75;margin-top:2px}
+#createRoomNote{font-size:13px;line-height:1.4;min-height:18px;color:#b42318}
+#createRoom .acts{display:flex;gap:8px}
+#createRoom .acts button{flex:1;height:50px;border-radius:14px;font:700 18px var(--disp);box-shadow:inset 0 0 0 2px var(--ink)}
+#createRoom .acts button[type=submit]{flex:2;background:var(--ink);color:var(--moon)}
+#createRoom .acts button:disabled{opacity:.5}
 #newTable{order:5;margin:10px 0 0;flex-shrink:0}
 #intro{min-height:0}
 .panel label { display: block; font: 700 16px var(--disp); }
@@ -524,6 +571,7 @@ body.cinema #btns:empty {min-height:0}
           <div class="hint" id="intro"></div>
         </form>
         <button type="button" class="alt" id="newTable">开新桌</button>
+        <button type="button" class="alt" id="openRooms">房间列表<span></span></button>
         <div id="room" hidden>
           <div class="modes">
             <button type="button" data-mode="fast"><b>快速</b><svg></svg><small>环球 40 格 · 集齐同组</small></button>
@@ -542,11 +590,31 @@ body.cinema #btns:empty {min-height:0}
       </section>
       <div class="cast" id="cast"></div>
     </main>
+    <div id="roomList" role="dialog" aria-modal="true" aria-labelledby="roomListTitle" hidden>
+      <section>
+        <header><b id="roomListTitle">房间列表<small id="roomTotal"></small></b><button type="button" id="roomRefresh">刷新</button><button type="button" id="roomClose">关闭</button></header>
+        <ul id="roomRows"></ul>
+        <footer><button type="button" id="roomNew">开新桌</button><small id="roomNote" aria-live="polite"></small></footer>
+      </section>
+    </div>
+    <div id="createRoom" role="dialog" aria-modal="true" aria-labelledby="createRoomTitle" hidden>
+      <form id="createRoomForm" autocomplete="off">
+        <b id="createRoomTitle">开新桌</b>
+        <label>房间名称<input id="createRoomName" maxlength="16" placeholder="留空则自动命名，最多 16 个字" /></label>
+        <fieldset>
+          <legend>谁能看到这桌</legend>
+          <label><input type="radio" name="roomAccess" value="public" checked /><span>公开房间</span><small>出现在房间列表，谁都能加入</small></label>
+          <label><input type="radio" name="roomAccess" value="private" /><span>私密房间</span><small>不进列表，只能凭链接进入</small></label>
+        </fieldset>
+        <div id="createRoomNote" aria-live="polite"></div>
+        <div class="acts"><button type="button" id="createRoomCancel">取消</button><button type="submit" id="createRoomGo">创建并进入</button></div>
+      </form>
+    </div>
     <div id="end" class="screen">
       <section class="panel">
         <h2></h2>
-        <div id="winningSites" hidden></div>
         <ol class="rank"></ol>
+        <div id="winningSites" hidden></div>
         <button class="cta">再来一局</button>
         <div class="hint"></div>
       </section>
@@ -663,6 +731,7 @@ body.cinema #btns:empty {min-height:0}
         $('traffic').replaceChildren()
         g.innerHTML = ''
         if(M.frontage)return cityTerrain(g)
+        if(M===MODES.std)return city(g)
         const R = R0,
           y = CY,
           h = 26,
@@ -745,7 +814,6 @@ body.cinema #btns:empty {min-height:0}
           },
           g,
         )
-        if (M !== MODES.fast) { city(g); return }
         // 中央街区：道路 + 暗楼地块
         for (let a = 0; a < 3; a++)
           for (let b = 0; b < 3; b++) {
@@ -785,66 +853,201 @@ body.cinema #btns:empty {min-height:0}
           S('animateMotion', { path: `M${x1} ${y1}L${x2} ${y2}`, dur: d + 's', repeatCount: 'indefinite' }, e)
         })
       }
-      // 标准地图的城区：黄浦江 + 没点亮的楼
       function city(g) {
-        const used = new Set(M.cells.map((c) => c.join())),
-          a = (-(M.m - 1) * HW) / 2,
-          cp = S('clipPath', { id: 'in' }, g),
-          r = (M.m - 1) * HW - 6
-        S(
-          'polygon',
-          {
-            points: poly([
-              [0, CY - r / 2],
-              [r, CY],
-              [0, CY + r / 2],
-              [-r, CY],
-            ]),
-          },
-          cp,
-        )
-        const w = S('g', { 'clip-path': 'url(#in)' }, g),
-          d = `M${-a + 30} ${CY + a / 2 - 20}C${-a / 2} ${CY - 60} 130 ${CY - 95} 0 ${CY}S${a / 2 - 40} ${CY + 120} ${a - 40} ${CY - a / 2 + 10}`
-        S('path', { d, fill: 'none', stroke: '#1c4170', 'stroke-width': 118 }, w)
-        S('path', { d, fill: 'none', stroke: '#16355f', 'stroke-width': 100 }, w)
-        for (const [k, c] of [
-          [-24, '#3a6ea8'],
-          [14, '#2f5c92'],
-          [34, '#3a6ea8'],
-        ])
-          S(
-            'path',
-            {
-              d,
-              transform: `translate(0 ${k})`,
-              fill: 'none',
-              stroke: c,
-              'stroke-width': 1.5,
-              'stroke-dasharray': '26 60 12 90',
-            },
-            w,
-          )
-        const ships=S('g',{'clip-path':'url(#in)'},$('traffic'))
-        ;[
-          ['#ffd98a', 26],
-          ['#ff8b8e', 34],
-        ].forEach(([c, t]) => {
-          const b = S('g', {}, ships)
-          S('path', { d: 'M-13 -3h26l-5 8h-16z', fill: '#e8ecfa' }, b)
-          S('rect', { x: -6, y: -9, width: 12, height: 6, fill: c }, b)
-          S('animateMotion', { path: d, dur: t + 's', repeatCount: 'indefinite' }, b)
-        })
-        let z = 7
-        for (let q = 2; q < M.m * 2 - 1; q++)
-          for (let c = 1; c < M.m; c++) {
-            const R = q - c
-            if (R < 1 || R >= M.m || used.has(c + ',' + R)) continue
-            const x = (c - R) * HW,
-              yy = (c + R) * HH
-            z = (z * 16807) % 2147483647
-            if (Math.abs(yy - CY + x * 0.36) < 92 || z % 10 < 3) continue
-            DIM(g, x, yy + 4, 14 + (z % 9), 18 + (z % 31), z % 997)
+        const used=new Set(M.cells.map(c=>c.join()))
+        const diamond=(parent,x,y,w,fill)=>S('polygon',{points:poly([[x,y-w/2],[x+w,y],[x,y+w/2],[x-w,y]]),fill},parent)
+        const R=R0,H=R/2+1,r=(M.m-1)*HW
+        const defs=S('defs',{},g)
+        const gradient=(id,colors)=>{
+          const grad=S('linearGradient',{id,x1:0,y1:0,x2:0,y2:1},defs)
+          for(const [offset,c,alpha] of colors)S('stop',{offset,'stop-color':c,'stop-opacity':alpha},grad)
+        }
+        gradient('shSky',[[0,'#080b17',1],[.49,'#141c38',1],[.76,'#3a2340',.87],[1,'#141c38',0]])
+        S('rect',{x:-3200,y:CY-1600,width:6400,height:1600,fill:'url(#shSky)'},g)
+        gradient('shAmber',[[0,'#a07c45',.94],[.55,'#8a6a3a',.63],[1,'#8a6a3a',0]])
+        const leds=['#4fa3c7','#6f8fd8','#8a76c9']
+        // Each district uses the same two-to-one projection as a purchasable lot.
+        const tones=['#2a3458','#33406a','#3c4a78']
+        function block(parent,x,y,w,h,s,type=s%7,bank=0){
+          const b=S('g',{opacity:.5,transform:'translate('+x+' '+y+')'},parent)
+          const col=tones[s%3]
+          const led=leds[s%3]
+          function floor(dx,dy,width,height,key){
+            box(b,dx,dy,width,height,col,key,.18,true)
+            if(bank>0&&height>=18){
+              const peak=dy-height
+              const edge=key%2?width:-width
+              const crown=`M${dx-edge} ${peak}l${edge} ${width/2} ${edge} ${-width/2}`
+              S('path',{d:crown+(key%3?'v'+(height*.84):''),fill:'none',stroke:led,'stroke-width':1.5,opacity:.94},b)
+            }
           }
+          function ridge(x,y,w,h){
+            // A pitched roof with its ridge parallel to the long side of the street.
+            const p=(points,fill)=>S('polygon',{points:poly(points.map(([u,v])=>[x+u,y+v])),fill},b)
+            const a=[-w/2,-w/4-h],c=[w/2,w/4-h]
+            p([[-w,0],a,c,[0,w/2]],'#465579')
+            p([[0,w/2],c,[w,0]],'#303d60')
+            p([a,[0,-w/2],[w,0],c],'#526184')
+          }
+          if(type===7){
+            // Cornices and pilasters catch the warm light above a dark stone base.
+            const d=w/2,z=-h,depth=h*.54
+            const band=`M${-w} ${z}l${w} ${d} ${w} ${-d}`
+            floor(0,0,w,h,s)
+            S('path',{d:band+`v${depth}l${-w} ${d} ${-w} ${-d}Z`,fill:'url(#shAmber)'},b)
+            let columns=''
+            for(const sign of [-1,1])for(let i=0;i<5;i++){
+              const u=(i+.5)/5
+              columns+=`M${sign*w*u} ${z+d*(1-u)+3}v${depth*.62}`
+            }
+            S('path',{d:columns,stroke:'#a07c45','stroke-width':1.65},b)
+            S('path',{d:band+'m0 3l'+(-w)+' '+d+' '+(-w)+' '+(-d),fill:'none',stroke:'#a07c45','stroke-width':1.4},b)
+            // A parapet, pediment or small copper dome above the cornice.
+            const cap=s%5
+            if(cap===0||cap===1){
+              const t=w*.46
+              S('path',{d:`M${-t} ${z}q0 ${-t*1.9} ${t*2} 0q${-t} ${t*.55} ${-t*2} 0Z`,fill:'#735638',stroke:'#a07c45','stroke-width':1},b)
+            }else if(cap===2){
+              S('path',{d:`M${-w} ${z}l${d} ${-d*.43} ${d} ${d*1.43}Z`,fill:'#8a6a3a'},b)
+            }else if(cap===3)floor(0,-h,w*.54,7,s+8)
+            S('path',{d:band,stroke:'#b58d55','stroke-width':1.2,fill:'none'},b)
+          }else if(type===0){
+            const z=Math.round(h*.60),u=Math.round(h*.25)
+            floor(0,0,w,z,s)
+            floor(0,-z,w*.76,u,s+17)
+            floor(0,-z-u,w*.48,h-z-u,s+72)
+          }else if(type===1){
+            floor(0,0,w*.76,h,s)
+            for(const side of [-1,1])S('path',{d:'M0 '+(-h+w*.38)+'L'+side*w*.76+' '+(-h)+' 0 '+(-h-w*1.1)+'Z',fill:side<0?'#354169':'#5b6887'},b)
+          }else if(type===2){
+            floor(0,0,w,h,s)
+            ridge(0,-h,w,w*.59)
+          }else if(type===3){
+            floor(0,0,w,14,s)
+            floor(-w*.17,-14-w*.085,w*.59,h-14,s+39)
+            floor(-w*.17,-h-w*.085,w*.34,5,s+18)
+          }else if(type===4){
+            floor(0,0,w*.59,h,s)
+            floor(0,-h,w*.43,7,s+66)
+            floor(w*.73,w*.365,w*.46,Math.round(h*.48),s+77)
+          }else if(type===5){
+            for(let j=-1;j<=1;j++){
+              const u=w*.66*j,v=-u/2,t=12+(s+j+6)%4
+              floor(u,v,w*.61,t,s+39+j)
+              ridge(u,v-t,w*.61,7)
+            }
+          }else{
+            floor(0,0,w,h,s)
+            floor(w*.21,-h,w*.34,6,s+55)
+          }
+        }
+        const outer=S('g',{opacity:.52},g)
+        for(let u=-5;u<=M.m+5;u+=2)for(let v=-5;v<=M.m+5;v+=2){
+          const edge=Math.min(u,v,M.m-u,M.m-v)
+          if(edge> -2)continue
+          const x=(u-v)*HW,y=(u+v)*HH,s=((u+19)*971+(v+18)*3137)%127
+          if(y>CY)diamond(outer,x,y,121,'#16213c')
+          if(s%4)block(outer,x,y,16+s%9,27+s%29,s+2)
+        }
+        // Two continuous, faceted silhouettes behind the far edge.
+        for(const [alpha,depth,scale] of [[.22,111,.57],[.35,49,1]]){
+          const skyline=S('g',{opacity:alpha},g)
+          let seed=depth*127
+          const pick=n=>(seed=seed*16807%2147483647)%n
+          const towers=[]
+          for(let x=-1536;x<1536;x+=19+pick(26)){
+            const w=10+pick(19),y=CY-R/2+Math.abs(x)*.5-depth+pick(52)-26
+            const h=Math.round((19+pick(63)+17*Math.cos(x/105))*scale)
+            towers.push({x,y,w,h,spire:pick(5)})
+          }
+          // Batch the distant roofs and walls instead of hundreds of small nodes.
+          const dots=['',''],faces=['','','','','']
+          for(const {x,y,w,h,spire} of towers){
+            const z=y-h
+            for(let k=0;k<Math.floor(h*w/126);k++){
+              const dx=pick(2*w)-w
+              dots[pick(2)]+=`M${x+dx} ${z+(w-Math.abs(dx))*.5+pick(h)}h2`
+            }
+            faces[0]+=`M${x} ${y+w/2}l${-w} ${-w/2}v${-h}l${w} ${w/2}Z`
+            faces[1]+=`M${x} ${y+w/2}l${w} ${-w/2}v${-h}l${-w} ${w/2}Z`
+            if(spire===0){
+              for(const side of [-1,1])faces[side<0?2:3]+=`M${x} ${z+w/2}L${x+side*w} ${z} ${x} ${z-w}Z`
+            }else faces[2+spire%3]+=`M${x} ${z+w/2}l${-w} ${-w/2} ${w} ${-w/2} ${w} ${w/2}Z`
+          }
+          faces.forEach((d,j)=>S('path',{d,fill:['#1b2743','#253154',...tones][j]},skyline))
+          dots.forEach((d,j)=>S('path',{d,stroke:j?'#cfd8f0':'#88c8db','stroke-width':1.4,opacity:.46},skyline))
+        }
+        for(const side of [-1,1])S('path',{d:`M${side*R} ${CY}l${-side*R} ${H}v26l${side*R} -${H}Z`,fill:side<0?'#060914':'#04060e'},g)
+        diamond(g,0,CY,R,'#0b1021')
+        diamond(g,0,CY,r,'#111930')
+        const clip=S('clipPath',{id:'shInner'},g)
+        diamond(clip,0,CY,r-6,'white')
+        const water=S('g',{'clip-path':'url(#shInner)'},g)
+        const a=-r/2
+        const d=`M${-a+30} ${CY+a/2-20}C${-a/2} ${CY-60} 130 ${CY-95} 0 ${CY}S${a/2-40} ${CY+120} ${a-40} ${CY-a/2+10}`
+        for(const [stroke,width] of [['#0b1429',127],['#1c4170',118],['#16355f',100]])
+          S('path',{d,fill:'none',stroke,'stroke-width':width},water)
+        for(const [k,c] of [[-24,'#3a6ea8'],[14,'#2f5c92'],[34,'#3a6ea8']])
+          S('path',{d,transform:'translate(0 '+k+')',fill:'none',stroke:c,'stroke-width':1.5,'stroke-dasharray':'26 60 12 90'},water)
+        const boats=S('g',{'clip-path':'url(#shInner)',opacity:.67},$('traffic'))
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+        for(const [i,c,t] of [[0,'#ffd98a',26],[1,'#ff8b8e',34]]){
+          const b=S('g',{transform:'translate(0 '+(i?17:-16)+')'},boats)
+          const hull=S('g',{},b)
+          S('path',{d:'M-13 -3h26l-5 8h-16Z',fill:'#e8ecfa'},hull)
+          S('rect',{x:-6,y:-9,width:12,height:6,fill:c},hull)
+          if(reduced)hull.setAttribute('transform',i?'translate(-145 689)':'translate(160 541)')
+          else S('animateMotion',{path:d,dur:t+'s',begin:i?'-22s':'-8s',repeatCount:'indefinite'},hull)
+        }
+        const inner=S('g',{'clip-path':'url(#shInner)'},g)
+        // Sample the actual curve once, so small quays follow both bends.
+        const river=water.firstChild,length=river.getTotalLength()
+        const shore=[]
+        for(let i=0;i<=96;i++)shore.push(river.getPointAtLength(i*length/96))
+        const clear=(x,y)=>Math.abs(x-48)>58||y<198||y>500
+        const lots=M.cells.map(([c,row])=>[(c-row)*HW,(c+row)*HH])
+        const banks=[],glints=['','','','']
+        let glitter=871
+        const roll=n=>(glitter=glitter*16807%2147483647)%n
+        for(const side of [-1,1]){
+          let line=''
+          for(let i=1;i<96;i++){
+            const a=shore[i-1],b=shore[i+1],dx=b.x-a.x,dy=b.y-a.y
+            const k=side/Math.hypot(dx,dy),x=shore[i].x,y=shore[i].y
+            line+=(i===1?'M':'L')+(x+dy*k*68)+' '+(y-dx*k*68)
+            // Break each reflection into short vertical strokes inside the water.
+            if(i%5!==0)for(let j=0;j<3;j++){
+              const u=37+roll(16),v=8+roll(25)
+              glints[side<0?0:1+Math.floor(i/6)%3]+=`M${Math.round(x+dy*k*u)+roll(9)-4} ${Math.round(y-dx*k*u)}v${-side*v}`
+            }
+            if(i%4!==(side+1))continue
+            const xx=x+dy*k*82,yy=y-dx*k*82
+            if(clear(xx,yy)&&!lots.some(([u,v])=>Math.abs(xx-u)+2*Math.abs(yy-v)<84))
+              banks.push([xx,yy,side<0?21:16,side<0?25+i%15:24+(i*19)%29,i*73+side,side<0?7:(i%3===0?4:6),side])
+          }
+          S('path',{d:line,fill:'none',stroke:'#202d47','stroke-width':2},inner)
+        }
+        glints.forEach((d,j)=>S('path',{d,stroke:j?leds[j-1]:'#cea269','stroke-width':1.8,opacity:.26,'stroke-dasharray':'4 3 2 4 6 4'},water))
+        let z=7
+        const blocks=[]
+        for(let q=2;q<M.m*2-1;q++)for(let c=1;c<M.m;c++){
+          const row=q-c
+          if(row<1||row>=M.m||used.has(c+','+row))continue
+          const x=(c-row)*HW,y=q*HH
+          z=z*16807%2147483647
+          if(!clear(x,y)||shore.some(p=>(x-p.x)**2+(y-p.y)**2<92**2))continue
+          blocks.push({x,y,z})
+        }
+        blocks.sort((a,b)=>b.z-a.z)
+        for(const {x,y,z} of blocks.slice(0,Math.round(blocks.length*.85))){
+          const s=z%997+1,w=21+z%12,type=s%7
+          const h=type===4?76+z%27:type===2?19+z%19:33+z%49
+          const delta=y-CY+x*.36,quay=delta<0&&delta>-184&&!banks.some(([u,v,,,,kind])=>kind===7&&Math.abs(x-u)<31&&Math.abs(y-v)<34)
+          banks.push([x,y+4,w,quay?28+s%23:h,s,quay?7:type,delta>0?1:-1])
+          if(z%3&&type!==5&&clear(x-31,y+16)&&!shore.some(p=>(x-31-p.x)**2+(y+16-p.y)**2<84**2))
+            banks.push([x-31,y+19,14,14+z%12,s+23,quay?7:2])
+        }
+        banks.sort((a,b)=>a[1]-b[1]).forEach(args=>block(inner,...args))
       }
       const DIM = (g, x, y, w, h, s) => {
         const d = S('g', { opacity: 0.5 }, g)
@@ -852,7 +1055,7 @@ body.cinema #btns:empty {min-height:0}
         if(s%4===1)box(d,x,y-h,w*.55,h*.16,'#445589',s,.2)
         if(s%5===2)S('path',{d:'M'+x+' '+(y-h)+'v-14',stroke:'#8e9bbe','stroke-width':2},d)
       }
-      function box(g, x, y, w, h, col, seed, lit = 0.68) {
+      function box(g, x, y, w, h, col, seed, lit = 0.68, backdrop = false) {
         const d = w / 2,
           pt = (a) => poly(a.map(([p, q]) => [x + p, y + q]))
         S(
@@ -890,14 +1093,15 @@ body.cinema #btns:empty {min-height:0}
               [0, d - h],
               [-w, -h],
             ]),
-            fill: mix(col, '#ffffff', 0.85),
+            fill: mix(col, '#ffffff', 0.85), ...(backdrop?{opacity:.29}:{}),
           },
           g,
         )
         let on = '',
           off = ''
-        const nx = w > 15 ? 3 : 2,
-          ny = Math.max(2, Math.floor(h / 10))
+        let warm = ''
+        const nx = backdrop ? Math.max(2,Math.floor(w/5)) : w > 15 ? 3 : 2,
+          ny = Math.max(2, Math.floor(h / (backdrop?7:10)))
         for (const side of [-1, 1])
           for (let a = 0; a < nx; a++)
             for (let b = 0; b < ny; b++) {
@@ -909,10 +1113,12 @@ body.cinema #btns:empty {min-height:0}
                 Y = (t, q) => (y + t * d - q).toFixed(1)
               const s = `M${X(u)} ${Y(u, v)}L${X(u2)} ${Y(u2, v)}L${X(u2)} ${Y(u2, v2)}L${X(u)} ${Y(u, v2)}Z`
               seed = (seed * 16807) % 2147483647
-              if (seed / 2147483647 < lit) on += s
+              if (backdrop && seed / 2147483647 < lit/2) warm += s
+              else if (seed / 2147483647 < lit) on += s
               else off += s
             }
-        S('path', { d: on, fill: '#ffe9ad' }, g)
+        S('path', { d: on, fill: backdrop?'#cfd8f0':'#ffe9ad', ...(backdrop?{opacity:.37}:{}) }, g)
+        if(warm)S('path',{d:warm,fill:'#ffe9ad',opacity:.37},g)
         S('path', { d: off, fill: '#0b1020', opacity: 0.55 }, g)
       }
       function flag(g, y, o) {
@@ -1460,7 +1666,6 @@ body.cinema #btns:empty {min-height:0}
             score.className='landScore'
             c.append(score)
           }
-          addTrustBadge(c,p.look)
           c.querySelector('.n').textContent = p.name
           c.onclick = (e) => {
             e.stopPropagation()
@@ -2145,6 +2350,7 @@ body.cinema #btns:empty {min-height:0}
         if (delay) annTimer = setTimeout(() => ($('status').textContent = ''), delay)
       }
       let resumeName='', ended=false, idle=false, viewing=false,viewName='',revision=-1,leaving=false
+      let tableName='', tablePrivate=false
       let clientKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
       const sessionKey='table/'+tableId
       try{
@@ -2155,11 +2361,110 @@ body.cinema #btns:empty {min-height:0}
         }
       }catch{}
       try{sessionStorage.setItem('link/'+sessionKey,clientKey)}catch{}
-      $('newTable').onclick=()=>{
+      const openTable=id=>{
         const url=new URL(location.href)
-        url.searchParams.set('room',Array.from(crypto.getRandomValues(new Uint8Array(9)),v=>v.toString(16).padStart(2,'0')).join(''))
+        url.searchParams.delete('_build')
+        if(id==='main')url.searchParams.delete('room')
+        else url.searchParams.set('room',id)
         location.assign(url.href)
       }
+      // New table: pick a name and whether the table shows up in the public list.
+      let creating=false
+      function showCreate(on){
+        if(creating && !on)return
+        $('createRoom').hidden=!on
+        if(!on)return
+        $('createRoomNote').textContent=''
+        $('createRoomForm').reset()
+        $('createRoomName').focus()
+      }
+      $('newTable').onclick=$('roomNew').onclick=()=>showCreate(true)
+      $('createRoomCancel').onclick=()=>showCreate(false)
+      $('createRoom').onclick=e=>{if(e.target===$('createRoom'))showCreate(false)}
+      $('createRoomForm').onsubmit=async e=>{
+        e.preventDefault()
+        if(creating)return
+        const name=$('createRoomName').value.trim()
+        if([...name].length>16)return $('createRoomNote').textContent='房间名最多 16 个字'
+        creating=true
+        $('createRoomGo').disabled=true
+        $('createRoomNote').textContent=''
+        try{
+          const res=await fetch(new URL('./rooms',location.href),{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({name,private:$('createRoomForm').elements.roomAccess.value==='private'})})
+          const data=await res.json().catch(()=>({}))
+          if(!res.ok||!data.id)throw new Error(data.error||'没开成，请再试一次')
+          return openTable(data.id)
+        }catch(err){
+          $('createRoomNote').textContent=err instanceof TypeError?'网络不通，请再试一次':err.message
+        }
+        creating=false
+        $('createRoomGo').disabled=false
+      }
+      // Room list: every active table on this server, one tap to switch.
+      let roomTimer=0, roomLoading=false
+      const roomName=id=>id==='main'?'主桌':'桌 '+id.slice(-6)
+      function drawRooms(list){
+        const rows=$('roomRows')
+        rows.replaceChildren(...list.map(r=>{
+          const li=document.createElement('li'), here=r.id===tableId
+          const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+          li.classList.toggle('here',here)
+          li.dataset.room=r.id
+          li.classList.toggle('quiet',!r.online)
+          const meta=el('div','meta','')
+          meta.append(el('span','tag '+r.status,r.statusText+(r.round?' · 第 '+r.round+' 天':'')),
+            el('span','',r.map+' · '+r.players+'/'+r.max+' 人'+(r.bots?'（电脑 '+r.bots+'）':'')+' · 在线 '+r.online+(r.viewers?' · 观战 '+r.viewers:'')+(r.owner?' · 房主 '+r.owner:'')))
+          const go=el('button','go',here?'当前':r.joinable?'加入':r.status==='lobby'?'已满 · 看看':'观战')
+          go.type='button'
+          go.disabled=here
+          go.onclick=()=>openTable(r.id)
+          const title=el('div','name',r.name||roomName(r.id))
+          if(r.isPrivate){
+            meta.append(el('span','tag','私密'))
+          }
+          li.append(title,go,meta)
+          return li
+        }))
+        if(!list.length)rows.append(Object.assign(document.createElement('li'),{className:'empty',textContent:'现在没有开着的桌，开一桌吧'}))
+        const busy=list.filter(r=>r.players).length
+        $('roomTotal').textContent='共 '+list.length+' 桌'
+        $('openRooms').querySelector('span').textContent=busy?busy+' 桌有人':''
+      }
+      async function loadRooms(quiet){
+        if(roomLoading)return
+        roomLoading=true
+        $('roomRefresh').disabled=true
+        if(!quiet)$('roomNote').textContent='正在刷新…'
+        try{
+          const res=await fetch(new URL('./rooms'+(tableId==='main'?'':'?room='+encodeURIComponent(tableId)),location.href),{cache:'no-store'})
+          if(!res.ok)throw new Error(res.status)
+          const data=await res.json()
+          drawRooms(data.rooms)
+          $('roomNote').textContent='更新于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})+' · 打开时每 5 秒自动刷新'
+        }catch{
+          $('roomNote').textContent='房间列表没拿到，点刷新再试'
+        }
+        roomLoading=false
+        $('roomRefresh').disabled=false
+      }
+      function showRooms(on){
+        $('roomList').hidden=!on
+        clearInterval(roomTimer)
+        if(!on)return
+        loadRooms()
+        roomTimer=setInterval(()=>{if(!document.hidden)loadRooms(true)},5000)
+      }
+      $('openRooms').onclick=()=>showRooms(true)
+      $('roomClose').onclick=()=>showRooms(false)
+      $('roomRefresh').onclick=()=>loadRooms()
+      $('roomList').onclick=e=>{if(e.target===$('roomList'))showRooms(false)}
+      addEventListener('keydown',e=>{
+        if(e.key!=='Escape')return
+        if(!$('createRoom').hidden)showCreate(false)
+        else if(!$('roomList').hidden)showRooms(false)
+      })
+      loadRooms(true)
       for(const type of ['resetTable','continueTable']) $(type).onclick=()=>send({type,id:tableId,name:$('nick').value.trim()})
       function send(data) {
         if (socket?.readyState === 1) socket.send(JSON.stringify(data))
@@ -2207,6 +2512,7 @@ body.cinema #btns:empty {min-height:0}
         const full=role<0||ended
         $('idleChoices').hidden=!idle
         $('tableState').textContent=[
+          (tablePrivate?'私密房间':'')+(tablePrivate&&tableName?' · ':'')+tableName+(tablePrivate?'（把本页链接发给朋友即可进入）':''),
           (MAPS[mode].name)+(playing?' · 对局中':' · 大厅')+(roster[owner]?' · 房主 '+roster[owner].name:''),
           online.length?'在线 · '+online.join('、'):'',
           roster.some(s=>s.bot)?'电脑 '+roster.filter(s=>s.bot).length+' 人':'',
@@ -2353,6 +2659,8 @@ body.cinema #btns:empty {min-height:0}
           if(m.type==='confirmLeave'){leaving=false;armLeave();rememberSeat();return}
           if(m.type==='history'||m.type==='chat'||m.type==='chatError')return receiveChat(m)
           if(m.type==='preview'||m.type==='seats'){
+            tableName=m.roomName||''
+            tablePrivate=!!m.isPrivate
             revision=m.revision
             $('chatCount').textContent='在线 '+m.seats.filter(s=>s.online&&!s.bot).length+' 人 · '+(m.viewers||0)+' 人观战'
             $('watchCount').hidden=!m.viewers
@@ -2935,7 +3243,7 @@ body.cinema #btns:empty {min-height:0}
           fresh = false
           clearInterval(lampTimer)
           lampKey = ''
-          $('menu').classList.remove('on')
+          $('menu').classList.remove('on');showRooms(false);showCreate(false)
           $('end').classList.remove('on')
           document.body.classList.remove('lobby')
           M = MODES[m.mode]
@@ -3021,7 +3329,7 @@ body.cinema #btns:empty {min-height:0}
       addEventListener('pointerdown', e=>{
         const h=snapshot?.phase
         rentTap=playing && h?.rentSeats?.includes(my) && e.isPrimary && e.button===0 &&
-          !e.target.closest('button,#chatPanel,#social,#rules,#inspect,#vote,#paused,.screen') ?
+          !e.target.closest('button,#chatPanel,#social,#rules,#inspect,#vote,#paused,#roomList,#createRoom,.screen') ?
           {id:h.id,x:e.clientX,y:e.clientY}:null
       },true)
       addEventListener('pointercancel',()=>{rentTap=null},true)
