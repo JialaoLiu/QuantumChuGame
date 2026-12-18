@@ -80,6 +80,8 @@ const seated = (p) => p.waitForFunction(() => snapshot?.phase && !document.body.
   await twin.waitForFunction(()=>document.querySelector('#intro').textContent.includes('正在线'))
   assert.ok(await twin.isDisabled('#enter'))
   await twin.click('#newTable')
+  await twin.click('#createRoom label:has(input[value=private])')
+  await twin.click('#createRoomGo')
   await twin.waitForURL(/room=/)
   await twin.waitForSelector('#enter:enabled')
   assert.equal(await twin.locator('#roles button:enabled').count(),8)

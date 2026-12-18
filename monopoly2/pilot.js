@@ -1,9 +1,9 @@
 // Evaluate legal paths, public holdings, public rent limits and visible offers only.
-// Buffer scales with the worst visible bill. Land, build, crown and fees weight destinations.
+// Buffer scales with the worst visible bill. Land, build and fees weight destinations.
 // Trade: 0 key sites, 1 also developed lots, 2 any affordable deed.
 // Attack: 2 additionally targets the most dangerous reachable property.
 // Collect favors drawing more tools; forecast prices a follow-up stop and liquidation;
-// conserve defers non-landmark upgrades to the free growth cycle in a showdown.
+// conserve defers upgrades to the free growth cycle in a showdown.
 const styles = {
   std: {
     collect: true,
@@ -12,7 +12,6 @@ const styles = {
     buffer: 0.06,
     land: 1.45,
     build: 0.68,
-    crown: 6,
     fees: 1,
     waive: 0.09,
     deck: 'balanced',
@@ -29,7 +28,6 @@ const styles = {
     buffer: 0.06,
     land: 1.45,
     build: 0.68,
-    crown: 6,
     fees: 1,
     waive: 0.09,
     deck: 'balanced',
@@ -46,7 +44,6 @@ const styles = {
     buffer: 0,
     land: 1.8,
     build: 1,
-    crown: 5,
     fees: 1,
     waive: 0.1,
     deck: 'aggressive',
@@ -63,7 +60,6 @@ const styles = {
     buffer: 0,
     land: 1.4,
     build: 1.4,
-    crown: 5,
     fees: 1.7,
     waive: 0.1,
     deck: 'aggressive',
@@ -140,29 +136,25 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
         coup: g.std ? 95 : 90,
       }
     : ranks[cfg.deck]
-  const crown = (t) => !!g.m.landmarks?.sites[t.i]
   const price = (t) => g.price(t)
   const max = g.maxLevel
   const develop = (t, cash) =>
     ['prop', 'big'].includes(t.type) && t.level < max && !g.capped(t) && cash >= g.cost(t)
   const acquire = (t, cash) => t.price && t.owner < 0 && cash >= price(t)
   function strategic(t) {
-    if (crown(t)) return cfg.crown
     if (!g.std && t.type === 'prop') {
       if (g.full(t, p.i)) return 3.2
       return g.group(t).some((o) => o !== t && o.owner === p.i) ? 1.6 : 1
     }
     return 1
   }
-  const finish = g.std && g.mine(p).filter(crown).length >= g.m.landmarks.required - 1
   function takeover(t, cash) {
     const cost = g.coupPrice(t)
     if (cash < cost) return false
-    if (g.guarded(t) || (crown(t) && (finish || t.level <= 1 || cash >= cost * 1.7))) return true
     if (economy && g.std) return false
     if (!g.std && supply && (t.type === 'rail' || g.full(t, p.i) || g.full(t))) return true
     if (cfg.trade === 2) return true
-    if (cfg.trade === 1) return crown(t) || t.level >= 2
+    if (cfg.trade === 1) return t.level >= 2
     return !g.std && t.type === 'prop' && (g.full(t, p.i) || g.full(t))
   }
   const income = (path) =>
@@ -197,17 +189,13 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
         else if (rent > lethalAt + gain) utility -= unit * 12
         else if (rent > cash) utility -= unit
       }
-      if (p.items.includes('coup') && takeover(t, cash) && crown(t))
-        utility = price(t) * cfg.land * cfg.crown * (finish ? 4 : 1)
     } else if (t.owner === p.i && develop(t, cash)) {
       utility = cfg.build * (t.price + 1000) * strategic(t)
       if (g.std && t.level >= 3) utility *= 0.15
-      if (crown(t) && t.level < 3 && finish) utility *= 4
     } else if (acquire(t, cash)) {
       utility = cfg.land * t.price * strategic(t)
       if (!g.std && t.type === 'rail') utility *= 1.5
       if (!g.std && g.full(t, p.i)) utility += 2 * unit
-      if (crown(t) && finish) utility *= 4
     } else if (t.type === 'bank') utility = cfg.fees * g.bankInterest(cash)
     else if (t.type.startsWith('cash')) utility = cfg.fees * g.cashTile
     else if (t.type.startsWith('card')) utility = +t.type.at(-1) * unit * (p.items.length < 4 ? 0.45 : 0.18)
@@ -220,7 +208,6 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
       if (t.type === 'shop' && cash > unit) utility = unit * (p.items.length < 4 ? 1.25 : 0.48)
       if (t.type === 'rail' && t.owner < 0 && cash >= price(t)) utility *= 1.55
       if (t.owner === p.i && g.std && t.level >= 3) utility = 0
-      if (t.owner === p.i && t.level < 3 && crown(t) && g.duel) utility *= 0.28
       if (!g.std && p.items.includes('coup') && t.owner >= 0 && t.owner !== p.i && takeover(t, cash))
         utility = Math.max(utility, unit)
     }
@@ -369,8 +356,6 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
   if (data.headingRoutes) {
     if (keys.length === 1) return 'roll'
     const has = (k) => keys.includes(k)
-    if (has('monster') && g.lots.some((t) => t.owner >= 0 && t.owner !== p.i && g.guarded(t)))
-      return 'monster'
     if (has('equal') && target('equal', rivals) >= 0) return 'equal'
     const plans = ['block', 'slow']
       .filter(has)
@@ -379,19 +364,6 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
     const strike = plans.find((x) => x.t.id !== p.i)
     if (strike && !risk()) return strike.k
     if (has('ally') && target('ally', rivals) >= 0 && outlook().pressure > unit * 0.15) return 'ally'
-    if (has('remote') && !p.slow) {
-      for (let n = 1; n <= 12; n++)
-        for (const path of g.paths(p, n)) {
-          const t = g.lot(path.at(-1))
-          if (
-            crown(t) &&
-            (acquire(t, p.cash) ||
-              (t.owner === p.i && t.level < 3 && develop(t, p.cash)) ||
-              (p.items.includes('coup') && t.owner >= 0 && t.owner !== p.i && takeover(t, p.cash)))
-          )
-            return 'remote'
-        }
-    }
     if (foresight && has('remote') && !p.slow) {
       let top = -Infinity
       for (let n = 1; n <= 12; n++)
@@ -423,9 +395,7 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
       best(
         choices,
         (t) =>
-          (g.guarded(t) ? 1e9 : 0) +
           (g.rent(t) * strategic(t) +
-            (crown(t) && g.mine(g.players[t.owner]).filter(crown).length >= 3 ? 1e7 : 0) +
             (cfg.attack === 2 && t === outlook().target ? 1e6 : 0)),
       )?.i ?? -1
     )
@@ -475,7 +445,7 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
     if (
       g.std &&
       t.owner === p.i &&
-      ((supply && t.level >= 3) || (economy && t.level >= 2 && !crown(t) && g.duel))
+      ((supply && t.level >= 3) || (economy && t.level >= 2 && g.duel))
     )
       return 0
     if (data.construction) return keys.includes('商业中心') ? '商业中心' : keys[1]

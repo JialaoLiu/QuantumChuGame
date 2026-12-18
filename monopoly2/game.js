@@ -311,6 +311,8 @@ export class Game {
     return {
       mode: this.mode,
       forecast:this.forecast, landmarks:this.m.landmarks,
+      ...(this.mode==='std'?{pearlStage:this.laserDay===this.round||this.phase?.weather==='红色激光'?3:
+        this.forecast?.event==='红色激光'?2:this.nextEvent===this.round+2&&this.lots.some(t=>t.owner>=0&&t.level>0)?1:0}:{}),
       eventIn: (this.mode==='dubai'||this.mode==='venice') && this.forecast?.day ? this.forecast.day-this.round : (this.mode==='dubai'||this.mode==='venice') && this.nextEvent>this.round ? this.nextEvent-this.round : null,
       omenTarget: this.mode==='venice' && this.forecast ? (this.omenTarget??null) : null,
       remaining:this.pile.length, discards:this.discard.map(k=>items[k]), shuffles:this.shuffles,
@@ -840,6 +842,7 @@ export class Game {
       if(pool.length){
         const t=(hinted!=null&&pool.find(x=>x.i===hinted))||sample(pool)
         if(this.mode==='std'){
+          this.laserDay=this.round
           this.nextEvent=this.round+25+randomInt(-3,4)
           await this.demolish(t,alert.event)
         }else{
@@ -996,8 +999,7 @@ export class Game {
         (k !== 'monster' || buildings.length) &&
         eligibleFor(k).length,
     )
-    const threat=buildings.find(t=>this.guarded(t))
-    const use = threat && available.includes('monster') ? 'monster' : [
+    const use = [
       'equal',
       'monster',
       'remote',
@@ -1052,7 +1054,7 @@ export class Game {
       const id = await this.choose(
         '怪兽 · 拆光建筑，地块归公',
         [...buildings.map((t) => [label(t) + ' · ' + this.players[t.owner].name, t.i]), ['取消', -1]],
-        (threat || buildings[0]).i,
+        buildings[0].i,
         {until:deadline, trustee:-1, strategy:{card:k}},
         -1,
       )
@@ -1226,7 +1228,7 @@ export class Game {
             ['不用', 0],
             ['政变', 1, '付 '+cash(total)],
           ],
-          Number(this.guarded(t) || n >= total / 2),
+          Number(n >= total / 2),
           {coup:true, trustee:0, strategy:{lot:t}},
         ))
       ) {
@@ -1650,10 +1652,6 @@ export class Game {
       if(this.landmarkIds(p).length>=rule.required)p.heldSince??=this.round
       else p.heldSince=null
     }
-  }
-  guarded(t) {
-    const rule=this.m.landmarks
-    return !!(rule && rule.sites[t.i] && t.level>=rule.level && this.players[t.owner]?.heldSince)
   }
   winners() {
     const remaining=this.alive

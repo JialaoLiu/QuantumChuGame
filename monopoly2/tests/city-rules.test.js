@@ -313,7 +313,7 @@ test('jail, hospital, release and both kinds of bankruptcy follow the Shanghai r
   }
 })
 
-test('showdown timing, rent protection, dawn growth and landmark victory match Shanghai', async () => {
+test('showdown timing, rent protection, dawn growth and elimination match Shanghai', async () => {
   for (const n of [2, 5, 8]) for (const day of [0, 20, 25, 40, 120]) {
     assert.deepEqual(showdownRules('dubai', n, day), showdownRules('std', n, day))
     assert.deepEqual(showdownRules('venice', n, day), showdownRules('std', n, day))
@@ -333,20 +333,9 @@ test('showdown timing, rent protection, dawn growth and landmark victory match S
   for (const mode of CITIES) assert.deepEqual(profiles.filter(row => row[0] === mode).map(row => row.slice(1)), standardProfile, mode + ' showdown protection')
   for (const mode of ALL) {
     const g = fresh(mode), p = g.players[0]
-    const rule = g.m.landmarks, std = fresh('std').m.landmarks
-    assert.deepEqual({ required: rule.required, level: rule.level, days: rule.days }, { required: std.required, level: std.level, days: std.days })
-    assert.equal(Object.keys(rule.sites).length, std.required + 2)
-    assert.equal(new Set(Object.keys(rule.sites)).size, 6)
-    const sites = Object.keys(rule.sites).map(Number)
-    assert.ok(sites.every(i => g.lot(i).i === i && g.lot(i).type === 'big'))
-    if (mode !== 'std') assert.ok(sites.every(i => g.lot(i).name === rule.sites[i]))
-    for (const i of sites.slice(0, 4)) { g.lot(i).owner = p.i; g.lot(i).level = 3 }
-    g.round = 20; g.trackLandmarks(); assert.equal(p.heldSince, 20)
-    assert.equal(g.winners(), null)
-    g.round = 24; assert.equal(g.winners(), null)
-    g.round = 25; assert.deepEqual(g.winners(), [p]); assert.equal(g.winningSites.length, 4)
-    g.lot(sites[0]).level = 2; g.trackLandmarks(); assert.equal(p.heldSince, null, mode + ' losing one level cancels the hold')
-    g.round = 26; assert.equal(g.winners(), null)
+    for(const t of canonicalOwned(g,'big')) Object.assign(t,{owner:p.i,level:5})
+    g.round=55
+    assert.equal(g.winners(),null)
     // Every fourth showdown day raises every owned, uncapped prop and big lot once, including free floors.
     const h = fresh(mode), own = h.players[0]
     const prop = h.lots.find(x => x.type === 'prop'), big = canonicalOwned(h, 'big')[0], maxed = canonicalOwned(h, 'big')[1]
@@ -377,5 +366,19 @@ test('city landmarks and tiles expose complete distinct short display labels wit
       assert.ok(g.price(g.lots[i]) > 0, mode + ' missing price at ' + i)
     }
     assert.equal(new Set(labels).size, labels.length, mode + ' duplicate visible deed labels')
+  }
+})
+
+test('Dubai desert loop has two additional connected streets and no cash cluster', () => {
+  const g = fresh('dubai')
+  const ring = [104,105,106,107,108,109,110,112,115,122,124,131,130,129,128,127,126,125,123,121,114,111]
+  for (const [j, i] of ring.entries()) assert.ok(g.m.links[i].includes(ring[(j+1)%ring.length]))
+  const count = type => ring.filter(i => g.lot(i).type.startsWith(type)).length
+  assert.equal(count('cash'), 1)
+  assert.equal(count('card'), 1)
+  assert.equal(count('prop'), 16)
+  for (const row of [[107,108,109,110],[112,115,122,124]]) {
+    assert.deepEqual(g.group(g.lot(row[0])).map(t => t.i), row)
+    for (const i of row) assert.equal(g.price(g.lot(i)), 2800)
   }
 })

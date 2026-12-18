@@ -50,6 +50,7 @@ const send = (ws, event) => {
 const error = (ws, message) => send(ws, { type: 'error', message })
 const server = createServer((req, res) => {
   const path = req.url.split('?')[0]
+  if (path.endsWith('/rooms')) return handleRooms(req, res)
   const audio = path.match(/\/audio\/(table|velvet|lobby|cafe|finale|blue|barbara|walk|sh-not-on-the-bus|sh-kellis-number|sh-sheridan-square|sh-uno-mas|sh-reunion-dues|sh-sakura|db-footsteps-sand|db-coffee-hookah|db-desert-sands|db-mystic-crayon|db-desert-winds|db-celestial-sands|db-goldfinch|db-low-whistle|db-eastern-wind|vn-spring-strings|vn-two-mandolins|vn-autumn-strings|vn-spring-accordion|vn-polka|vn-autumn-accordion|vn-boat-song-1|vn-boat-song-2|vn-gondola-song)\.mp3$/)
   if (req.method === 'GET' && audio) {
     const file = new URL('./public/audio/' + audio[1] + '.mp3', import.meta.url)
@@ -102,7 +103,61 @@ function seats(room) {
 function broadcast(room, event) {
   for (const s of room.seats) if (s.ws) send(s.ws, event)
 }
-// One shared table: everybody opens the same address and lands in the same room.
+// Legacy direct links stay unlisted. A private link is a capability, not an account.
+function roomMeta(r) {
+  return {roomName:r.roomName || '', isPrivate:r.isPrivate ?? (r.id !== 'main')}
+}
+function describeRoom(r) {
+  const ended=r.game?.phase?.kind==='end'
+  const status=ended?'ended':r.game?.paused?'paused':r.game?'playing':'lobby'
+  const bots=r.seats.filter(s=>s.bot).length
+  return {
+    id:r.id, name:r.roomName || (r.id==='main'?'主桌':''), isPrivate:roomMeta(r).isPrivate,
+    status, statusText:({ended:'已结束',paused:'已暂停',playing:'对局中',lobby:'大厅'})[status],
+    map:maps[r.mode].name, round:r.game?.round || 0, max:SEATS, players:r.seats.length,
+    bots, online:r.seats.filter(s=>s.ws).length, viewers:r.viewers||0, owner:r.owner?.name||'',
+    joinable:!ended && (r.game ? bots>0 : r.seats.length<SEATS)
+  }
+}
+async function handleRooms(req,res) {
+  const reply=(code,data)=>{
+    res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+    res.end(JSON.stringify(data))
+  }
+  if(req.method==='GET'){
+    const here=new URLSearchParams(req.url.slice(req.url.indexOf('?')+1)).get('room')
+    const visible=[...rooms.values()].filter(r=>!roomMeta(r).isPrivate || r.id===here)
+    visible.sort((a,b)=>b.active-a.active)
+    return reply(200,{rooms:visible.map(describeRoom)})
+  }
+  if(req.method!=='POST')return reply(405,{error:'请求方式不支持'})
+  if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return reply(415,{error:'请使用 JSON'})
+  let data
+  try{
+    if(req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)return reply(403,{error:'请从本页开桌'})
+    const chunks=[]
+    let bytes=0
+    for await(const chunk of req){
+      bytes+=chunk.length
+      if(bytes>1024)return reply(413,{error:'请求太长'})
+      chunks.push(chunk)
+    }
+    data=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  }catch{return reply(400,{error:'开桌请求格式有误'})}
+  if(!data || typeof data.name!=='string' || typeof data.private!=='boolean')return reply(400,{error:'请填写房间设置'})
+  const name=data.name.trim()
+  if([...name].length>16 || /[\x00-\x1f<>&\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(name))return reply(400,{error:'房间名最多 16 个字，不能有特殊符号'})
+  if(stopping)return reply(503,{error:'正在更新，请稍后重试'})
+  let id
+  do { id=randomUUID().replaceAll('-','').slice(0,24) } while(rooms.has(id))
+  const r=table(id)
+  if(!r)return reply(503,{error:'服务器上的桌子满了'})
+  r.roomName=name||'桌 '+id.slice(-6)
+  r.isPrivate=data.private
+  save(r)
+  reply(201,{id})
+}
+
 // ?room=name opens a separate table on the same server.
 function table(name) {
   const key = typeof name === 'string' && /^[\w-]{1,24}$/.test(name) ? name : 'main'
@@ -117,14 +172,14 @@ const abandoned = r => !hasPilot(r) && !!r.seats.length && !r.seats.some(s=>s.ws
 const audience = r => [...wss.clients].filter(w=>w.room===r && w.viewer)
 let revision=0
 function preview(ws, room) {
-  send(ws, { type: 'preview', revision:room.revision||0, viewers:room.viewers||0, owner:room.seats.indexOf(room.owner), mode: room.mode, seats: seats(room), playing: !!room.game,
+  send(ws, { type: 'preview', ...roomMeta(room), revision:room.revision||0, viewers:room.viewers||0, owner:room.seats.indexOf(room.owner), mode: room.mode, seats: seats(room), playing: !!room.game,
     ended: room.game?.phase?.kind==='end', idle: abandoned(room) })
 }
 function resetTable(room) {
   clearTimeout(room.idleTimer)
   clearTimeout(room.vote?.timer)
   room.game?.close()
-  const fresh={id:room.id,mode:'std',owner:null,seats:[],active:Date.now()}
+  const fresh={id:room.id,...roomMeta(room),mode:'std',owner:null,seats:[],active:Date.now()}
   rooms.set(room.id,fresh)
   for(const client of audience(room)) client.room=fresh
   for(const client of wss.clients)if(client.watch===room)client.watch=fresh
@@ -211,7 +266,7 @@ function info(room, passive=false) {
 function sendSeats(room,ws){
   const i=ws.viewer?-1:room.seats.indexOf(ws.seat)
   const event = {
-    type: 'seats', revision:room.revision,viewers:room.viewers,i,
+    type: 'seats', ...roomMeta(room), revision:room.revision,viewers:room.viewers,i,
     opening: room.opening || MODES.std.cash,
     duelRound: selectedDay(room),
     rules: showdownRules(room.mode,room.seats.length,selectedDay(room)),
@@ -380,7 +435,7 @@ function recover(data){
   const seats=data.seats.map(({name,look,bot,client,managed,expected,pilot,evolved})=>({
     name,look,bot:!!bot,client,pilot:!!pilot&&!bot&&!!data.game,evolved:!!evolved&&!bot&&!!data.game,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
   }))
-  const r={id,mode,active:active??Date.now(),opening,stdRounds,fastTier,autoPaused,
+  const r={id,mode,...roomMeta(data),active:active??Date.now(),opening,stdRounds,fastTier,autoPaused,
     seats,chat,lastChat:chat.at(-1)?.id||0,owner:seats[data.owner]||seats.find(s=>!s.bot),recovering:true}
   if(data.game){
     start(r,data.game)
