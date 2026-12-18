@@ -645,7 +645,7 @@ function openRemote(h,reply){
       ? '付租 '+money(Math.min(utilMult(t)*r.steps,r.funds.rentLimit??Infinity)):routeInfo(t,r.path,r.funds).replace(/，余 .*/,'')
     const due=t.owner>=0 && t.owner!==my ? info.replace(/^付租? /,'付'+pl[t.owner].name+' ') : info
     const via=r.salary?'过起点 +'+money(r.salary):r.funds.reward && t.type!=='bank'?'过银行 +'+money(r.funds.reward):''
-    $('who').textContent=r.steps+' 步 · '+t.name
+    $('who').textContent=r.steps+' 步 · '+sitePrefix(r.end)+t.name
     $('what').textContent=[via,due===t.name?'':due].filter(Boolean).join(phone?'\n':' · ')||'到达'+t.name
   }
   const seen=new Set()
@@ -658,7 +658,8 @@ function openRemote(h,reply){
     const stem=S('line',{x1:p.x,y1:p.y,stroke:'#c2ffff','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'},tiles)
     const button=document.createElement('button')
     button.className='stepPin'
-    button.setAttribute('aria-label',r.steps+' 步到'+L[r.end].name)
+    if(isVictorySite(r.end))button.style.outline='2px solid #ffda72'
+    button.setAttribute('aria-label',r.steps+' 步到'+sitePrefix(r.end)+L[r.end].name)
     const dot=document.createElement('b')
     dot.textContent=r.steps
     button.append(dot)
@@ -748,7 +749,7 @@ function forkUI(h, reply) {
   })
   entries.forEach(({path,pos,i},rank)=>{
     const t=L[path.at(-1)], b=buttons[i], color=routeColors[rank]
-    const label=(multi ? (rank+1)+' · ' : '')+t.name
+    const label=(multi ? (rank+1)+' · ' : '')+sitePrefix(t.i)+t.name
     const info=routeInfo(t,path,h.funds[i])
     const note=(path.length<h.steps?'路障 · '+path.length+'步 ':'')+(info===t.name?'':info)
     b.className='btn route'
@@ -967,7 +968,7 @@ function guidePages(){
       ['破产','卖掉的地恢复为无主空地','半价变卖，免费层退零。卖光仍不够就出局，房东只收实际凑到的钱。','收租'],
       ['变卖','不够就卖楼卖地','可挑先卖哪处，付不起就出局。'],
       ...(std?[['贷款','决战前可救急','决战期间银行、现金格和新闻红包照常发钱，不再新增贷款。累计上限 '+money(s.creditLimit)+'，每次收租拿四分之一还。']]:[]),
-      ...(s.landmarks?[['地标胜利',s.landmarks.required+' 块达 '+s.landmarks.level+' 级，守 '+s.landmarks.days+' 天','皇冠标出六处地标，双格算一处。决战免费长楼也算，跌破四处要重新计时。点头像查看等级。','获胜']]:[]),
+      ...(s.landmarks?[['地标胜利',s.landmarks.required+' 块达 '+s.landmarks.level+' 级，守 '+s.landmarks.days+' 天','金边空心皇冠是地标，达标后变实心。双格只算一处。决战免费长楼也算，跌破四处要重新计时。点头像查看等级。','获胜']]:[]),
       ['获胜','最后一人获胜',s.landmarks?'也可守住地标提前获胜。':'其他人按出局先后倒排。']]
   ]
 }

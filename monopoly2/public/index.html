@@ -1323,6 +1323,12 @@ body.cinema #btns:empty {min-height:0}
         }
       }
       let ORDER = []
+      function isVictorySite(i) {
+        return !!snapshot?.landmarks?.sites[snapshot.lots?.[i]?.[6] ?? i]
+      }
+      function sitePrefix(i) {
+        return isVictorySite(i) ? '地标·' : ''
+      }
       function drawBoard() {
         slab()
         updateBeacon(snapshot?.forecast,true)
@@ -1362,7 +1368,8 @@ body.cinema #btns:empty {min-height:0}
           o.e = S('polygon', { class: 'edge', points: poly(dia(6)) }, o.g)
           o.b = S('g', { class: 'piece lot', transform: tr }, $('gBld'))
           o.n = S('g', { class: 'piece', transform: tr }, $('gLab'))
-          if(snapshot?.landmarks?.sites[i]){
+          if(isVictorySite(i)){
+            S('polygon',{points:poly(dia(4)),fill:'none',stroke:'#ffd87a','stroke-width':1.7,'pointer-events':'none'},o.g)
             o.crown=S('path',{d:'M-8 -5L-4 -1L0 -7L4 -1L8 -5L6 4H-6ZM-6 6H6',fill:'#ffda72',stroke:'#42260c','stroke-width':1.5,'stroke-linejoin':'round'},o.n)
           }
           o.n1 = S('text', { class: 'nm', y: 14 }, o.n)
@@ -1406,7 +1413,12 @@ body.cinema #btns:empty {min-height:0}
         o.l.setAttribute('fill', own ? mix(c, '#0b1020', 0.42) : '#141c33')
         o.r.setAttribute('fill', own ? mix(c, '#0b1020', 0.27) : '#10172b')
         o.n.setAttribute('class', 'piece' + (t.price && !own ? ' free' : ''))
-        o.n1.textContent = M.shortNames ? (placeName(i)||M.shortNames[t.name]||t.name)+(t.building?(t.building==='大饭店'?'·饭':'·商')+t.level:t.type==='big'?'·大':'') : t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?'·大':'')
+        if(o.crown){
+          const ready=own&&t.level>=snapshot.landmarks.level
+          o.crown.setAttribute('fill',ready?'#ffda72':'#1a2438')
+          o.crown.setAttribute('stroke',ready?'#563813':'#ffda72')
+        }
+        o.n1.textContent = M.shortNames ? (placeName(i)||M.shortNames[t.name]||t.name)+(t.building?(t.building==='大饭店'?'·饭':'·商')+t.level:t.type==='big'?(o.crown?'':'·大'):'') : t.name+(t.building?(t.building==='大饭店'?'·饭店':'·商场')+t.level:t.type==='big'?(o.crown?'':'·大'):'')
         o.n2.textContent = t.type==='bank' ? '经过领 '+money(snapshot?.bankAward||3000) : own
           ? (t.building==='商业中心'?'底租 ':'租 ') + (t.type === 'util' ? '骰×' + utilMult(t) : rent(t).toLocaleString())
           : t.price
@@ -1722,7 +1734,9 @@ body.cinema #btns:empty {min-height:0}
         else lots[i].e.classList.add('on')
         const row = (a, b) => `<p>${a}<b>${b}</b></p>`,
           own = t.owner >= 0
-        let h = `<h3>${t.name}</h3>`
+        let h = `<h3>${sitePrefix(i)}${t.name}</h3>`
+        if(isVictorySite(i))h+=row('地标胜利',t.level>=snapshot.landmarks.level?'已达标':snapshot.landmarks.level+' 级起算')
+        else if(t.type==='big'&&snapshot.landmarks)h+=row('普通双格','不计入地标')
         if (t.price) {
           h += row(own ? '业主' : '状态', own ? pl[t.owner].name : '可买')
           h += row('地价', money(t.price))
@@ -3075,13 +3089,16 @@ body.cinema #btns:empty {min-height:0}
               main = j === available.length - 1 && available.length <= 4 && !h.portraits
             b.disabled=!!h.shop && !!disabled
             b.className = 'btn' + (main ? ' main' : '')
-            b.textContent = start?cardLabel(label):label
+            const pickLot=h.sale||/^(怪兽 ·|路障 · 选择)/.test(h.text)
+            const atSite=h.coup||h.construction||['买下','盖房','加盖'].includes(label)
+            const prefix=pickLot&&Number.isInteger(value)&&value>=0?sitePrefix(value):atSite&&value?sitePrefix(p.pos):''
+            b.textContent = start?cardLabel(label):prefix+label
             if(h.shop && value){
               b.classList.add('offer')
               b.replaceChildren(miniCard(label))
               b.setAttribute('aria-label',label+' '+detail)
             }else if(start && value!=='roll')b.prepend(miniCard(label).firstChild)
-            if(h.coup && value)b.setAttribute('aria-label','政变，'+detail)
+            if(h.coup && value)b.setAttribute('aria-label',prefix+'政变，'+detail)
             const hint=detail || (start?({ally:'各免三次',remote:'自选步数',equal:'平分现金',monster:'夷平建筑',frame:'坐牢两天',block:'前方设障',slow:'限行两天',steal:'抽对手卡',reverse:'掉头走',free:'落地免租'})[value]:'')
             if(hint){
               const small=document.createElement('small')
@@ -3157,7 +3174,7 @@ body.cinema #btns:empty {min-height:0}
         else if (h.title)
           say(
             ask || h.kind === 'auto' ? who : '',
-            h.title,
+            (ask&&h.options.some(o=>o[0]==='买下'||o[0]==='盖房'||o[0]==='加盖')?sitePrefix(p.pos):'')+h.title,
             h.amt ? (h.plain ? '' : h.amt < 0 ? '−' : '+') + money(Math.abs(h.amt)) : '',
             h.note,
             h.plain ? '' : h.amt < 0 ? 'bad' : 'good',
