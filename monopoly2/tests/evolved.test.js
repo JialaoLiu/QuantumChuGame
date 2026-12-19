@@ -29,3 +29,18 @@ test('evolved hosted inference returns a legal offered action without runtime wr
     assert.equal(choice, 'roll')
   }
 })
+
+test('map champions handle purchases and routes without access to the draw pile', () => {
+  for (const mode of ['std', 'dubai', 'venice', 'fast']) {
+    const g = table(mode)
+    Object.defineProperty(g, 'pile', { get() { throw new Error('Private deck read') } })
+    const p = g.players[0]
+    const offer = [['买下', 1], ['放弃', 0]]
+    const action = evolvedChoice(g, p, offer, 0, {}, { cost: 3000 }, '买下地块？')
+    assert.ok([0, 1].includes(action))
+    p.items = ['remote']
+    const routes = g.paths(p, 2).map((path, i) => ({ path, steps: 2, key: 'route-' + i }))
+    const pick = evolvedChoice(g, p, [['2步', 2], ['取消', 0]], 0, { routes }, {}, '遥控骰子 · 选落点')
+    assert.ok(pick === 0 || routes.some(r => r.key === pick))
+  }
+})
