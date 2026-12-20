@@ -512,7 +512,10 @@ test('hospital and hotel stays do not overwrite jail turns from revenge', async 
   Object.assign(hotel, { owner: 1, level: 1, building: '大饭店', costs: [hotel.price, 2000] })
   p.items = []
   await g.property(p, hotel, 1)
-  assert.equal(p.skip,4)
+  assert.equal(p.skip, 3) // The hotel owner is also in jail.
+  hotel.owner = 2
+  await g.property(p, hotel, 1)
+  assert.equal(p.skip, 4)
 })
 
 test('only an unmodified valid response can advance a live server question', async () => {
@@ -2462,5 +2465,41 @@ test('pilot route decisions ignore hidden pile order',async()=>{
     const first=await decide()
     g.pile.reverse()
     assert.equal(await decide(),first)
+  }
+})
+
+test('jail alone suspends rent until release on every board', async () => {
+  for (const mode of ['std', 'dubai', 'venice', 'fast']) {
+    const g = game(mode), [visitor, owner] = g.players
+    visitor.items = ['free', 'redirect']
+    g.choose = () => assert.fail('No rent card should be requested')
+    const types = new Set()
+    for (const lot of g.lots) {
+      const t = g.lot(lot.i)
+      if (!t.price || types.has(t.type)) continue
+      types.add(t.type)
+      t.owner = owner.i
+      if (t.type === 'big') Object.assign(t, { level: 1, building: '大饭店' })
+      visitor.pos = t.i
+      const normal = g.rent(t, 7)
+      assert(normal > 0)
+      const before = [visitor.cash, owner.cash, visitor.skip]
+      for (const [jailed, stay] of [[1, null], [0, 'jail']]) {
+        Object.assign(owner, { jailed, stay })
+        assert.equal(g.rent(t, 7), 0)
+        assert.equal(g.snapshot().lots[t.i][2], 0)
+        let message
+        g.show = (_, text) => { message = text }
+        await g.property(visitor, t, 7)
+        assert.match(message, /地主正在坐牢/)
+        assert.deepEqual([visitor.cash, owner.cash, visitor.skip], before)
+        assert.deepEqual(visitor.items, ['free', 'redirect'])
+      }
+      for (const stay of ['hospital', null]) {
+        Object.assign(owner, { jailed: 0, stay, skip: 1 })
+        assert.equal(g.rent(t, 7), normal)
+      }
+    }
+    assert(types.has('prop'))
   }
 })

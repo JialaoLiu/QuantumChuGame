@@ -282,9 +282,12 @@ export class Game {
   full(t, owner = t.owner) {
     return !this.std && t.type === 'prop' && this.group(t).every((x) => x === t || x.owner === owner)
   }
+  inJail(p) {
+    return p.jailed > 0 || p.stay === 'jail'
+  }
   // owner and level can be overridden to quote the rent before buying or building
   rent(t, d = 1, owner = t.owner, level = t.level) {
-    if (owner < 0) return 0
+    if (owner < 0 || this.inJail(this.players[owner])) return 0
     if (this.std) {
       if (t.type === 'big') {
         const rates =
@@ -1253,6 +1256,9 @@ export class Game {
         rentSeats: [p.i,other.i],
         title: reason + ' · 实付 $0', note: landing + '，省下 ' + cash(n), zoom: p.pos,
       })
+      if (this.inJail(other)) return this.show('result', landing + ' · 地主正在坐牢，免付租金', 1500, {
+        title: '地主正在坐牢 · 实付 $0', note: landing, zoom: p.pos,
+      })
       if (n <= 0) return waive('决战单次最多付家当的 '+this.rentPercent+'%')
       if (this.allied(p, other)) return waive('同盟免租')
       const free = p.items.includes('free')
@@ -1545,7 +1551,7 @@ export class Game {
       case 'gotojail':
         return this.penalty(p, null, 0, true)
       case 'jail': {
-        const inmate = this.alive.find(q => q !== p && (q.jailed || q.stay==='jail'))
+        const inmate = this.alive.find(q => q !== p && this.inJail(q))
         return this.show('result', p.name + ' 探监 · ' + (inmate ? '和' + inmate.name + '打招呼' : '空无一人'), 1050,
           { scene: 'visit', zoom: p.pos, target: p.i, inmate: inmate?.i, note: '只是探监，不用停留' })
       }

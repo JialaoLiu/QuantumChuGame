@@ -505,6 +505,7 @@ function routeInfo(t, path, funds) {
   if (t.owner < 0) return funds.balance >= t.price
     ? '可买 '+money(t.price)+'，余 '+money(funds.balance-t.price)
     : '不足 '+money(t.price)
+  if (snapshot.players[t.owner].jailed > 0 || snapshot.players[t.owner].stay === 'jail') return '地主坐牢，免租'
   if (pl[my].allies.includes(pl[t.owner].name)) return '免租'
   const raw=t.type==='util'?utilMult(t)*path.length:rent(t)
   const due=Math.min(raw,funds.rentLimit??Infinity)
@@ -641,7 +642,7 @@ function openRemote(h,reply){
     }
     line.setAttribute('points',[start,...r.path].map(i=>P[i].x+','+P[i].y).join(' '))
     const info=t.type==='tax'?'缴税 '+money(DATA[r.end][2]*snapshot.index):
-      t.type==='util' && t.owner>=0 && t.owner!==my && !pl[my].allies.includes(pl[t.owner].name)
+      t.type==='util' && rent(t)>0 && t.owner>=0 && t.owner!==my && !pl[my].allies.includes(pl[t.owner].name)
       ? '付租 '+money(Math.min(utilMult(t)*r.steps,r.funds.rentLimit??Infinity)):routeInfo(t,r.path,r.funds).replace(/，余 .*/,'')
     const due=t.owner>=0 && t.owner!==my ? info.replace(/^付租? /,'付'+pl[t.owner].name+' ') : info
     const via=r.salary?'过起点 +'+money(r.salary):r.funds.reward && t.type!=='bank'?'过银行 +'+money(r.funds.reward):''
