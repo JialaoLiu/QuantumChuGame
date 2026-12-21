@@ -506,6 +506,7 @@ body.cinema #btns:empty {min-height:0}
     </div>
     <div id="growClock" hidden></div><aside id="shoe" hidden>
       <button id="pilot" type="button" aria-pressed="false" hidden>托管</button>
+      <button id="strategicPilot" type="button" aria-pressed="false" hidden>高级托管</button>
       <button id="evolvedPilot" type="button" aria-pressed="false" hidden>超级托管</button>
       <button id="deckKey" aria-expanded="false" aria-label="查看弃牌堆"><i class="pokerBack"></i><b></b></button>
       <div id="discardList" hidden></div>
@@ -2846,10 +2847,14 @@ body.cinema #btns:empty {min-height:0}
       }
       $('pilot').onclick=()=>{
         if(viewing || !snapshot || !roster[my]) return
-        if(superEnabled() && roster[my].evolved)
+        if(developerState.enabled && (roster[my].strategic || roster[my].evolved))
           send({type:'pilotMode',mode:'original',matchId:snapshot.matchId})
         else
           send({type:'pilot',enabled:!roster[my].pilot,matchId:snapshot.matchId})
+      }
+      $('strategicPilot').onclick=()=>{
+        if(!developerState.enabled || viewing || !snapshot || !roster[my])return
+        send({type:'pilotMode',mode:roster[my].strategic?'off':'strategic',matchId:snapshot.matchId})
       }
       $('evolvedPilot').onclick=()=>{
         if(!superEnabled() || viewing || !snapshot || !roster[my]) return
@@ -2857,11 +2862,15 @@ body.cinema #btns:empty {min-height:0}
       }
       function refreshHud() {
         const pilot=$('pilot'), evolvedButton=$('evolvedPilot'), active=!!roster[my]?.pilot,
-          evolvedActive=active&&!!roster[my]?.evolved, me=pl[my],
+          strategicActive=active&&!!roster[my]?.strategic, evolvedActive=active&&!!roster[my]?.evolved, me=pl[my],
           showPilot=shouldShowPilot({developer:developerState.enabled,activePilot:active,viewing,hasPlayer:!!me,out:!!me?.out,ended:snapshot.phase.kind==='end'})
         pilot.hidden=!showPilot
-        pilot.textContent=active?(superEnabled()&&evolvedActive?'切回原托管':'取消托管'):'托管'
-        pilot.setAttribute('aria-pressed',String(active&&!evolvedActive))
+        pilot.textContent=active?(developerState.enabled&&(evolvedActive||strategicActive)?'普通托管':'取消托管'):'托管'
+        pilot.setAttribute('aria-pressed',String(active&&!evolvedActive&&!strategicActive))
+        const advanced=$('strategicPilot')
+        advanced.hidden=!showPilot || !developerState.enabled
+        advanced.textContent=strategicActive?'取消高级托管':'高级托管'
+        advanced.setAttribute('aria-pressed',String(strategicActive))
         evolvedButton.hidden=!showPilot || !superEnabled()
         evolvedButton.textContent=evolvedActive?'取消超级托管':'超级托管'
         evolvedButton.setAttribute('aria-pressed',String(evolvedActive))

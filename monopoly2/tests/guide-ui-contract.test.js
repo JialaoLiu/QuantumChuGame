@@ -106,7 +106,7 @@ test('corrected guide copy keeps every audited rule qualifier and Venice uses th
   for (const part of ['免租时也不触发对方大饭店住宿', '陷害盟友立即解盟', '一方出局同盟结束']) assert.ok(text('同盟').includes(part), '同盟: ' + part)
   for (const part of ['付给原业主', '地契和全部楼层一并过户', '免本次租金及大饭店住宿']) assert.ok(text('政变').includes(part), '政变: ' + part)
   for (const part of ['只能对对手一处有楼地产使用', '无目标时不能打出', '原地主失去地契且无退款', '双格大地两格一起变为无主空地']) assert.ok(text('怪兽').includes(part), '怪兽: ' + part)
-  for (const part of ['免本次租金及大饭店住宿', '超时且现金不足会自动用', '托管仅在付租会破产时用']) assert.ok(text('免租').includes(part), '免租: ' + part)
+  for (const part of ['免本次租金及大饭店住宿', '超时且现金不足会自动用', '托管会结合现金和租金决定是否使用']) assert.ok(text('免租').includes(part), '免租: ' + part)
   const std = sectionsFor('std')
   const dust = sectionsFor('dubai')[2].rows[0]
   const tide = sectionsFor('venice')[2].rows[0]
@@ -140,9 +140,9 @@ test('developer title taps 1-5 are silent, 6-9 count down 4..1, and exact 2000ms
     state = rules.tapDeveloper(state, start + (count - 1) * 2000, storage)
     assert.equal(state.enabled, false)
     assert.equal(state.count, count)
-    assert.equal(state.hint, count < 6 ? '' : '还有 ' + (10 - count) + ' 步进入开发者模式')
+    assert.equal(state.hint, count < 6 ? '' : '还有 ' + (10 - count) + ' 步进入超级开发者模式')
   }
-  assert.equal(state.hint, '还有 1 步进入开发者模式')
+  assert.equal(state.hint, '还有 1 步进入超级开发者模式')
   assert.equal(storage.writes, 0, 'no persistence before the tenth tap')
   assert.equal(rules.readDeveloperFlag(storage), false)
 })
@@ -154,19 +154,19 @@ test('the tenth tap enters developer mode, persists once, survives recreation, a
   for (let tap = 1; tap <= 9; tap++) { now += 900; state = rules.tapDeveloper(state, now, storage) }
   now += 900
   state = rules.tapDeveloper(state, now, storage)
-  assert.deepEqual(state, { enabled: true, count: 10, lastTap: now, hint: '已进入开发者模式' })
+  assert.deepEqual(state, { enabled: true, count: 10, lastTap: now, hint: '已进入超级开发者模式' })
   assert.equal(storage.writes, 1)
   assert.equal(storage.getItem(rules.DEVELOPER_STORAGE_KEY), rules.DEVELOPER_STORAGE_VALUE)
   assert.equal(storage.getItem(rules.DEVELOPER_STORAGE_KEY), 'true')
   assert.equal(rules.readDeveloperFlag(storage), true)
   state = rules.tapDeveloper(state, now + 999999, storage)
   assert.equal(state.enabled, true)
-  assert.equal(state.hint, '你已经是开发者了')
+  assert.equal(state.hint, '你已经是超级开发者了')
   assert.equal(storage.writes, 1, 'already enabled clicks never rewrite storage')
   const restored = rules.createDeveloperState(rules.readDeveloperFlag(storage))
   assert.deepEqual(restored, { enabled: true, count: 0, lastTap: null, hint: '' })
   const afterReload = rules.tapDeveloper(restored, 42, memoryStorage())
-  assert.equal(afterReload.hint, '你已经是开发者了')
+  assert.equal(afterReload.hint, '你已经是超级开发者了')
   assert.equal(afterReload.enabled, true)
 })
 
@@ -175,7 +175,7 @@ test('a tap gap over 2000ms restarts the streak at one and clears any countdown'
   let state = rules.createDeveloperState()
   let now = 5000000
   for (let tap = 1; tap <= 6; tap++) { now += 300; state = rules.tapDeveloper(state, now, storage) }
-  assert.equal(state.hint, '还有 4 步进入开发者模式')
+  assert.equal(state.hint, '还有 4 步进入超级开发者模式')
   let next = rules.tapDeveloper(state, now + 2001, storage)
   assert.equal(next.count, 1)
   assert.equal(next.hint, '')
@@ -198,7 +198,7 @@ test('storage failures are safe: missing flag reads false and in-session unlock 
   let state = rules.createDeveloperState(rules.readDeveloperFlag(broken))
   for (let tap = 1; tap <= 10; tap++) state = rules.tapDeveloper(state, tap * 100, broken)
   assert.equal(state.enabled, true)
-  assert.equal(state.hint, '已进入开发者模式')
+  assert.equal(state.hint, '已进入超级开发者模式')
   assert.match(rules.tapDeveloper(state, 99999, broken).hint, /已经/)
 })
 

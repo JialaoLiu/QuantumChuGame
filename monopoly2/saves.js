@@ -63,7 +63,7 @@ export function storage(dir) {
     const {id,mode,opening,stdRounds,fastTier,active,chat,autoPaused}=r
     const data={version:1,id,mode,roomName:r.roomName,isPrivate:r.isPrivate,opening,stdRounds,fastTier,active,chat,autoPaused,
       owner:r.seats.indexOf(r.owner),paused:!!r.game?.paused,
-      seats:r.seats.map(s=>({name:s.name,look:s.look,bot:s.bot,client:s.client,pilot:!!s.pilot,evolved:!!s.evolved,
+      seats:r.seats.map(s=>({name:s.name,look:s.look,bot:s.bot,client:s.client,pilot:!!s.pilot,evolved:!!s.evolved,strategic:!!s.strategic,
         expected:!!s.ws||!!s.expected,managed:!!r.game&&s.managed===r.game.matchId})),
       game:r.game?r.saved:null}
     const tmp=file(id)+'.tmp'

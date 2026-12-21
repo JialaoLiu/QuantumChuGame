@@ -19,16 +19,16 @@ function createDeveloperState(enabled = false) {
   return { enabled: !!enabled, count: 0, lastTap: null, hint: '' }
 }
 function tapDeveloper(state, now, storage = null) {
-  if (state.enabled) return { ...state, hint: '你已经是开发者了' }
+  if (state.enabled) return { ...state, hint: '你已经是超级开发者了' }
   const gap = state.lastTap == null ? null : now - state.lastTap
   const count = gap == null || gap > DEVELOPER_RESET_MS || gap < 0 ? 1 : state.count + 1
   if (count >= DEVELOPER_TAPS_REQUIRED) {
     if (storage) saveDeveloperFlag(storage)
-    return { enabled: true, count: DEVELOPER_TAPS_REQUIRED, lastTap: now, hint: '已进入开发者模式' }
+    return { enabled: true, count: DEVELOPER_TAPS_REQUIRED, lastTap: now, hint: '已进入超级开发者模式' }
   }
   return {
     enabled: false, count, lastTap: now,
-    hint: count >= DEVELOPER_HINT_FROM ? '还有 ' + (DEVELOPER_TAPS_REQUIRED - count) + ' 步进入开发者模式' : '',
+    hint: count >= DEVELOPER_HINT_FROM ? '还有 ' + (DEVELOPER_TAPS_REQUIRED - count) + ' 步进入超级开发者模式' : '',
   }
 }
 function shouldShowPilot({ developer = false, activePilot = false, viewing = false, hasPlayer = false, out = false, ended = false } = {}) {
@@ -54,11 +54,11 @@ const GUIDE_CARD_COPY = {
   },
   免租: {
     brief: '免租也免住宿',
-    detail: '落地付租时可免本次租金及大饭店住宿。在线超时且现金不足会自动用；托管仅在付租会破产时用。自有地和同盟免租不耗卡。',
+    detail: '落地付租时可免本次租金及大饭店住宿。在线超时且现金不足会自动用；托管会结合现金和租金决定是否使用。自有地和同盟免租不耗卡。',
   },
   免罪: {
     brief: '可挡一次入狱，不能免罚款',
-    detail: '可挡他人陷害、被嫁祸入狱、进监狱格或机会翻到坐牢；不能挡罚款，自己用陷害自囚也不可用。在线超时自动用，托管不用。',
+    detail: '可挡他人陷害、被嫁祸入狱、进监狱格或机会翻到坐牢；不能挡罚款，自己用陷害自囚也不可用。在线超时自动用，托管会按局面处理。',
   },
   遥控骰子: {
     brief: '自己选步数',
@@ -110,7 +110,7 @@ function guideCardRows(G, snapshot, money) {
 function guideDeckNote(G) {
   const cards = Object.values(G.cards)
   const total = cards.reduce((sum, card) => sum + card[1], 0)
-  return '牌堆只含这 ' + cards.length + ' 种道具牌，全桌共用 ' + total + ' 张，每人手牌上限 ' + G.handLimit + ' 张。用掉、换掉、没买的和出局者的牌都进弃牌堆；牌堆空了才洗回弃牌。抢来的牌直接补回抢夺卡的空位；满手抽牌或买牌时，超时或托管放弃新牌。点牌堆看弃牌。'
+  return '牌堆只含这 ' + cards.length + ' 种道具牌，全桌共用 ' + total + ' 张，每人手牌上限 ' + G.handLimit + ' 张。用掉、换掉、没买的和出局者的牌都进弃牌堆；牌堆空了才洗回弃牌。抢来的牌直接补回抢夺卡的空位；满手抽牌或买牌时，超时放弃新牌，托管会比较手牌后选择。点牌堆看弃牌。'
 }
 function guideChanceRows(G) {
   return [
@@ -958,7 +958,7 @@ function guidePages(){
   const floors=std?G.street:G.quick
   const buildings=std?[['商业中心','转盘决定租金','空地至五级底租为地价 × '+G.mall.join('、')+'，盖楼后再乘转盘 1～3。'],['大饭店','固定租金，停一天','空地至五级为地价 × '+G.hotel.join('、')+'。只收一次。']]:[]
   return [
-    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线托管时，电脑先帮你走，牌给你留着。照常买地盖楼，免费抽卡，不买卡。只有付租会破产时用一张免租。重连自动回座。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'经过或停在银行领钱。':'经过起点领钱。')],['买地',std?'踩到空地可以买':'地价全局固定',std?'放弃就留空，不拍卖。':'空地按标价购买，盖一层花地价的一半。两项都不随收入涨。放弃后仍是空地。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'小地空地收地价 ×'+G.street[0]+'，同主同街相邻的地合收。':'决战前房租不随天数涨，凑齐同组租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
+    [['先后手','开局两骰，大点先走','同点的人单独重掷。头像数字是行动顺序。玩家卡按现金降序，同额按行动顺序，出局者排最后。断线后按普通托管继续，会选路、出牌、买卡和处理租金。重连自动接手。主动开启的托管则保留到手动取消。'],['掷骰子','按点数走','掷前可出一张主动卡。'+(std?'经过或停在银行领钱。':'经过起点领钱。')],['买地',std?'踩到空地可以买':'地价全局固定',std?'放弃就留空，不拍卖。':'空地按标价购买，盖一层花地价的一半。两项都不随收入涨。放弃后仍是空地。'],['盖楼','回到自家地加盖','每次加一层，升级提高房租。'],['收租','别人踩到就付钱',std?'小地空地收地价 ×'+G.street[0]+'，同主同街相邻的地合收。':'决战前房租不随天数涨，凑齐同组租金翻倍。'],['获胜','最后没破产的人赢','付不起先变卖，仍不足就出局。']],
     flattenGuideSections(guideCardSections({ G, snapshot, mode, std, money })),
     Object.entries(tiles).filter(([k])=>L.some(t=>t.type===k)).map(([k,row])=>[...row,'tile:'+k]),
     [...buildings,...floors.slice(1).map((v,i)=>[(i+1)+' 级'+(i===floors.length-2?' · 顶级':''),(std?'小地地价 ×':'基础租金 ×')+v,'地价乘此倍数，再乘当前租金倍率 '+s.mult+'。','楼',i+1]),['变卖','先挑一处卖','按'+(std?'实际花费':'固定地价和建造费')+'退一半，免费层不退钱。超时尽量少损失本金。']],
@@ -1379,13 +1379,14 @@ function addTrustToken(p){
 }
 function updateTrust(p,managed){
   const c=p.card, gold=managed&&!!roster[p.i]?.evolved
+  const advanced=managed&&!!roster[p.i]?.strategic
+  const title=advanced?'高级托管':gold?'超级托管':'托管中'
   p.tok?.classList.toggle('superPilot',gold)
-  if(c.classList.contains('superPilot')!==gold){
-    c.classList.toggle('superPilot',gold)
-    c.querySelector('.trustBadge b').textContent=gold?'超级托管':'托管中'
-    const label=p.tok?.querySelector('.tokenTrust text')
-    if(label)label.textContent=gold?'超级':'托管'
-  }
+  c.classList.toggle('superPilot',gold)
+  c.classList.toggle('strategicPilot',advanced)
+  if(managed)c.querySelector('.trustBadge b').textContent=title
+  const label=p.tok?.querySelector('.tokenTrust text')
+  if(label)label.textContent=advanced?'高级':gold?'超级':'托管'
   p.tok?.classList.toggle('managed',managed)
   if(managed===c.classList.contains('managed') && !(p.out&&c.classList.contains('returned')))return
   const back=!managed&&!p.out&&snapshot.phase.kind!=='end'
@@ -1393,7 +1394,7 @@ function updateTrust(p,managed){
   c.classList.toggle('managed',managed)
   arrangeLabels()
   c.classList.toggle('returned',back)
-  c.querySelector('.trustBadge b').textContent=back?'回来了':gold?'超级托管':'托管中'
+  c.querySelector('.trustBadge b').textContent=back?'回来了':title
   if(back)c.badgeTimer=setTimeout(()=>c.classList.remove('returned'),1200)
 }
 

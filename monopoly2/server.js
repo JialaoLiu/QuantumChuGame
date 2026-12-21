@@ -6,6 +6,7 @@ import { readFileSync, createReadStream, statSync } from 'node:fs'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game, guideData, showdownRules, choices, defaultLimit, funds } from './game.js'
 import { pilotChoice } from './pilot.js'
+import { strategicChoice } from './strategy.js'
 import { evolvedChoice } from './ai/evolved.js'
 import { MODES, MAPS } from './board.js'
 
@@ -98,7 +99,7 @@ function hasPilot(room) {
   return !!room.game && room.game.phase?.kind!=='end' && room.seats.some(s=>s.pilot&&!s.bot)
 }
 function seats(room) {
-  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws, pilot: !!room.game && !!s.pilot && !s.bot, evolved: !!room.game && !!s.pilot && !!s.evolved && !s.bot, managed: !!room.game && !s.bot && (!!s.pilot || s.managed===room.game.matchId && !s.ws) }))
+  return room.seats.map((s) => ({ name: s.name, look: s.look, bot: s.bot, online: !!s.ws, pilot: !!room.game && !!s.pilot && !s.bot, evolved: !!room.game && !!s.pilot && !!s.evolved && !s.bot, strategic: !!room.game && !!s.pilot && !!s.strategic && !s.bot, managed: !!room.game && !s.bot && (!!s.pilot || s.managed===room.game.matchId && !s.ws) }))
 }
 function broadcast(room, event) {
   for (const s of room.seats) if (s.ws) send(s.ws, event)
@@ -354,15 +355,17 @@ function start(room, saved) {
       duelRound: selectedDay(room),
       online: (i) => !!room.seats[i].ws,
       bot: (i) => room.seats[i].bot,
-      pilot: i => room.seats[i]?.pilot,
+      pilot: i => room.seats[i]?.pilot || (!room.seats[i].bot && !room.seats[i].ws),
       choosePolicy: (current, player, options, bot, data, strategy, text) => {
         const seat = room.seats[player.i]
-        if (seat?.pilot && seat.evolved && !seat.bot) {
-          try { return evolvedChoice(current, player, options, bot, data, strategy, text) }
+        if (seat?.pilot && (seat.strategic || seat.evolved) && !seat.bot) {
+          const policy = seat.strategic ? strategicChoice : evolvedChoice
+          try { return policy(current, player, options, bot, data, strategy, text) }
           catch (error) {
-            console.error('Evolved hosted choice failed', room.id, player.i, error)
+            console.error('Hosted choice failed', room.id, player.i, error)
             seat.evolved = false
-            postLine(room, { system: true, text: seat.name + ' 的新托管暂时不可用，已切回原托管' })
+            seat.strategic = false
+            postLine(room, { system: true, text: seat.name + ' 的托管暂时不可用，已切回普通托管' })
             info(room, true)
           }
         }
@@ -392,6 +395,7 @@ function start(room, saved) {
   for(const seat of room.seats){
     clearTimeout(seat.noticeTimer)
     seat.pilot = false
+    seat.strategic = false
     seat.evolved = false
     seat.managed = !seat.bot && !seat.ws ? game.matchId : null
     seat.announced = false
@@ -432,8 +436,8 @@ function finishRecovery(room){
 }
 function recover(data){
   const {id,mode,active,opening,stdRounds,fastTier,autoPaused,chat=[]}=data
-  const seats=data.seats.map(({name,look,bot,client,managed,expected,pilot,evolved})=>({
-    name,look,bot:!!bot,client,pilot:!!pilot&&!bot&&!!data.game,evolved:!!evolved&&!bot&&!!data.game,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
+  const seats=data.seats.map(({name,look,bot,client,managed,expected,pilot,evolved,strategic})=>({
+    name,look,bot:!!bot,client,pilot:!!pilot&&!bot&&!!data.game,evolved:!!evolved&&!bot&&!!data.game,strategic:!!strategic&&!!pilot&&!evolved&&!bot&&!!data.game,expected:!!expected&&!bot,managed:managed?data.game?.matchId:null
   }))
   const r={id,mode,...roomMeta(data),active:active??Date.now(),opening,stdRounds,fastTier,autoPaused,
     seats,chat,lastChat:chat.at(-1)?.id||0,owner:seats[data.owner]||seats.find(s=>!s.bot),recovering:true}
@@ -504,6 +508,7 @@ function depart(ws,explicit=false) {
     const mark=()=>{
       if(seat.ws || r.game!==game || game.phase?.kind==='end' || game.players[r.seats.indexOf(seat)]?.out)return
       seat.managed=game.matchId
+      if(game.phase?.actor===r.seats.indexOf(seat))game.schedulePilot()
       if(!explicit)presence(r,seat,true)
     }
     if(ws.timedOut || explicit)mark()
@@ -628,10 +633,12 @@ function handle(ws, msg) {
   if(msg.type==='pilot' || msg.type==='pilotMode'){
     const game=r.game, i=r.seats.indexOf(ws.seat)
     if(!game || game.matchId!==msg.matchId || game.phase?.kind==='end' || ws.seat.bot || game.players[i].out)return
-    let pilot=!!ws.seat.pilot, evolved=!!ws.seat.evolved
+    let pilot=!!ws.seat.pilot, evolved=false, strategic=false
     if(msg.type==='pilot'){
       if(typeof msg.enabled!=='boolean')return
       pilot=msg.enabled; evolved=false
+    } else if(msg.mode==='strategic'){
+      pilot=true; strategic=true
     } else if(msg.mode==='evolved'){
       pilot=true; evolved=true
     } else if(msg.mode==='original'){
@@ -639,8 +646,8 @@ function handle(ws, msg) {
     } else if(msg.mode==='off'){
       pilot=false; evolved=false
     } else return
-    if(pilot===!!ws.seat.pilot && evolved===!!ws.seat.evolved)return
-    ws.seat.pilot=pilot; ws.seat.evolved=pilot&&evolved
+    if(pilot===!!ws.seat.pilot && evolved===!!ws.seat.evolved && strategic===!!ws.seat.strategic)return
+    ws.seat.pilot=pilot; ws.seat.evolved=pilot&&evolved; ws.seat.strategic=pilot&&strategic
     info(r,true)
     if(game.phase?.kind==='opening')state(r,ws)
     if(game.phase?.kind==='ask' && game.phase.actor===i){

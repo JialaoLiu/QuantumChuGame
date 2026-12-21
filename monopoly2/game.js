@@ -665,7 +665,7 @@ export class Game {
     const plan=[]
     const value=a=>a.stack.at(-1)/2
     assets.sort((a,b)=>this.rent(a.t)-this.rent(b.t))
-    if (assets.length>1 && total>gap && assets.some(a=>total-a.stack[0]/2>=gap) && this.io.online(p.i)) {
+    if (assets.length>1 && total>gap && assets.some(a=>total-a.stack[0]/2>=gap) && (this.io.online(p.i) || this.piloting(p.i))) {
       const options=[['自动挑选',-1,'损失最小'],...assets.map(a=>[
         a.t.name+' · '+(a.t.i+1)+'号',a.t.i,(a.t.level?'拆一层':'卖地')+' +'+cash(value(a))
       ])]
@@ -969,7 +969,7 @@ export class Game {
   }
   async roll(p,until=0,retry=null) {
     const resume=(card=null)=>{
-      if(this.closed||!this.io.online(p.i)||this.phase?.kind==='ask'&&this.phase.end<=Date.now())return [randomInt(1,7),randomInt(1,7)]
+      if(this.closed||(!this.io.online(p.i)&&!this.piloting(p.i))||this.phase?.kind==='ask'&&this.phase.end<=Date.now())return [randomInt(1,7),randomInt(1,7)]
       return this.roll(p,this.phase?.kind==='ask'?this.phase.end:until,card)
     }
     const targets = this.alive.filter((q) => q !== p).sort((a, b) => b.cash - a.cash)
@@ -1439,7 +1439,7 @@ export class Game {
           {shop:true,stock:cards,trustee:0,strategy:{declined}},0,p.i)
         if(!k)break
         if(await this.takeOffer(p,stock.indexOf(k),'商店'))bought++
-        else if(!this.io.online(p.i)||this.phase?.end<=Date.now())break
+        else if((!this.io.online(p.i)&&!this.piloting(p.i))||this.phase?.end<=Date.now())break
         else declined.add(k)
       }
     } finally {
