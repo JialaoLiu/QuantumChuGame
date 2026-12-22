@@ -94,6 +94,8 @@ h2{font-size:clamp(56px,min(7.4vw,15vh),148px);line-height:1.05;white-space:nowr
   #go{width:100%;height:58px;margin-top:56px;font-size:19px;background:rgba(255,255,255,.2)}
   #meta{left:var(--pad);right:auto;bottom:calc(92px + env(safe-area-inset-bottom,0px))}#meta span{margin:0 8px 0 0;padding:0 12px;border-radius:9px;background:rgba(255,255,255,.13);font-size:14px;line-height:2.1}
   #host{right:50%;margin-right:calc(var(--fig)/-2);bottom:calc(258px + env(safe-area-inset-bottom,0px) - var(--fig)*.13)}
+  /* The title stands on the host's feet, so they fade out behind it */
+  main:has(#host:not([hidden]))::after{content:"";position:absolute;z-index:1;left:0;right:0;bottom:0;height:calc(236px + min(17vw,120px));background:linear-gradient(0deg,rgba(9,10,16,.86) 0,rgba(9,10,16,.8) 72%,transparent);pointer-events:none}
 }
 @media (max-aspect-ratio:4/5) and (max-width:350px){h1 span{display:none}}
 /* Tablets held upright */
