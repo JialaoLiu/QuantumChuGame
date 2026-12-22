@@ -1126,7 +1126,6 @@ body.lobby #shoe:not([hidden]),body:has(.screen.on) #shoe:not([hidden]){display:
  @keyframes goldPulse {from{opacity:.72;transform:scale(.94,.92)}to{opacity:1;transform:scale(1.03,1)}}
 }
 
-#strategicPilot {min-height:40px;padding:0 12px;border-radius:12px;background:#153633;color:#b6ffea;font:700 14px var(--disp);box-shadow:inset 0 0 0 1px #6dd8bc90}
-#strategicPilot[aria-pressed=true],#tl .strategicPilot .trustBadge {background:#79dcc1;color:#102824}
+#tl .strategicPilot .trustBadge {background:#79dcc1;color:#102824}
 body.phone #shoe:not([hidden]) {gap:4px}
-body.phone #shoe :is(#pilot,#strategicPilot,#evolvedPilot) {padding:0 6px;font-size:12px;min-width:0}
+body.phone #shoe :is(#pilot,#evolvedPilot) {padding:0 6px;font-size:12px;min-width:0}
