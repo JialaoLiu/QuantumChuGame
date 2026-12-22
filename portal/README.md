@@ -33,9 +33,9 @@
 | `img/cover-<id>.webp` | 360×360 | 图标，名字直接印在下方 |
 | `img/<id>-wide.webp` | 1920×1200 | 电脑和横屏背景，主体放右边 |
 | `img/<id>-tall.webp` | 744×1200 | 竖屏背景 |
-| `img/host-<id>.webp` | 860×860，透明底 | 店主 |
+| `img/host-<id>.webp` | 860×860，透明底 | 店主，用这个项目自己的画风，脚底留在图的最下面 |
 
-可选 `img/host-<id>-open.webp`，点店主时显示；没有就写 `open: false`。
+可选 `img/host-<id>-open.webp`，点店主时显示的动作；没有就写 `open: false`。
 缺图也能用：没有图标会在 `tile` 底色上直接写名字，没有背景就是深色底。
 
 | 字段 | 意思 |
