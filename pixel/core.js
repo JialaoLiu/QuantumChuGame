@@ -33,7 +33,7 @@ export class Game {
   save() { return { px: this.px + this.loose(), cr: this.cr + this.loose(1), light: this.light, births: this.births, best: this.best, w: this.w, tech: this.tech, awake: this.awake, fates: this.fates, auto: this.auto, perm: this.perm, time: this.time, start: this.start, core: this.core, mill: this.mill, ore: this.ore, vat: this.drones.reduce((q, o) => o.load ? [q[0] + o.load[0], q[1] + o.load[1]] : q, this.vat), base: [this.base.x, this.base.y], won: this.won, seen: this.seen, cells: this.cur.type.join(''), at: this.home || [this.ship.x, this.ship.y] }; }
   loose(k = 0) { let v = 0; const p = this.p; for (let i = 0; i < p.n; i++) if (p.k[i] === k) v += p.v[i]; return k ? v : v * this.s.value; } // 还掉在地上的也算进存档
   begin() {
-    this.p.n = 0; this.stats(); this.cur = this.make(); this.n = 1; this.done = false; this.hue = 0; this.sweep = null; this.intro = 0; this.home = null; this.start = this.time; this.mill = 0; this.ore = [0, 0]; this.vat = [0, 0]; this.batch = 0; this.warm = 0; this.haul = 0; this.place(MX, MY); this.from = null; // ore 机舱里的原矿 [块数, 值多少晶体]，vat 台子上还没炼的
+    this.p.n = 0; this.stats(); this.cur = this.make(); this.n = 1; this.done = false; this.hue = 0; this.sweep = null; this.intro = 0; this.home = null; this.start = this.time; this.mill = 0; this.ore = [0, 0]; this.vat = [0, 0]; this.batch = 0; this.brew = 0; this.chill = 0; this.warm = 0; this.haul = 0; this.place(MX, MY); this.from = null; // ore 机舱里的原矿 [块数, 值多少晶体]，vat 台子上还没炼的
     this.ship = { x: MX, y: MY, vx: 0, vy: 0, a: Math.PI / 2, aim: null };
     this.wings = []; this.hunters = []; this.drones = []; this.bots = []; this.mines = []; this.embers = []; this.fires = new Map; this.load = null; this.shots = []; this.rockets = []; this.holes = []; this.ray = null; this.balls = []; this.queue = []; this.acts = []; this.rest = {}; this.spare = {}; this.calm = 0; this.cd = {}; this.spin = 0;
     this.path = []; this.think = 0; this.manual = null; this.jam = 0; this.freeing = 0; this.clear = 0; this.boost = 0; this.wait = 0; this.gold = 0; this.gain = 0; this.crew();
@@ -320,8 +320,9 @@ export class Game {
     const s = this.ship, D = WEAPONS, W = this.w, id = o.id, dmg = D[id].dmg(W[id] || 1) * this.s.might, size = AWAKE[id].size(o.l); o.t += dt; const due = n => o.n < Math.min(size, n);
     if (o.all === undefined) { o.all = this.charge(o); o.pot = this.spare[id] || 0; this.spare[id] = 0; } const fill = k => { o.pot += o.all * k; }, end = () => { this.spare[id] = Math.min(o.pot, o.all); return true; };
     const bore = (len, wide, base) => this.drill(o, len, wide, base, true);
-    if (id === 'laser') { // 充能炮：蓄 0.8 秒，先钻进去再炸开；级别越高威力越大
+    if (id === 'laser') { // 充能炮：蓄 0.8 秒，打在矿的表面当场炸开，不穿进去；级别越高威力越大
       if (o.t < .8) { const t = s.aim; if (t) o.a = Math.atan2(t.y - s.y, t.x - s.x); s.nose = o.a; return false; }
+      if (!this.lineup(o.a, 640, 1.2).length) { const t = this.find(s.x, s.y, 600); if (t) o.a = Math.atan2(t.y - s.y, t.x - s.x); else if (!o.shot && (o.hold = (o.hold || 0) + dt) < 6) { s.nose = null; o.t = .799; return false; } } o.shot = 1; // 蓄力时目标先碎了：换一块打；附近没矿就憋着，不朝空地放
       fill(1 / size); const q = this.crater(o, 640, 1.2, dmg * 1.6);
       s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 1.9 * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(o.a, q.len, q.rad * 1.5, q.rad); o.t = .35; return ++o.n >= size ? end() : false; }
     if (id === 'missile') { // 弹幕：一枚接一枚，各找各的
@@ -357,9 +358,9 @@ export class Game {
     let at = 1e9, rest = null; for (const [c, r, d] of this.lineup(o.a, len, wide, from)) { if (d > at + CW * .8) break; if (!this.crush(o, c, r, base) && !rest && this.live(c, r)) { rest = [c, r]; at = d; if (dump) { this.hit(c, r, o.pot, true, o.tag || o.id + '+'); o.pot = 0; } } }
     return { len: rest ? Math.max(18, at - CW * .45) : len, stop: rest ? 1 : 0, rest };
   }
-  crater(o, len, wide, base) { // 充能炮：先用一半的劲往里钻，钻不动的地方炸出一个坑，劲有多大坑就有多大
+  crater(o, len, wide, base) { // 充能炮：不往里钻。光束碰到的第一块矿就是落点，停在石头表面，所有的劲都在那里炸成一个坑，劲有多大坑就有多大
     const near = this.lineup(o.a, len, wide)[0]; if (!near) return { len, stop: 0 }; o.a = Math.atan2(cy(near[1]) - this.ship.y, cx(near[0], near[1]) - this.ship.x);
-    const keep = o.pot * .5; o.pot -= keep; const t = this.drill(o, len, wide, base, false); o.pot += keep; if (!t.stop) return t; const f = t.rest, q = []; this.disc(f[0], f[1], 6, (c, r, d) => { q.push([c, r, d]); }); q.sort((m, n) => m[2] - n[2]); let far = 1.3, rest = null;
+    const f = this.lineup(o.a, len, wide)[0] || near, t = { len: Math.max(18, f[2] - CW * .45) }, q = []; this.disc(f[0], f[1], 7, (c, r, d) => { q.push([c, r, d]); }); q.sort((m, n) => m[2] - n[2]); let far = 1.3, rest = null;
     for (const [c, r, d] of q) { if (d > far + 1.6) break; if (this.crush(o, c, r, d < 2.2 ? base : 0)) far = Math.max(far, d); else if (!rest && this.live(c, r)) rest = [c, r]; }
     if (rest && this.live(...rest)) { this.hit(rest[0], rest[1], o.pot, true, o.id + '+'); o.pot = 0; } return { len: t.len, stop: 1, rad: (far + .6) * CW };
   }
@@ -459,8 +460,9 @@ export class Game {
     if (this.haul && (this.haul = Math.max(0, this.haul - dt)) === 0) this.think = 0;
     if (!this.haul && !this.manual && this.room() <= 0 && !this.drones.length && (this.fed = (this.fed || 0) - dt) <= 0 && this.send()) this.fed = 3; // 舱满了自己飞回去；有了收集无人机就全交给它们
     if (this.ore[0] && Math.hypot(b.x - s.x, b.y - s.y) < 70) { this.tip(this.ore); this.ore = [0, 0]; this.haul = 0; this.think = 0; } // 路过也会顺手卸货
-    const v = this.vat; this.batch = v[0] > 0 ? Math.max(this.batch || 0, v[0]) : 0; if (!(v[0] > 0)) this.warm = Math.max(0, (this.warm || 0) - dt / 6); // batch 这一炉总共多少；warm 炉温：炼到哪红到哪，炼完六秒慢慢凉回白色
-    if (v[0] > 0) { const n = Math.min(v[0], Math.max(MILL.speed(this.mill), v[0] * .05) * this.s.smelt * dt), g = v[1] * n / v[0]; this.warm = Math.min(1, (this.warm || 0) + n / this.batch); v[0] -= n; v[1] -= g; if (v[0] < 1e-6) v[0] = v[1] = 0; this.cook = (this.cook || 0) + g * MILL.rate(this.mill) * this.s.gem; const w = Math.floor(this.cook); if (w) { this.cook -= w; this.cr += w; this.milled = (this.milled || 0) + w; } }
+    // 一炉一炉地炼：台上有多少就装多少，最多炼 12 秒；炼完一定停 5 秒冷却，这时送来的矿排队等下一炉。warm 炉温：炼到哪红到哪，约六秒凉回白色
+    const v = this.vat; if (!(this.brew > 0)) { this.warm = Math.max(0, (this.warm || 0) - dt / 6); this.chill = Math.max(0, (this.chill || 0) - dt); if (v[0] > 0 && !this.chill) this.brew = this.batch = v[0]; }
+    if (this.brew > 0) { const n = Math.min(v[0], this.brew, Math.max(MILL.speed(this.mill), this.batch / 12) * this.s.smelt * dt), g = v[1] * n / v[0]; this.warm = Math.min(1, (this.warm || 0) + n / this.batch); v[0] -= n; v[1] -= g; this.brew -= n; if (v[0] < 1e-6) v[0] = v[1] = 0; if (this.brew < 1e-6 || !v[0]) { this.brew = 0; this.chill = 5; } this.cook = (this.cook || 0) + g * MILL.rate(this.mill) * this.s.gem; const w = Math.floor(this.cook); if (w) { this.cook -= w; this.cr += w; this.milled = (this.milled || 0) + w; } }
   }
   // 收集无人机的运货活：机舱有货就来接，一次只派一半的无人机；只有一架时攒到七成再一趟运完，省得顾不上捡像素
   carry(o) {
