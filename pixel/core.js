@@ -159,7 +159,7 @@ export class Game {
   route() {
     const s = this.ship, F = this.from || (this.from = new Int32Array(COLS * ROWS)), Q = this.q || (this.q = new Int32Array(COLS * ROWS)), W = this.steps || (this.steps = new Uint16Array(COLS * ROWS)), L = this.cur; F.fill(-2); this.fetch = 0;
     const [c0, r0] = cellAt(s.x, s.y), a = r0 * COLS + c0; let h = 0, t = 0, goal = -1, best = 1e9; Q[t++] = a; F[a] = -1; W[a] = 0; const M = this.haul ? this.base : this.manual;
-    if (this.focus >= 0 && !L.list[this.focus].left) { this.focus = -1; this.mark = null; }
+    if (this.focus >= 0 && !L.list[this.focus].left || this.mark?.one >= 0 && !L.type[this.mark.one]) { this.focus = -1; this.mark = null; } // 点的是星核、晶簇、元素核：只挖到它，打碎就放开
     const D = this.mark, near = new Map; let dig = -1, bd = 1e9; // near：每个色块离得最近的那块；dig：点的那片还没露头时，往那边挖最近的一块
     while (h < t) {
       const i = Q[h++], d = W[i], c = i % COLS, r = (i - c) / COLS;
@@ -169,7 +169,7 @@ export class Game {
     }
     if (!M) {
       if (this.focus < 0) { let b = 1e9; for (const [p, [e]] of near) { const v = L.list[p].rank; if (v < b) { b = v; this.focus = p; } } } // 按排好的顺序，露了头的里面挑最靠前的
-      const g = near.get(this.focus); goal = g ? g[1] : dig; if (goal < 0) for (const [, [e, i]] of near) if (e < best) { best = e; goal = i; }
+      const g = near.get(this.focus); goal = D?.one >= 0 ? dig : g ? g[1] : dig; if (goal < 0) for (const [, [e, i]] of near) if (e < best) { best = e; goal = i; }
       if (!this.drones.length) { let b = 19; for (let i = 0; i < this.p.n; i++) if (this.p.k[i] && this.p.age[i] > 1) { const q = cellAt(this.p.x[i], this.p.y[i]), k = q[1] * COLS + q[0]; if (F[k] !== -2 && W[k] < b) { b = W[k]; goal = k; this.fetch = 1; } } } // 还没有收集无人机：附近掉了晶体，飞机自己拐过去捡
       if (this.focus >= 0) this.hue = L.list[this.focus].hue;
     }
@@ -334,8 +334,8 @@ export class Game {
   overload() { if (!this.s.over || this.boost > 0 || this.wait > 0) return false; this.boost = this.s.over; this.wait = this.s.cool + this.s.over; this.ev.push({ e: 'over' }); return true; }
   point(x, y) { // 点哪片先挖哪片；点在挖空的地方就只是飞过去
     if (Math.hypot(x - this.base.x, y - this.base.y) < 40 && this.send()) return -2;
-    this.think = 0; this.haul = 0; const [c, r] = cellAt(x, y), L = this.cur, t = this.type(c, r), id = t < 9 ? L.patch[r * COLS + c] : -1; if (t > 0 && t < 9) { this.focus = id; this.mark = { x, y }; this.manual = null; return L.list[id].hue; }
-    this.manual = { x, y, t: 5 }; return -1;
+    this.think = 0; this.haul = 0; const [c, r] = cellAt(x, y), L = this.cur, t = this.type(c, r), id = t < 9 ? L.patch[r * COLS + c] : -1; if (t > 0 && t < 9) { this.focus = id; this.mark = { x, y, one: t > 2 ? r * COLS + c : -1 }; this.manual = null; return L.list[id].hue; } this.focus = -1; this.mark = null; // 点空地：放开锁定，回去挖排在最前面的那片
+    this.manual = { x, y, t: 3 }; return -1;
   }
   arrive() { this.intro = 1.7; } // 从画面外飞进来
   step(dt) {
