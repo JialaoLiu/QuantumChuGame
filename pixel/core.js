@@ -15,6 +15,7 @@ export function cellAt(x, y) {
 }
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
+const BALL = 2.6; // 球少了、慢了，每撞一下就重得多
 export class Game {
   constructor(save, opt = {}) {
     this.max = opt.pixels || 1600; this.ev = []; this.R = rng(opt.seed || 7);
@@ -31,7 +32,7 @@ export class Game {
   begin() {
     this.p.n = 0; this.stats(); this.cur = this.make(); this.n = 1; this.done = false; this.hue = 0; this.sweep = null; this.intro = 0; this.home = null; this.start = this.time; this.mill = 0; this.ore = [0, 0]; this.vat = [0, 0]; this.batch = 0; this.warm = 0; this.haul = 0; this.place(MX, MY); this.from = null; // ore 机舱里的原矿 [块数, 值多少晶体]，vat 台子上还没炼的
     this.ship = { x: MX, y: MY, vx: 0, vy: 0, a: Math.PI / 2, aim: null };
-    this.wings = []; this.hunters = []; this.drones = []; this.shots = []; this.rockets = []; this.holes = []; this.ray = null; this.balls = []; this.queue = []; this.acts = []; this.rest = {}; this.calm = 0; this.cd = {}; this.spin = 0;
+    this.wings = []; this.hunters = []; this.drones = []; this.shots = []; this.rockets = []; this.holes = []; this.ray = null; this.balls = []; this.queue = []; this.acts = []; this.rest = {}; this.spare = {}; this.calm = 0; this.cd = {}; this.spin = 0;
     this.path = []; this.think = 0; this.manual = null; this.jam = 0; this.freeing = 0; this.clear = 0; this.boost = 0; this.wait = 0; this.gold = 0; this.gain = 0; this.crew();
   }
   part() { return 1 - this.cur.left / this.cur.total; }              // 全图清掉多少
@@ -39,7 +40,7 @@ export class Game {
   stats() {
     const t = k => this.tech[k] || 0, q = k => this.perm[k] || 0;
     this.s = { dmg: 1.3 ** t('power') * (1 + Math.max(0, t('core') - 1) * .05) * 1.35 ** q('dmg'), mag: 138 * 1.35 ** t('mag'), hunters: t('hunter') + this.lot('swarm'), wings: Math.min(6, t('wing') + q('start')), wingp: ESCORT(t('wingp')), over: t('over') ? 5 + t('over') * 5 : 0,
-      drones: t('drone'), value: 1.4 ** this.lot('gold') * 1.25 ** t('value') * 1.4 ** q('val'), crit: t('crit') * .08, elem: t('elem'), speed: 135 * 1.2 ** t('speed'), auto: t('auto'), split: t('split'), cluster: t('cluster'), conduct: t('conduct'), balls: t('balls') * 2, twin: t('twin'), heat: t('heat'), horizon: t('horizon'), splash: t('splash'), exec: t('exec') * .06, chain: t('chain') * .04, cool: 60 - t('cool') * 12, gem: 1 + t('gem') * .2, lucky: t('lucky') * .04, combo: t('combo') * .2, rich: 1 + t('rich') * .3,
+      drones: t('drone'), value: 1.4 ** this.lot('gold') * 1.25 ** t('value') * 1.4 ** q('val'), crit: t('crit') * .08, elem: t('elem'), speed: 135 * 1.2 ** t('speed'), auto: t('auto'), split: t('split'), cluster: t('cluster'), conduct: t('conduct'), balls: t('balls'), twin: t('twin'), heat: t('heat'), horizon: t('horizon'), splash: t('splash'), exec: t('exec') * .06, chain: t('chain') * .04, cool: 60 - t('cool') * 12, gem: 1 + t('gem') * .2, lucky: t('lucky') * .04, combo: t('combo') * .2, rich: 1 + t('rich') * .3,
       quick: .92 ** t('quick'), might: 1 + t('might') * .2, focus: 1 + t('focus') * .12, pierce: t('pierce'), salvo: t('salvo'), rapid: .88 ** t('rapid'), storm: .88 ** t('storm'), bouncy: t('bouncy'), shatter: t('shatter'), depth: t('depth'), mass: t('mass') * .5, cargo: t('cargo'), jackpot: 5 + t('jackpot') * 3, hold: t('hold') * 6, smelt: 1 + t('smelt') * .4, star: t('star') * .25, bounty: 1 + t('bounty') * .5, twice: t('twice') * .2, swift: 1 + t('swift') * .15 };
   }
   might() { let n = 0; for (const id in this.w) n += WEAPONS[id].dmg(this.w[id]) * REACH[id]; return n * .55; } // 整机火力：所有武器一秒的威力加起来，飞着打不满，实测约五成半，僚机和攻击无人机按它的百分比算
@@ -251,21 +252,28 @@ export class Game {
     } else this.ray = null;
     if (W.hole && go('hole', D.hole.every())) this.cast({ t: 2.4 + this.s.horizon * .7, life: 2.4 + this.s.horizon * .7, cd: 0, dmg: D.hole.dmg(W.hole) }, 3 + this.s.mass);
   }
-  // 弹球：在挖空的洞里弹来弹去，碰到哪块打哪块；连着弹越来越疼，太久没碰到就拐去最近的方块
+  // 星体弹球：飞机有引力，球甩出去、划着弧线落回来、从旁边荡过去；撞到矿按真实角度反弹，球和球相撞动量守恒，没有随机拐弯
+  slope(x, y) { // 这一带矿面朝哪边：把附近的实心格都算进来，免得六边形的小棱角把球弹歪
+    const [c, r] = cellAt(x, y); let nx = 0, ny = 0; for (let j = r - 2; j <= r + 2; j++) for (let i = c - 2; i <= c + 2; i++) if (!this.open(i, j)) { const dx = x - cx(i, j), dy = y - cy(j), d = Math.hypot(dx, dy) || 1, k = Math.max(0, 1 - d / (CW * 2)); nx += dx / d * k; ny += dy / d * k; } const m = Math.hypot(nx, ny); return m > .05 ? [nx / m, ny / m] : null;
+  }
   bounce(dt, fast) {
-    const B = this.balls, s = this.ship, n = this.count(); let big = 0; for (let i = B.length - 1; i >= 0; i--) { if (B[i].life !== undefined ? (B[i].life -= dt) <= 0 : ++big > n) B.splice(i, 1); }
-    for (; big < n; big++) B.push({ x: s.x, y: s.y, a: this.R() * TAU, run: 0, idle: 0 }); if (!B.length) return;
-    const dmg = WEAPONS.ball.dmg(this.w.ball || 1), top = 12 + this.s.bouncy * 4, v0 = 540 * Math.min(1.6, fast) * (1 + this.s.bouncy * .12);
+    const B = this.balls, s = this.ship, n = this.count(), ease = 1 + this.s.bouncy * .12, slow = 170 * ease, quick = 400 * ease * Math.min(1.35, fast); if (B.length > n) B.length = n;
+    while (B.length < n) { const a = B.length * 2.4 + this.time, v = 300; B.push({ x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, run: 0, idle: 0 }); } if (!n) return;
+    const dmg = WEAPONS.ball.dmg(this.w.ball || 1), top = 12 + this.s.bouncy * 4;
     for (const o of B) {
-      const mini = o.life !== undefined, v = v0 * (mini ? 1.35 : 1), far = mini ? 900 : 480; o.idle += dt; const away = Math.hypot(o.x - s.x, o.y - s.y); if (away > far + 320 || !this.open(...cellAt(o.x, o.y))) { o.x = s.x; o.y = s.y; o.a = this.R() * TAU; o.run = 0; }
-      if (away > far || o.idle > .75) { if ((o.look = (o.look || 0) - dt) <= 0) { o.look = .25; o.to = away > far ? s : this.find(o.x, o.y, 260) || s; } const A = Math.atan2(o.to.y - o.y, o.to.x - o.x), d = Math.atan2(Math.sin(A - o.a), Math.cos(A - o.a)); o.a += Math.max(-6 * dt, Math.min(6 * dt, d)); if (o.idle > 2) o.run = 0; }
-      const cuts = Math.max(2, Math.ceil(v * dt / 9)); for (let k = 0; k < cuts; k++) {
-        const x = o.x + Math.cos(o.a) * v * dt / cuts, y = o.y + Math.sin(o.a) * v * dt / cuts, q = cellAt(x, y); if (this.open(q[0], q[1])) { o.x = x; o.y = y; continue; }
-        const N = Math.atan2(o.y - cy(q[1]), o.x - cx(q[0], q[1])), into = Math.cos(o.a - N) < 0; o.a = (into ? 2 * N + Math.PI - o.a : N) + (this.R() - .5) * .9; o.idle = 0; o.run = Math.min(top, o.run + 1);
-        const hurt = dmg * (mini ? .7 : 1) * (1 + o.run * .08), who = mini ? 'ball+' : 'ball'; if (this.live(q[0], q[1])) this.hit(q[0], q[1], hurt, false, who);
-        let n = this.s.shatter; if (n) for (const [dx, dy] of neigh(q[1])) if (n && this.live(q[0] + dx, q[1] + dy)) { n--; this.hit(q[0] + dx, q[1] + dy, hurt * .4, true, who); } this.ev.push({ e: 'bounce', x, y, small: mini }); break;
+      let dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy) || 1; o.idle += dt;
+      if (d > 700 || !this.open(...cellAt(o.x, o.y))) { const a = this.R() * TAU; o.x = s.x; o.y = s.y; o.vx = Math.cos(a) * 260; o.vy = Math.sin(a) * 260; o.run = 0; o.new = 1; continue; }
+      const g = 62000 * d / (d * d + 6400) + Math.max(0, d - 260) * 1.6; o.vx += dx / d * g * dt; o.vy += dy / d * g * dt; // 近了强、远了弱，飞太远再拉一把
+      if (o.idle > 1.2) { const k = 1 + dt * .55; o.vx *= k; o.vy *= k; } if (o.idle > 3) o.run = 0; // 一直在绕圈没撞上：慢慢加速，圈子越荡越大，直到够到矿
+      let v = Math.hypot(o.vx, o.vy) || 1; const lim = quick * (o.idle > 1.2 ? 1.25 : 1); if (v > lim) { o.vx *= lim / v; o.vy *= lim / v; v = lim; }
+      const cuts = Math.max(1, Math.ceil(v * dt / 8)); for (let k = 0; k < cuts; k++) {
+        const x = o.x + o.vx * dt / cuts, y = o.y + o.vy * dt / cuts, q = cellAt(x, y); if (this.open(q[0], q[1])) { o.x = x; o.y = y; continue; }
+        const N = this.slope(o.x, o.y) || [-o.vx / v, -o.vy / v], p = o.vx * N[0] + o.vy * N[1]; if (p < 0) { o.vx -= 2 * p * N[0]; o.vy -= 2 * p * N[1]; } else { o.vx += N[0] * 60; o.vy += N[1] * 60; } const w = Math.hypot(o.vx, o.vy) || 1; if (w < slow) { o.vx *= slow / w; o.vy *= slow / w; }
+        o.idle = 0; o.run = Math.min(top, o.run + 1); const hurt = dmg * BALL * (1 + o.run * .08); if (this.live(q[0], q[1])) this.hit(q[0], q[1], hurt, false, 'ball');
+        let m = 2 + this.s.shatter; for (const [i, j] of neigh(q[1])) if (m && this.live(q[0] + i, q[1] + j)) { m--; this.hit(q[0] + i, q[1] + j, hurt * .4, true, 'ball'); } this.ev.push({ e: 'bounce', x, y }); break;
       }
     }
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d > 17 || d < .01) continue; const X = dx / d, Y = dy / d, p = (a.vx - b.vx) * X + (a.vy - b.vy) * Y; if (p > 0) { a.vx -= p * X; a.vy -= p * Y; b.vx += p * X; b.vy += p * Y; } }
   }
   /* ---------- 觉醒大招 ---------- */
   ults(dt) {
@@ -274,26 +282,36 @@ export class Game {
     for (let i = this.acts.length - 1; i >= 0; i--) if (this.act(this.acts[i], dt)) this.acts.splice(i, 1);
   }
   pause(id) { return AWAKE[id].every(this.awake[id] || 1) * this.s.quick * .82 ** this.lot('rage'); }
+  // 大招攒的是整机火力：sec 秒的火力存进 o.pot，碰到一块够打碎就当场打碎、扣掉它的血，再打下一块；不会摊成一人掉一点皮
+  charge(o) { return this.might() * (1 + this.s.crit * 3) * this.s.might * AWAKE[o.id].sec(o.l); }
+  crush(o, c, r, dmg) {
+    const who = o.id + '+', L = this.cur, i = r * COLS + c; if (!this.live(c, r)) return false;
+    const need = L.hp[i] / (this.s.dmg * (1 + (this.streak || 0) * this.s.combo) * (L.soft[i] ? 2.5 : 1)) * 1.001; if (o.pot >= need) { o.pot -= need; return this.hit(c, r, need, true, who); }
+    return dmg ? this.hit(c, r, dmg, false, who) : false;
+  }
   act(o, dt) {
     const s = this.ship, D = WEAPONS, W = this.w, id = o.id, dmg = D[id].dmg(W[id] || 1) * this.s.might, size = AWAKE[id].size(o.l); o.t += dt; const due = n => o.n < Math.min(size, n);
-    if (id === 'laser') { // 充能炮：蓄 0.8 秒，轰一炮；级别越高连着轰越多炮
+    if (o.all === undefined) { o.all = this.charge(o); o.pot = this.spare[id] || 0; this.spare[id] = 0; } const fill = k => { o.pot += o.all * k; }, end = () => { this.spare[id] = Math.min(o.pot, o.all); return true; };
+    const bore = (len, wide, base) => { const seen = []; this.column(o.a, 0, len, wide, (c, r) => { seen.push([c, r]); }); let rest = null; for (const [c, r] of seen) if (!this.crush(o, c, r, base) && !rest) rest = [c, r]; if (rest && this.live(...rest)) { this.hit(rest[0], rest[1], o.pot, true, id + '+'); o.pot = 0; } }; // 从近往远钻，剩下的劲全打在挡住的那块上
+    if (id === 'laser') { // 充能炮：蓄 0.8 秒，一炮钻穿；级别越高连着轰越多炮
       if (o.t < .8) { const t = s.aim; if (t) o.a = Math.atan2(t.y - s.y, t.x - s.x); return false; }
-      const seen = []; this.column(o.a, 0, 360, 2.8, (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.hit(c, r, dmg * 1.6 / Math.sqrt(size), false, 'laser+');
-      s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 2.8 * CW, len: 360 }); o.t = .35; return ++o.n >= size; }
+      fill(1 / size); bore(460, 3.2, dmg * 1.6);
+      s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 3.2 * CW, len: 460 }); o.t = .35; return ++o.n >= size ? end() : false; }
     if (id === 'missile') { // 弹幕：一枚接一枚，各找各的
-      while (due(o.t / .055)) { let t = this.find(s.x, s.y, 260, o.seen); if (!t) { o.seen.clear(); t = this.find(s.x, s.y, 260) || s.aim; } if (t) { o.seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (this.R() - .5) * 3; this.rockets.push({ x: s.x, y: s.y, a, v: 230, t, life: 2, dmg: dmg * .8 }); } if (o.n++ % 3 === 0) this.ev.push({ e: 'launch', big: 1 }); } return o.n >= size; }
+      while (due(o.t / .055)) { let t = this.find(s.x, s.y, 260, o.seen); if (!t) { o.seen.clear(); t = this.find(s.x, s.y, 260) || s.aim; } if (t) { o.seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (this.R() - .5) * 3; this.rockets.push({ x: s.x, y: s.y, a, v: 230, t, life: 2, dmg: dmg * .8, by: o, pack: o.all / size }); } if (o.n++ % 3 === 0) this.ev.push({ e: 'launch', big: 1 }); } return o.n >= size; }
     if (id === 'arc') { // 乱雷：一条电弧在矿里随机乱窜
-      o.x0 ??= [s.x, s.y]; while (due(o.t / .016)) { o.n++; const t = this.stray(o.x0[0], o.x0[1], o.n > 1 ? 150 : 250, o.seen); if (!t) return true; o.seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x0[0], y: o.x0[1], x2: t.x, y2: t.y, long: 1 }); this.hit(t.c, t.r, dmg * 3, false, 'arc+'); o.x0 = [t.x, t.y]; } return o.n >= size; }
-    if (id === 'ball') { // 弹珠雨：炸出几十颗，六秒后消失
-      for (let i = 0; i < size; i++) this.balls.push({ x: s.x, y: s.y, a: i / size * TAU, run: 0, idle: 0, life: 6 }); return true; }
+      o.x0 ??= [s.x, s.y]; while (due(o.t / .016)) { o.n++; fill(1 / size); const t = this.stray(o.x0[0], o.x0[1], o.n > 1 ? 150 : 250, o.seen); if (!t) return end(); o.seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x0[0], y: o.x0[1], x2: t.x, y2: t.y, long: 1 }); this.crush(o, t.c, t.r, dmg * 3); o.x0 = [t.x, t.y]; } return o.n >= size ? end() : false; }
+    if (id === 'ball') { // 星环：一圈星体绕着飞机转，越转越大，扫到的都碾碎
+      const T = 4.2, k = o.t / T; if (k >= 1) return end(); fill(dt / T); o.spin = (o.spin || 0) + dt * (4.6 - k * 2.9); o.rad = 34 + 250 * k ** .8; o.cd = (o.cd || 0) - dt; const tick = o.cd <= 0; if (tick) o.cd = .12;
+      if (tick) for (let i = 0; i < size; i++) { const a = o.spin + i / size * TAU, q = cellAt(s.x + Math.cos(a) * o.rad, s.y + Math.sin(a) * o.rad); this.disc(q[0], q[1], 1, (c, r) => this.crush(o, c, r, dmg * .9)); } return false; }
     if (id === 'rail') { // 贯穿：蓄力一秒，挑方块最多的方向，一炮横穿整个画面
       if (!o.n) { o.n = 1; o.a = this.thick(760, 3); } if (o.t < 1) return false;
-      const seen = []; this.column(o.a, 0, 760, size, (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.hit(c, r, dmg * 1.9, false, 'rail+');
-      s.vx -= Math.cos(o.a) * 260; s.vy -= Math.sin(o.a) * 260; this.ev.push({ e: 'mega', x: s.x, y: s.y, a: o.a, w: size * CW }); return true; }
+      fill(1); bore(760, size, dmg * 1.9);
+      s.vx -= Math.cos(o.a) * 260; s.vy -= Math.sin(o.a) * 260; this.ev.push({ e: 'mega', x: s.x, y: s.y, a: o.a, w: size * CW }); return end(); }
     if (id === 'beam') { // 熔穿：三秒多的粗光束，慢慢扫过去，里面的方块一起烧
-      if (!o.n) { o.n = 1; o.a0 = this.thick(420, size); } const T = 3.4; o.a = o.a0 + Math.sin(o.t / T * TAU) * .32; o.wide = size * Math.min(1, o.t * 4, (T - o.t) * 4); o.cd = (o.cd || 0) - dt;
-      if (o.cd <= 0) { o.cd = .1; const seen = []; this.column(o.a, 0, 420, Math.max(.5, o.wide), (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.hit(c, r, dmg * 3.8, false, 'beam+'); } return o.t >= T; }
-    if (id === 'hole') { this.cast({ t: 3.4, life: 3.4, cd: 0, dmg: dmg * 1.5, big: size, rad: 2 }, size); return true; }
+      if (!o.n) { o.n = 1; o.a0 = this.thick(420, size); } const T = 3.4; o.a = o.a0 + Math.sin(o.t / T * TAU) * .32; o.wide = size * Math.min(1, o.t * 4, (T - o.t) * 4); fill(dt / T); o.cd = (o.cd || 0) - dt;
+      if (o.cd <= 0) { o.cd = .1; const seen = []; this.column(o.a, 0, 420, Math.max(.5, o.wide), (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.crush(o, c, r, dmg * 3.8); } return o.t >= T ? end() : false; }
+    if (id === 'hole') { this.cast({ t: 3.4, life: 3.4, cd: 0, dmg: dmg * 1.5, big: size, rad: 2, by: o }, size); return true; }
     return true;
   }
   lance(a, dmg, who) { const s = this.ship, done = new Set; for (let d = 10; d < 520; d += 11) for (const o of [-13, 13, 35, -35, 57, -57].slice(0, 2 + this.s.twin * 2)) { const q = cellAt(s.x + Math.cos(a) * d - Math.sin(a) * o, s.y + Math.sin(a) * d + Math.cos(a) * o), k = q[1] * 1000 + q[0]; if (!done.has(k) && this.live(q[0], q[1])) { done.add(k); this.hit(q[0], q[1], dmg, false, who); } } this.ev.push({ e: 'rail', x: s.x, y: s.y, a }); }
@@ -301,15 +319,15 @@ export class Game {
     this.streak = Math.max(0, (this.streak || 0) - dt * .3);
     for (let i = this.holes.length - 1; i >= 0; i--) {
       const h = this.holes[i], p = this.p; if (h.fly > 0) { h.fly -= dt; const f = 1 - Math.max(0, h.fly) / h.way; h.x = h.x0 + (h.x1 - h.x0) * f; h.y = h.y0 + (h.y1 - h.y0) * f; if (h.fly <= 0) this.ev.push({ e: 'hole', x: h.x, y: h.y }); continue; } const q = cellAt(h.x, h.y); if (h.big) h.rad = 2 + (h.big - 2) * Math.min(1, (h.life - h.t) / 2.6); if ((h.t -= dt) <= 0) { this.holes.splice(i, 1); if (h.big) { // 坍缩：越吞越大，最后缩成一点炸开，吸进去的全吐给飞机
-          this.disc(q[0], q[1], h.big + 2, (c, r) => this.hit(c, r, h.dmg * 4, false, 'hole+')); for (let k = 0; k < p.n; k++) if (Math.hypot(h.x - p.x[k], h.y - p.y[k]) < 260) p.pull[k] = 1; this.ev.push({ e: 'nova', x: h.x, y: h.y, rad: (h.big + 2) * CW }); continue; } this.ev.push({ e: 'boom', x: h.x, y: h.y, rad: 90 }); continue; }
-      if ((h.cd -= dt) <= 0) { h.cd = .2; this.disc(q[0], q[1], h.big ? Math.floor(h.rad) : 3 + this.s.mass, (c, r) => this.hit(c, r, h.dmg, false, h.big ? 'hole+' : 'hole')); }
+          h.by.pot += h.by.all * .6; this.disc(q[0], q[1], h.big + 2, (c, r) => this.crush(h.by, c, r, h.dmg * 4)); this.spare.hole = Math.min(h.by.pot, h.by.all); for (let k = 0; k < p.n; k++) if (Math.hypot(h.x - p.x[k], h.y - p.y[k]) < 260) p.pull[k] = 1; this.ev.push({ e: 'nova', x: h.x, y: h.y, rad: (h.big + 2) * CW }); continue; } this.ev.push({ e: 'boom', x: h.x, y: h.y, rad: 90 }); continue; }
+      if ((h.cd -= dt) <= 0) { h.cd = .2; if (h.big) h.by.pot += h.by.all * .4 / 17; this.disc(q[0], q[1], h.big ? Math.floor(h.rad) : 3 + this.s.mass, (c, r) => h.big ? this.crush(h.by, c, r, h.dmg) : this.hit(c, r, h.dmg, false, 'hole')); }
       for (let k = 0; k < p.n; k++) { const dx = h.x - p.x[k], dy = h.y - p.y[k], d = Math.hypot(dx, dy); if (d < (h.big ? 330 : 170) && d > 8) { p.vx[k] += (dx / d * 900 - dy / d * 500) * dt; p.vy[k] += (dy / d * 900 + dx / d * 500) * dt; } }
     }
     for (let i = this.shots.length - 1; i >= 0; i--) { const b = this.shots[i]; let dead = (b.life -= dt) <= 0; const cuts = Math.max(2, Math.ceil(dt * 110)); for (let k = 0; k < cuts && !dead; k++) { b.x += b.vx * dt / cuts; b.y += b.vy * dt / cuts; const q = cellAt(b.x, b.y); const id = q[1] * 1000 + q[0]; if (!this.open(q[0], q[1]) && b.last !== id) { b.last = id; dead = !(b.deep-- > 0 && this.live(q[0], q[1])); if (this.live(q[0], q[1])) { this.hit(q[0], q[1], b.dmg, false, b.who); if (this.s.splash && (b.who === 'wing' || b.who === 'hunter')) { let n = this.s.splash; for (const [dx, dy] of neigh(q[1])) if (n && this.live(q[0] + dx, q[1] + dy)) { n--; this.hit(q[0] + dx, q[1] + dy, b.dmg * .4, true, b.who); } } } this.ev.push({ e: 'spark', x: b.x, y: b.y, who: b.who }); } } if (dead) this.shots.splice(i, 1); }
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const b = this.rockets[i]; b.life -= dt; b.v = Math.min(420, b.v + 420 * dt); if (!this.live(b.t.c, b.t.r)) { const t = this.find(b.x, b.y, 200); if (t) b.t = t; }
       const A = Math.atan2(b.t.y - b.y, b.t.x - b.x), da = Math.atan2(Math.sin(A - b.a), Math.cos(A - b.a)); b.a += Math.max(-8 * dt, Math.min(8 * dt, da)); b.x += Math.cos(b.a) * b.v * dt; b.y += Math.sin(b.a) * b.v * dt;
-      if (Math.hypot(b.t.x - b.x, b.t.y - b.y) < 16 || b.life <= 0) { this.rockets.splice(i, 1); const q = cellAt(b.x, b.y), rad = WEAPONS.missile.radius * (1 + this.s.cluster * .18); this.ev.push({ e: 'boom', x: b.x, y: b.y, rad: rad * CW }); this.disc(q[0], q[1], Math.ceil(rad), (c, r) => { const d = Math.hypot(cx(c, r) - b.x, cy(r) - b.y) / CW; if (d < rad) this.hit(c, r, b.dmg * (d < .8 ? 1 : .6), false, 'missile'); }); }
+      if (Math.hypot(b.t.x - b.x, b.t.y - b.y) < 16 || b.life <= 0) { this.rockets.splice(i, 1); const q = cellAt(b.x, b.y), rad = WEAPONS.missile.radius * (1 + this.s.cluster * .18); this.ev.push({ e: 'boom', x: b.x, y: b.y, rad: rad * CW }); if (b.by) b.by.pot += b.pack; this.disc(q[0], q[1], Math.ceil(rad), (c, r) => { const d = Math.hypot(cx(c, r) - b.x, cy(r) - b.y) / CW; if (d < rad) { const m = b.dmg * (d < .8 ? 1 : .6); if (b.by) this.crush(b.by, c, r, m); else this.hit(c, r, m, false, 'missile'); } }); }
     }
   }
 

@@ -17,7 +17,7 @@ for (const w of [
   W(1, 0,      14, 4,    { id: 'laser', name: '激光枪', every: l => 1 / Math.min(5, 2.9 + l * .035), tip: '单点连射，僚机也用它' }),
   W(1, 130,    16, 4.2,  { id: 'missile', name: '追踪导弹', every: () => 2.2, count: l => Math.min(6, 2 + Math.floor(l / 14)), radius: 1.7, tip: '一次几枚，炸一小片' }),
   W(2, 1100,   14, 4.3,  { id: 'arc', name: '连锁电弧', every: () => 1.1, count: l => Math.min(14, 4 + Math.floor(l / 6)), tip: '在矿里随机乱窜' }),
-  W(3, 6000,   14, 5.6,  { id: 'ball', name: '弹球', every: () => .35, count: l => Math.min(10, 5 + Math.floor(l / 9)), tip: '一群球满洞乱弹，连着弹越来越疼' }),
+  W(3, 6000,   14, 5.6,  { id: 'ball', name: '弹球', every: () => .35, count: l => Math.min(5, 3 + Math.floor(l / 18)), tip: '绕着飞机荡，撞到矿就砸' }),
   W(4, 32000,  14, 7,    { id: 'rail', name: '轨道炮', every: l => Math.max(3.5, 7 - l * .09), tip: '挑矿最多的方向，一炮打穿整片' }),
   W(5, 170000, 14, .29,  { id: 'beam', name: '聚能光束', every: () => .1, tip: '从外往里烧透一串，越照越烫' }),
   W(6, 9e5,    14, 1.8,   { id: 'hole', name: '黑洞弹', every: () => 9, radius: 3.2, tip: '飞进矿堆正中间张开，把一大片碾碎' })
@@ -52,7 +52,7 @@ export const TECH = {
   rapid: { name: '快速装填', at: [3, 5], tier: 4, need: 'twin', gun: 'rail', max: 3, cost: [16, 36, 72], icon: 'speed', tip: '轨道炮打得更勤', val: l => `间隔 ×${(.88 ** l).toFixed(2)}` },
   conduct: { name: '超导', at: [2, 3], tier: 1, need: 'cluster', gun: 'arc', max: 3, cost: [6, 15, 36], icon: 'arc', tip: '电弧多跳 3 下', val: l => `多 ${l * 3} 下` },
   storm: { name: '雷暴', at: [3, 3], tier: 2, need: 'conduct', gun: 'arc', max: 3, cost: [7, 18, 40], icon: 'over', tip: '电弧放得更勤', val: l => `间隔 ×${(.88 ** l).toFixed(2)}` },
-  balls: { name: '多重弹球', at: [2, 4], tier: 2, need: 'conduct', gun: 'ball', max: 3, cost: [8, 19, 44], icon: 'ball', tip: '弹球多两颗', val: l => `多 ${l * 2} 颗` },
+  balls: { name: '多重弹球', at: [2, 4], tier: 2, need: 'conduct', gun: 'ball', max: 3, cost: [8, 19, 44], icon: 'ball', tip: '弹球多一颗', val: l => `多 ${l} 颗` },
   heat: { name: '预热线圈', at: [2, 6], tier: 3, need: 'twin', gun: 'beam', max: 3, cost: [14, 34, 71], icon: 'beam', tip: '聚能光束热得更快，热透后更疼', val: l => `最高 ${(3 + l * .6).toFixed(1)} 倍` },
   horizon: { name: '视界', at: [2, 7], tier: 3, need: 'heat', gun: 'hole', max: 3, cost: [17, 40, 77], icon: 'hole', tip: '黑洞多撑 0.7 秒', val: l => `${(2.4 + l * .7).toFixed(1)} 秒` },
   bouncy: { name: '弹力', at: [3, 4], tier: 3, need: 'balls', gun: 'ball', max: 4, cost: [9, 20, 42, 80], icon: 'speed', tip: '弹球更快，连着弹能叠得更疼', val: l => `速度 +${l * 12}%` },
@@ -83,14 +83,15 @@ export const TECH = {
 for (const k in TECH) if (Array.isArray(TECH[k].cost)) TECH[k].cost = TECH[k].cost.map(c => Math.round(c * [1, 1, 1.3, 2.4, 4.5][TECH[k].tier])); // 越靠外越贵
 // 觉醒：每把武器一招，隔 every 秒自己放一次。花星核，每片色块中间埋着一颗。size 的意思各不相同：发数、枚数、跳数、甩多远、几个方向、多长、多大
 export const AWAKE_AT = 12; // 武器到多少级能觉醒
+// sec：一次放出整机多少秒的火力，全用来当场打碎方块
 export const AWAKE = {
-  laser:   { name: '充能炮', cost: [1, 2, 4], every: l => 15 - l, size: l => l, tip: '蓄满一口气轰出去，又粗又响', val: l => `连轰 ${l} 炮` },
-  missile: { name: '弹幕', cost: [1, 2, 4], every: l => 19 - l, size: l => 15 + l * 5, tip: '导弹一枚接一枚往外倒', val: l => `${15 + l * 5} 枚` },
-  arc:     { name: '乱雷', cost: [2, 4, 8], every: l => 17 - l, size: l => 20 + l * 15, tip: '滋啦一声，电弧在矿里到处乱窜', val: l => `跳 ${20 + l * 15} 下` },
-  ball:    { name: '弹珠雨', cost: [2, 4, 8], every: l => 20 - l, size: l => 20 + l * 10, tip: '一口气炸出几十颗，六秒里到处乱弹', val: l => `${20 + l * 10} 颗` },
-  rail:    { name: '贯穿', cost: [3, 6, 12], every: l => 26 - l * 2, size: l => 1 + l * 2, tip: '蓄力一秒，一炮横穿整个画面', val: l => `宽 ${1 + l * 2} 格` },
-  beam:    { name: '熔穿', cost: [3, 6, 12], every: l => 22 - l, size: l => 2 + l, tip: '光束变得很粗，里面的方块一起烧，一路烧透', val: l => `宽 ${2 + l} 格` },
-  hole:    { name: '坍缩', cost: [4, 8, 16], every: l => 32 - l * 2, size: l => 4 + l, tip: '黑洞越吞越大，最后炸开，吸进去的全给你', val: l => `半径 ${4 + l} 格` }
+  laser:   { name: '充能炮', cost: [1, 2, 4], every: l => 17 - l, sec: l => 7 + l * 4, size: l => l, tip: '蓄力，一炮钻穿', val: l => `连轰 ${l} 炮` },
+  missile: { name: '弹幕', cost: [1, 2, 4], every: l => 25 - l, sec: l => 5 + l * 3, size: l => 12 + l * 4, tip: '一串导弹', val: l => `${12 + l * 4} 枚` },
+  arc:     { name: '乱雷', cost: [2, 4, 8], every: l => 23 - l, sec: l => 5 + l * 3, size: l => 20 + l * 10, tip: '电弧乱窜，劈到就碎', val: l => `跳 ${20 + l * 10} 下` },
+  ball:    { name: '星环', cost: [2, 4, 8], every: l => 27 - l, sec: l => 6 + l * 3, size: l => 4 + l * 2, tip: '星体绕圈往外碾', val: l => `${4 + l * 2} 颗` },
+  rail:    { name: '贯穿', cost: [3, 6, 12], every: l => 33 - l * 2, sec: l => 8 + l * 4, size: l => 1 + l * 2, tip: '横穿整个画面', val: l => `宽 ${1 + l * 2} 格` },
+  beam:    { name: '熔穿', cost: [3, 6, 12], every: l => 30 - l, sec: l => 8 + l * 4, size: l => 2 + l, tip: '粗光束，一路烧透', val: l => `宽 ${2 + l} 格` },
+  hole:    { name: '坍缩', cost: [4, 8, 16], every: l => 42 - l * 2, sec: l => 11 + l * 5, size: l => 4 + l, tip: '越吞越大，最后炸开', val: l => `半径 ${4 + l} 格` }
 };
 // 精炼台：打碎矿脉得原矿，装进机舱，运到台子上慢慢炼成晶体。升级花像素：装得多、出得多、炼得快
 export const MILL = { price: l => Math.ceil(50 * 3.6 ** l), hold: l => 14 + l * 4, rate: l => 1 + l * .08, speed: l => 1.3 + l * .35, ore: w => .5 * 1.35 ** w };
