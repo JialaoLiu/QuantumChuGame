@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import { createRanker } from './ranker.js'
 import { NeuralPolicy } from './network.js'
 import { buildDecision } from './features.js'
+import { widePick } from './wide.js'
+import { rememberChoice } from './seat-memory.js'
 
 class PromptRetryGuard {
   constructor() {
@@ -49,7 +51,7 @@ function policyFor(mode) {
   if (!policy) {
     const file = new URL(`./models/${mode}.json`, import.meta.url)
     const model = JSON.parse(fs.readFileSync(file, 'utf8'))
-    policy = model.layers ? { model } : { network: new NeuralPolicy(model) }
+    policy = model.wp ? { wide: model } : model.layers ? { model } : { network: new NeuralPolicy(model) }
     policies.set(mode, policy)
   }
   return policy
@@ -76,11 +78,19 @@ export function evolvedChoice(game, player, options, bot, data, context = {}, te
   const state = seatState(game, player)
   state.guard.resetTurn(game.round + ':' + game.turn)
   const allowed = state.guard.allowed(text, legal)
-  const value = state.rank
+  const wide = policyFor(game.mode).wide
+  const value = wide
+    ? widePick(wide, game, player.i, text, legal, data, context, allowed.indices)
+    : state.rank
     ? state.rank(game, player.i, text, legal, options, data, context, allowed.indices)
     : policyFor(game.mode).network.select(buildDecision(game, player.i, { text, options: legal }), allowed.indices).value
   if (value === undefined || !legal.some((o) => o.value === value))
     throw new Error('Evolved policy returned an illegal value')
   state.guard.record(text, legal, value)
   return value
+}
+
+// Every seat's public choice feeds the wide policy, whoever made it.
+export function noteChoice(game, actor, text, options, data, value) {
+  if (policyFor(game.mode).wide && !data.cards) rememberChoice(game, actor, text, options, data, value)
 }

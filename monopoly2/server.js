@@ -7,7 +7,7 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { Game, guideData, showdownRules, choices, defaultLimit, funds } from './game.js'
 import { pilotChoice } from './pilot.js'
 import { strategicChoice } from './strategy.js'
-import { evolvedChoice } from './ai/evolved.js'
+import { evolvedChoice, noteChoice } from './ai/evolved.js'
 import { MODES, MAPS } from './board.js'
 
 const port = Number(process.env.PORT || 8080)
@@ -370,6 +370,9 @@ function start(room, saved) {
           }
         }
         return pilotChoice(current, player, options, bot, data, strategy)
+      },
+      decided: (...args) => {
+        try { noteChoice(...args) } catch (error) { console.error('Choice memory failed', room.id, error) }
       },
       checkpoint: () => {
         room.saved=checkpoint(game)

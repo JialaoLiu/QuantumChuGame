@@ -478,10 +478,11 @@ export class Game {
       )
       if (managed && this.io.online(actor) && !this.closed)
         return this.choose(text, options, bot, { ...data, trustee, strategy }, auto, actor)
+      this.io.decided?.(this, actor, text, options, data, value)
       return value
     }
     const game = this
-    return this.show(
+    const value = await this.show(
       'ask',
       text,
       data.remote ? 25000 : data.defense ? 20000 : 15000,
@@ -492,6 +493,8 @@ export class Game {
         return (data.routes||options).some(o=>(data.routes?o.key:o[1])===pick)?pick:auto
       }, bot },
     )
+    this.io.decided?.(this, actor, text, options, data, value)
+    return value
   }
   pair(p, q) {
     return [p.i, q.i].sort().join('/')
