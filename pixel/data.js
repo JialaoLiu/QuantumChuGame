@@ -1,6 +1,6 @@
 // 所有数值都在这里，改平衡只动这个文件。
 export const WORLD = {
-  hp: 8, hpGrow: 10.4,          // 方块血量：正中间的，和往外每一档的倍率
+  hp: 8, hpGrow: 9.2,          // 方块血量：正中间的，和往外每一档的倍率
   value: 1, valueGrow: 5,    // 像素价值，同上
   crystals: [4, 1.5],          // 每颗晶体的数量：基数、每档倍率
   crumble: .992                // 打掉这么多之后，剩下的自己塌
@@ -23,15 +23,15 @@ for (const w of [
   W(3, 6000,   14, 4.9,  { id: 'ball', name: '弹球', every: () => .35, count: l => Math.min(5, 3 + Math.floor(l / 18)), tip: '绕着飞机荡，撞到矿就砸' }),
   W(4, 32000,  14, 7,    { id: 'rail', name: '轨道炮', every: l => Math.max(5.5, 7 - l * .03), tip: '一发实心重炮，从近到远连着打碎' }),
   W(5, 170000, 14, .42,  { id: 'beam', name: '聚能光束', every: () => .1, tip: '从外往里烧透一串，越照越烫' }),
-  W(9, 1.4e8,  14, 1.8,   { id: 'hole', name: '矩阵', every: () => 18, size: l => Math.min(4.2, 2 + (l - 1) * .1), tip: '丢进矿堆，卷进去的全没，多硬都一样' })
+  W(7, 6e6,  14, 1.8,   { id: 'hole', name: '矩阵', every: () => 18, size: l => Math.min(4.2, 2 + (l - 1) * .1), tip: '丢进矿堆，卷进去的全没，多硬都一样' })
 ]) WEAPONS[w.id] = w;
 // 面板上的“威力”：单发伤害 × 实测一秒大概打中多少次，这样不同武器能直接比
 export const REACH = { laser: 6.5, missile: 10, arc: 12.5, ball: 13, rail: 6, beam: 378, hole: 76 };
 export const ESCORT = l => .022 + l * .004; // 一架僚机的火力是整机的百分之几，l 是编队火力的级数
 export const CREW = { wing: 7, hunter: 2.3, drill: 6.6, bomb: 6.4, burn: 26 }; // 每架的轻重，按实测伤害调的。数量越少的越重，每一种配满都比前一种强一点，跟武器一样
 export const cap = (id, layer) => Math.max(1, (layer - WEAPONS[id].from + 1) * 5);
-// 软上限：超过之后每级 ×2.4，还买得到，但不划算
-export const cost = (id, l, layer) => Math.ceil(WEAPONS[id].cost * CURVE.cost ** (l - 1) * (2.4 / CURVE.cost) ** Math.max(0, l - cap(id, layer) + 1));
+// 软上限：超过之后每级 ×2.1，还买得到，但不划算
+export const cost = (id, l, layer) => Math.ceil(WEAPONS[id].cost * CURVE.cost ** (l - 1) * (2.1 / CURVE.cost) ** Math.max(0, l - cap(id, layer) + 1));
 
 // 科技树，花晶体。五列：僚机、火力、七把武器各自的改装、元素和晶体、收入。x、y 是界面里的位置，need 是前一个节点，gun 是要先有的武器。
 // 从上往下长，六列各管一类：编队、火力、枪械、枪械强化、采集、精炼。at 是 [第几列, 第几行]，tier 越高越贵
@@ -88,25 +88,25 @@ export const TECH = {
   frost: { name: '冷冻无人机', at: [0, 8], tier: 3, need: 'splash', max: 1, cost: [32], icon: 'frost', tip: '给矿喷霜，喷过的方块受到 2.5 倍伤害', val: l => l ? '1 架' : '无' },
   burn: { name: '燃烧无人机', at: [0, 9], tier: 4, need: 'frost', max: 1, cost: [30], icon: 'burn', tip: '丢火球，溅开的火石把方块一直烧到碎', val: l => l ? '1 架' : '无' },
 };
-for (const k in TECH) if (Array.isArray(TECH[k].cost)) TECH[k].cost = TECH[k].cost.map(c => Math.round(c * [1, 1, 1.3, 2.4, 4.5][TECH[k].tier])); // 越靠外越贵
+for (const k in TECH) if (Array.isArray(TECH[k].cost)) TECH[k].cost = TECH[k].cost.map(c => Math.round(c * [1, 2, 5, 22, 65][TECH[k].tier])); // 越靠外越贵
 // 觉醒：每把武器一招，隔 every 秒自己放一次。花星核，每片色块中间埋着一颗。size 的意思各不相同：发数、枚数、跳数、甩多远、几个方向、多长、多大
 export const AWAKE_AT = 12; // 武器到多少级能觉醒
 // sec：一次放出整机多少秒的火力，全用来当场打碎方块
 export const AWAKE = {
-  laser:   { name: '充能炮', cost: [1, 2, 4], every: l => 17 - l, sec: l => 6 + l * 5, size: () => 1, tip: '蓄力一炮，钻进去再炸开', val: l => `威力 ${6 + l * 5}` },
-  missile: { name: '弹幕', cost: [1, 2, 4], every: l => 25 - l, sec: l => 5 + l * 3, size: l => 12 + l * 4, tip: '一串导弹', val: l => `${12 + l * 4} 枚` },
-  arc:     { name: '乱雷', cost: [2, 4, 8], every: l => 23 - l, sec: l => 5 + l * 3, size: l => 20 + l * 10, tip: '电弧乱窜，劈到就碎', val: l => `跳 ${20 + l * 10} 下` },
-  ball:    { name: '闪击', cost: [2, 4, 8], every: l => 27 - l, sec: l => 5.5 + l, size: l => 2 + l, tip: '超高速的球贴着矿面到处弹，撞一下崩一片', val: l => `${2 + l} 颗` },
-  rail:    { name: '贯穿', cost: [3, 6, 12], every: l => 33 - l * 2, sec: l => 8 + l * 4, size: l => 1 + l * 2, tip: '更粗更狠的一炮', val: l => `宽 ${1 + l * 2} 格` },
-  beam:    { name: '熔穿', cost: [3, 6, 12], every: l => 30 - l, sec: l => 8 + l * 4, size: l => 2 + l, tip: '粗光束，一路烧透', val: l => `宽 ${2 + l} 格` },
-  hole:    { name: '双重矩阵', cost: [4, 8, 16], every: () => 45, sec: () => 0, size: l => 4.2 + l * .7, tip: '更大的一个，吸得更远', val: l => `半径 ${(4.2 + l * .7).toFixed(1)} 格` }
+  laser:   { name: '充能炮', cost: [1, 3, 12], every: l => 17 - l, sec: l => 6 + l * 5, size: () => 1, tip: '蓄力一炮，在矿面上炸开一个坑', val: l => `威力 ${6 + l * 5}` },
+  missile: { name: '弹幕', cost: [1, 3, 12], every: l => 25 - l, sec: l => 5 + l * 3, size: l => 12 + l * 4, tip: '一串导弹', val: l => `${12 + l * 4} 枚` },
+  arc:     { name: '乱雷', cost: [2, 6, 24], every: l => 23 - l, sec: l => 5 + l * 3, size: l => 20 + l * 10, tip: '电弧乱窜，劈到就碎', val: l => `跳 ${20 + l * 10} 下` },
+  ball:    { name: '闪击', cost: [2, 6, 24], every: l => 27 - l, sec: l => 5.5 + l, size: l => 2 + l, tip: '超高速的球贴着矿面到处弹，撞一下崩一片', val: l => `${2 + l} 颗` },
+  rail:    { name: '贯穿', cost: [3, 9, 36], every: l => 33 - l * 2, sec: l => 8 + l * 4, size: l => 1 + l * 2, tip: '更粗更狠的一炮', val: l => `宽 ${1 + l * 2} 格` },
+  beam:    { name: '熔穿', cost: [3, 9, 36], every: l => 30 - l, sec: l => 8 + l * 4, size: l => 2 + l, tip: '粗光束，一路烧透', val: l => `宽 ${2 + l} 格` },
+  hole:    { name: '双重矩阵', cost: [4, 12, 48], every: () => 45, sec: () => 0, size: l => 4.4 + l * .3, tip: '更大的一个，吸得更远', val: l => `半径 ${(4.4 + l * .3).toFixed(1)} 格` }
 };
 // 精炼台：打碎矿脉得原矿，装进机舱，运到台子上慢慢炼成晶体。升级花像素：装得多、出得多、炼得快
 export const MILL = { price: l => Math.ceil(50 * 3.6 ** l), hold: l => 14 + l * 4, rate: l => 1 + l * .08, speed: l => 1.3 + l * .35, ore: w => .5 * 1.35 ** w };
 // 重生后永久保留，花白光
 export const PERM = {
-  dmg:   { name: '白热', max: 20, cost: l => 1 + l, tip: '所有伤害 ×1.35', val: l => `×${(1.35 ** l).toFixed(1)}` },
-  val:   { name: '折射', max: 20, cost: l => 1 + l, tip: '像素价值 ×1.4', val: l => `×${(1.4 ** l).toFixed(1)}` },
+  dmg:   { name: '白热', max: 20, cost: l => 4 + 4 * l, tip: '所有伤害 ×1.35', val: l => `×${(1.35 ** l).toFixed(1)}` },
+  val:   { name: '折射', max: 20, cost: l => 2 + 2 * l, tip: '像素价值 ×1.4', val: l => `×${(1.4 ** l).toFixed(1)}` },
   start: { name: '先遣队', max: 2, cost: l => 3 + l * 4, tip: '开局自带一架僚机', val: l => `${l} 架` },
   auto:  { name: '自动升级', max: 1, cost: () => 6, tip: '武器自己挑便宜的升，随时可以关', val: l => l ? '开' : '关' },
   recall:{ name: '觉醒记忆', max: 1, cost: () => 10, tip: '重生后保留觉醒，从 1 级开始；对应的武器买回来就能放', val: l => l ? '开' : '关' },
@@ -126,5 +126,5 @@ export const FATES = {
 };
 export const STEPS = 12;       // 全图进度分 12 份，武器开放和等级上限看这个
 export const REBIRTH_AT = 4;   // 清掉 4/12（约 33%）后可以重生
-export const lightFor = layer => layer < REBIRTH_AT ? 0 : Math.floor(3 * 1.6 ** (layer - REBIRTH_AT));
+export const lightFor = layer => layer < REBIRTH_AT ? 0 : Math.floor(3 * 1.45 ** (layer - REBIRTH_AT));
 export const ELEMENTS = { 4: ['火', 14], 5: ['冰', 196], 6: ['雷', 52], 7: ['磁', 288] };
