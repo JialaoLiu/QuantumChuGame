@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<title>Portal · 项目导航</title>
+<link rel="icon" type="image/svg+xml" href="./img/favicon.svg">
+<link rel="preload" href="./fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./portal.css">
+</head>
+<body>
+<div id="scenes" aria-hidden="true"></div>
+<div id="scrim" aria-hidden="true"></div>
+<header><h1>Portal <span>项目导航</span></h1><button id="face" type="button" role="switch" aria-checked="true"><span>角色</span><i></i></button><time id="clock"></time></header>
+<main>
+  <section id="info" aria-live="polite">
+    <h2 id="name"></h2>
+    <p id="line"></p>
+    <a id="go" href="#"></a>
+  </section>
+  <p id="meta"></p>
+  <button id="host" type="button" aria-label="逗一下店主"></button>
+</main>
+<nav id="rail" aria-label="全部项目"></nav>
+<noscript><p class="plain">这个页面要开启 JavaScript。也可以直接进：<a href="/stock/">模拟炒股</a> <a href="/cinema/">多人放映厅</a> <a href="/monopoly2/">环球地产棋</a> <a href="/foundry/">雾都工坊</a> <a href="/mindustry/">异星工厂</a> <a href="/spy/">间谍过家家</a> <a href="/club/">掀盖俱乐部</a> <a href="/files/">媒体文件库</a></p></noscript>
+<script src="./projects.js"></script>
+<script src="./previews.js"></script>
+<script src="./portal.js"></script>
+</body>
+</html>

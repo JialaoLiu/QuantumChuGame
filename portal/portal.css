@@ -1,0 +1,130 @@
+@font-face{font-family:Title;src:url(./fonts/title.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0}
+/* --t tile size, --k how much the chosen tile grows, --gap space between tiles */
+:root{--ink:#0b0d14;--pad:clamp(24px,9vw,190px);--edge:clamp(24px,5vw,104px);--t:clamp(74px,6.5vw,132px);--k:1.62;--gap:10px;--top:12vh;--fig:min(82vh,48vw);--ease:cubic-bezier(.2,.9,.25,1)}
+html,body{height:100%;overflow:hidden;background:var(--ink)}
+body{position:relative;height:100vh;height:100dvh;color:#fff;font:400 17px/1.6 "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:manipulation}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #fff;outline-offset:4px}
+[hidden]{display:none!important}
+
+#scenes,#scrim{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden}
+.scene{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%;opacity:0;transform:scale(1.04);transition:opacity .34s ease-out,transform .9s var(--ease)}
+.scene.in{opacity:1;transform:none}
+.scene.tiny{transform:none;transition-duration:.14s}
+/* Dark on the left, top and bottom, so the picture reads as light coming from the right */
+#scrim{background:linear-gradient(180deg,rgba(9,10,16,.86) 0,rgba(9,10,16,.5) 20%,transparent 42%),linear-gradient(90deg,rgba(9,10,16,.93) 0,rgba(9,10,16,.8) 26%,rgba(9,10,16,.18) 62%,transparent 78%),linear-gradient(0deg,rgba(9,10,16,.95) 0,rgba(9,10,16,.55) 20%,transparent 48%)}
+
+header{position:absolute;z-index:4;top:calc(3.4vh + env(safe-area-inset-top,0px));left:var(--edge);right:var(--edge);display:flex;align-items:center;height:48px}
+h1,#face{white-space:nowrap}
+h1{font-size:24px;font-weight:600;line-height:1;letter-spacing:.01em}h1 span{margin-left:22px;font-weight:400;opacity:.72}
+h2,.tile em{font-family:Title,"PingFang SC","Microsoft YaHei",sans-serif;font-weight:400;font-style:normal}
+#face{display:flex;align-items:center;height:44px;margin-left:auto;margin-right:26px;padding:0 4px;border:0;border-radius:22px;background:none;color:inherit;font:inherit;font-size:16px;cursor:pointer}
+#face i{position:relative;width:42px;height:26px;margin-left:10px;border-radius:13px;background:rgba(255,255,255,.26);transition:background-color .2s}
+#face i::after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .22s var(--ease)}
+#face[aria-checked=true] i{background:#35c98a}
+#face[aria-checked=true] i::after{transform:translateX(16px)}
+#clock{font-size:26px;font-weight:300;font-variant-numeric:tabular-nums}
+
+#rail{position:absolute;z-index:3;left:0;right:0;top:calc(var(--top) + env(safe-area-inset-top,0px));display:flex;padding:8px var(--pad) calc(var(--t)*(var(--k) - 1) + 10px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:none}
+#rail.held .tile,#rail.held .tile i{transition-duration:.15s}
+main{touch-action:pan-y}
+#rail::-webkit-scrollbar{display:none}
+.tile{flex:none;position:relative;width:var(--t);height:var(--t);margin-right:var(--gap);transition:transform .26s var(--ease)}
+/* A light line sets this one apart from the rest */
+.tile.split{margin-left:31px}
+.tile.split::before{content:"";position:absolute;left:-21px;top:14%;height:72%;width:1px;background:rgba(255,255,255,.34)}
+.tile i{display:block;position:relative;width:100%;height:100%;border-radius:15%;transform-origin:0 0;transition:transform .26s var(--ease)}
+.tile i::after{content:"";position:absolute;top:-3px;left:-3px;right:-3px;bottom:-3px;border:1.8px solid #fff;border-radius:17%;opacity:0;transition:opacity .1s}
+.tile img{display:block;width:100%;height:100%;border-radius:15%}
+.tile em{position:absolute;left:4px;right:4px;top:50%;transform:translateY(-50%);text-align:center;font-size:calc(var(--t)*.19);line-height:1.15}
+.tile span{position:absolute;top:calc(var(--t)*(var(--k) - .29));left:calc(var(--t)*var(--k) + 16px);font-size:clamp(17px,1.5vw,27px);line-height:1.3;white-space:nowrap;opacity:0;pointer-events:none}
+/* Only transforms and opacity move, so growing a tile never re-lays out the row. */
+.tile[aria-current]{z-index:1}
+.tile[aria-current] i{transform:scale(var(--k))}
+.tile[aria-current] i::after,.tile[aria-current] span{opacity:1}
+.tile.after{transform:translateX(calc(var(--t)*(var(--k) - 1) + 6px))}
+.tile.down img{opacity:.4}
+
+#info{position:absolute;z-index:2;left:var(--pad);bottom:calc(11vh + env(safe-area-inset-bottom,0px));width:min(760px,56vw)}
+h2{font-size:clamp(56px,min(7.4vw,15vh),148px);line-height:1.05;white-space:nowrap;margin-left:-.03em}
+#line{margin-top:14px;font-size:clamp(16px,1.4vw,24px);max-width:27em;opacity:.92;text-wrap:balance}
+#go{display:flex;align-items:center;justify-content:center;width:clamp(220px,17.3vw,340px);height:clamp(54px,6.6vh,74px);margin-top:4.6vh;border-radius:37px;background:rgba(255,255,255,.17);font-size:clamp(18px,1.45vw,27px);font-weight:600;transition:background-color .12s,color .12s,transform .18s var(--ease)}
+#go:active{transform:scale(.96)}
+@media (hover:hover){#go:hover{background:#fff;color:#0b0d14}}
+#meta{position:absolute;z-index:2;right:var(--pad);bottom:calc(11vh + env(safe-area-inset-bottom,0px));display:flex}
+#meta span{margin-left:14px;padding:0 18px;border-radius:12px;background:rgba(9,10,16,.78);font-size:clamp(15px,1.1vw,20px);line-height:2.5}
+#meta .down{color:#ffb9a8}
+.swap #info>*{animation:rise .34s var(--ease) backwards}
+.swap #line{animation-delay:.03s!important}.swap #go{animation-delay:.05s!important}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+#host{position:absolute;z-index:1;right:7vw;bottom:calc(var(--fig)*-.13);width:var(--fig);height:var(--fig);padding:0;border:0;background:none;cursor:pointer;border-radius:40px}
+#host .fig,#host .body{position:absolute;top:0;left:0;width:100%;height:100%;transform-origin:50% 96%}
+/* A swipe that starts on the character must outlive it: touches belong to the button, not to the picture. */
+#host *{pointer-events:none}
+#host img{display:block;width:100%;height:100%}
+#host .fig.in{animation:enter .44s var(--ease)}
+#host .fig.out{animation:leave .2s ease-in forwards}
+#host.hop .fig{animation:hop .5s var(--ease)}
+#host .body{animation:breathe 2.6s ease-in-out infinite alternate}
+.eye{position:absolute;border-radius:50%;background:#24151a;animation:blink 5.2s linear infinite}
+.open .eye{display:none}
+@keyframes enter{from{opacity:0;transform:translateX(14%)}55%{opacity:1}}
+@keyframes leave{to{opacity:0;transform:translateX(-14%) scale(.96)}}
+@keyframes hop{0%{transform:scale(1.05,.93)}40%{transform:translateY(-6%) scale(.97,1.04)}100%{transform:none}}
+@keyframes breathe{to{transform:scale(1.008,.985)}}
+@keyframes blink{0%,95%,100%{opacity:1}96%,98.5%{opacity:0}}
+
+.plain{position:absolute;z-index:9;top:40%;left:var(--pad);right:var(--pad)}.plain a{text-decoration:underline;margin-right:12px}
+
+/* Phones held upright */
+@media (max-aspect-ratio:4/5){
+  :root{--pad:20px;--edge:20px;--t:78px;--k:1.5;--gap:9px;--top:74px;--fig:min(calc(100vh - 420px),98vw)}
+  .scene{object-position:50% 50%}
+  #scrim{background:linear-gradient(180deg,rgba(9,10,16,.9) 0,rgba(9,10,16,.6) 22%,transparent 46%),linear-gradient(0deg,rgba(9,10,16,.97) 0,rgba(9,10,16,.9) 24%,transparent 58%)}
+  header{top:calc(14px + env(safe-area-inset-top,0px));height:44px}h1{font-size:19px}h1 span{margin-left:8px}#clock{font-size:19px}#face{margin-right:12px;font-size:14px}#face i{margin-left:7px}
+  #rail::after{content:"";flex:none;width:calc(100vw - var(--pad)*2 - var(--t))}
+  .tile.split{margin-left:25px}.tile.split::before{left:-17px}
+  .tile span{left:calc(var(--t)*var(--k) + 12px);font-size:17px}
+  #info{right:var(--pad);width:auto;bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+  h2{font-size:min(17vw,120px)}
+  #line{margin-top:6px;font-size:16px;line-height:1.5;min-height:3em}
+  #go{width:100%;height:58px;margin-top:56px;font-size:19px;background:rgba(255,255,255,.2)}
+  #meta{left:var(--pad);right:auto;bottom:calc(92px + env(safe-area-inset-bottom,0px))}#meta span{margin:0 8px 0 0;padding:0 12px;border-radius:9px;background:rgba(255,255,255,.13);font-size:14px;line-height:2.1}
+  #host{right:50%;margin-right:calc(var(--fig)/-2);bottom:calc(258px + env(safe-area-inset-bottom,0px) - var(--fig)*.13)}
+}
+@media (max-aspect-ratio:4/5) and (max-width:350px){h1 span{display:none}}
+/* Tablets held upright */
+@media (max-aspect-ratio:4/5) and (min-width:600px){
+  :root{--pad:44px;--edge:44px;--t:104px;--k:1.6;--top:92px;--fig:min(calc(100vh - 520px),84vw)}
+  h1{font-size:24px}#line{font-size:20px;min-height:0}#go{width:320px;height:66px;margin-top:72px;font-size:22px}#meta{bottom:calc(106px + env(safe-area-inset-bottom,0px))}#meta span{font-size:16px}.tile span{font-size:22px}
+}
+/* Upright but short: small phones, or a browser with its bars showing */
+@media (max-aspect-ratio:4/5) and (max-height:740px){
+  :root{--t:66px;--k:1.42;--top:56px;--fig:min(calc(100vh - 350px),92vw)}
+  header{top:calc(8px + env(safe-area-inset-top,0px))}h1{font-size:17px}#clock{font-size:17px}
+  #info{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  h2{font-size:15vw}#line{margin-top:2px;font-size:14.5px;line-height:1.4;min-height:2.8em}
+  #go{height:50px;margin-top:44px;font-size:17px}
+  #meta{bottom:calc(72px + env(safe-area-inset-bottom,0px))}#meta span{font-size:13px}
+  #host{bottom:calc(206px + env(safe-area-inset-bottom,0px) - var(--fig)*.13)}
+}
+@supports (height:1dvh){
+  @media (max-aspect-ratio:4/5){:root{--fig:min(calc(100dvh - 420px),98vw)}}
+  @media (max-aspect-ratio:4/5) and (max-height:740px){:root{--fig:min(calc(100dvh - 350px),92vw)}}
+}
+/* Phones held sideways and very short windows */
+@media (min-aspect-ratio:4/5) and (max-height:560px){
+  :root{--t:58px;--k:1.45;--gap:8px;--top:50px;--fig:min(84vh,44vw);--pad:max(28px,env(safe-area-inset-left,0px));--edge:var(--pad)}
+  header{top:6px;height:40px}h1{font-size:17px}h1 span{margin-left:10px}#clock{font-size:17px}#face{font-size:14px}
+  .tile.split{margin-left:21px}.tile.split::before{left:-15px}.tile span{font-size:15px;left:calc(var(--t)*var(--k) + 10px)}
+  #info,#meta{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  h2{font-size:min(8vw,15vh)}#line{margin-top:2px;font-size:14px;line-height:1.4}
+  #go{height:42px;width:170px;margin-top:10px;font-size:16px}
+  #meta span{font-size:13px;padding:0 12px;margin-left:8px;border-radius:9px;line-height:2.2}
+}
+/* Weak devices: keep the picture, drop everything that runs all the time */
+.lite .body,.lite .eye{animation:none}
+.lite .scene{transform:none;transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
