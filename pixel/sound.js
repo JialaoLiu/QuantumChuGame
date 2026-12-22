@@ -2,14 +2,23 @@
 const SCALE = [0, 3, 5, 7, 10], note = (n, base = 98) => base * 2 ** (Math.floor(n / 5) + SCALE[((n % 5) + 5) % 5] / 12);
 const GAP = { lance: .15, dash: .06, blast: .09, splat: .2, grind: .13, gulp: .07, shot: .09, tick: .06, launch: .3, smash: .075, gem: .12, boom: .16, bolt: .16, buy: .05 };
 export class Sound {
-  constructor(on) { this.on = on; this.last = {}; this.run = 0; this.ctx = null; }
+  constructor(on) { this.on = on; this.vol = 1; this.sky = .5; this.last = {}; this.run = 0; this.ctx = null; }
   wake() { // 浏览器要求先有一次点击
     if (!this.on) return; if (!this.ctx) {
       const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A();
-      this.out = c.createGain(); this.out.gain.value = .75; const f = c.createBiquadFilter(), k = this.comp = c.createDynamicsCompressor(); f.type = 'lowpass'; f.frequency.value = 1500; f.Q.value = .3; k.threshold.value = -22; k.ratio.value = 6; k.attack.value = .008; k.release.value = .22; this.out.connect(f).connect(k).connect(c.destination);
+      this.out = c.createGain(); this.out.gain.value = .75 * this.vol; const f = c.createBiquadFilter(), k = this.comp = c.createDynamicsCompressor(); f.type = 'lowpass'; f.frequency.value = 1500; f.Q.value = .3; k.threshold.value = -22; k.ratio.value = 6; k.attack.value = .008; k.release.value = .22; this.out.connect(f).connect(k).connect(c.destination);
       const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.space();
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { });
+  }
+  level(vol, sky) { this.vol = vol; this.sky = sky; if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(.75 * vol, t, .05); this.bg.gain.setTargetAtTime(sky, t, .2); }
+  space() { // 背景音：慢慢浮起又沉下去的低和声，偶尔远远一声，后面跟着长回声。中间留空，不会一直嗡嗡
+    const c = this.ctx, g = this.bg = c.createGain(), d = c.createDelay(2), f = c.createGain(), l = c.createBiquadFilter(); g.gain.value = this.sky; d.delayTime.value = .73; f.gain.value = .52; l.type = 'lowpass'; l.frequency.value = 900; g.connect(c.destination); g.connect(d); d.connect(l).connect(f).connect(d); f.connect(c.destination);
+    const n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain(), o = c.createOscillator(), og = c.createGain(); n.buffer = this.noise; n.loop = true; nf.type = 'lowpass'; nf.frequency.value = 240; ng.gain.value = .012; o.frequency.value = .045; og.gain.value = .01; o.connect(og).connect(ng.gain); n.connect(nf).connect(ng).connect(g); n.start(); o.start(); // 很轻的风
+    const chords = [[0, 2, 4], [-2, 1, 3], [-1, 2, 5], [-3, 0, 4]]; let i = 0;
+    const voice = (hz, v, up, len, pan) => { const t = c.currentTime + .05, e = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + up); e.gain.setTargetAtTime(0, t + up, (len - up) / 4); e.connect(p).connect(g); for (const k of [-.09, .09]) { const q = c.createOscillator(); q.frequency.value = hz + k; q.connect(e); q.start(t); q.stop(t + len + 1); q.onended = () => { q.disconnect(); if (k > 0) { e.disconnect(); p.disconnect(); } }; } };
+    const next = () => { if (c.state === 'running' && this.sky > 0) { chords[i++ % 4].forEach((m, j) => voice(note(m, j ? 196 : 98), .055 - j * .013, 4.5 + j, 13, (j - 1) * .5)); if (Math.random() < .6) setTimeout(() => c.state === 'running' && voice(note(5 + Math.floor(Math.random() * 6), 196), .016, .5, 5, Math.random() * 1.4 - .7), 3000 + Math.random() * 5000); } setTimeout(next, 11000 + Math.random() * 3000); }; setTimeout(next, 400);
   }
   set(on) { this.on = on; if (on) this.wake(); else this.ctx?.suspend(); }
   hide(h) { if (this.ctx) h ? this.ctx.suspend() : this.on && this.ctx.resume().catch(() => { }); }

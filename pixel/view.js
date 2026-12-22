@@ -7,14 +7,15 @@ const V = [[0, -1], [.866, -.5], [.866, .5], [0, 1], [-.866, .5], [-.866, -.5]].
 // 邻居 k 对应的那条边（顶点 a→b）
 const EDGE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 1]];
 const hex = (g, x, y, k = 1) => { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + V[i][0] * k, y + V[i][1] * k); g.closePath(); };
-const CLEAR = 2.5, DARK = 7.5; // 迷雾：离洞边几格以内全清楚，到几格就只剩黑
+const CLEAR = 1.5, DARK = 5.5; // 迷雾：离洞边几格以内全清楚，到几格就只剩黑
 const noise = (c, r) => { const v = Math.sin(c * 127.1 + r * 311.7) * 43758.5; return v - Math.floor(v); };
 const RGB = HUES.map(([, h, s]) => { const l = .58, a = s * SAT * 1.2 / 100 * Math.min(l, 1 - l); return [0, 8, 4].map(n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }); });
 function sprite(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); return c; }
 
+export const ZOOM = .71; // 默认看多大一片：1 是以前的大小，越小看得越多
 export class View {
   constructor(canvas, game) {
-    this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.g = game; this.blocks = new Map; this.spare = []; this.fx = []; this.flash = []; this.texts = []; this.trail = []; this.shake = 0; this.white = 0; this.zoom = 1; this.want = 1; this.pad = [0, 0, 0, 0]; this.t = 0; this.glows = {};
+    this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.g = game; this.blocks = new Map; this.spare = []; this.fx = []; this.flash = []; this.texts = []; this.trail = []; this.shake = 0; this.white = 0; this.zoom = this.want = ZOOM; this.jolt = 1; this.lum = 1; this.nums = true; this.pad = [0, 0, 0, 0]; this.t = 0; this.glows = {};
     this.cam = { x: game.ship.x, y: game.ship.y }; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.dust = Array.from({ length: 70 }, (_, i) => [noise(i, 1), noise(i, 2), .2 + noise(i, 3) * .5, noise(i, 4)]); this.resize();
   }
@@ -23,10 +24,11 @@ export class View {
     this.scale = Math.max(1, Math.min(1.5, (this.w - (this.w >= 900 ? 400 : 0)) / 760)); this.fine(true);
   }
   // 放大缩小：地形小块的清晰度分两档，换档时一块一块慢慢重画，不会卡
+  shine(k) { this.lum = k; this.glows = {}; } // 特效亮度
   magnify(k) { this.want = Math.max(.35, Math.min(2.2, this.want * k)); }
   fine(now) { const r = Math.min(2.5, this.scale * this.d) * (this.want < .62 ? .5 : 1); if (r === this.res && !now) return; this.res = r; for (const b of this.blocks.values()) b.dirty = true; }
   wipe() { for (const b of this.blocks.values()) if (this.spare.length < 60) this.spare.push(b.c); this.blocks.clear(); }
-  glow(h, s) { const k = h + '_' + s; return this.glows[k] || (this.glows[k] = sprite(128, (g, m) => { const q = g.createRadialGradient(m, m, 0, m, m, m); q.addColorStop(0, hsl(h, s, 70, .9)); q.addColorStop(.25, hsl(h, s, 60, .35)); q.addColorStop(1, hsl(h, s, 50, 0)); g.fillStyle = q; g.fillRect(0, 0, 128, 128); })); }
+  glow(h, s) { const k = h + '_' + s; return this.glows[k] || (this.glows[k] = sprite(128, (g, m) => { const q = g.createRadialGradient(m, m, 0, m, m, m); q.addColorStop(0, hsl(h, s, 70, .9 * this.lum)); q.addColorStop(.25, hsl(h, s, 60, .35 * this.lum)); q.addColorStop(1, hsl(h, s, 50, 0)); g.fillStyle = q; g.fillRect(0, 0, 128, 128); })); }
 
   /* ---------- 地形 ---------- */
   touch(c, r) { const x = cx(c, r), y = cy(r); for (const a of [-24, 24]) for (const b of [-24, 24]) { const q = this.blocks.get(Math.floor((x + a) / BW) + ',' + Math.floor((y + b) / BH)); if (q) q.dirty = true; } }
@@ -98,18 +100,18 @@ export class View {
   }
   /* ---------- 迷雾：离挖开的洞越远越暗，挖过去才看清 ---------- */
   lit(c, r) { const x = cx(c, r), y = cy(r); for (let j = Math.max(0, r - 10); j <= Math.min(ROWS - 1, r + 10); j++) for (let i = Math.max(0, c - 9); i <= Math.min(COLS - 1, c + 9); i++) { const d = Math.hypot(cx(i, j) - x, cy(j) - y) / CW, k = j * COLS + i; if (d < this.far[k]) this.far[k] = d; } this.stir = 2.5; }
-  veil(i) { const k = Math.max(0, Math.min(1, (this.far[i] - CLEAR) / (DARK - CLEAR))); return k * k * (3 - 2 * k) * .95; }
+  veil(i) { const k = Math.max(0, Math.min(1, (this.far[i] - CLEAR) / (DARK - CLEAR))); return k * k * (3 - 2 * k) * .985; }
   drift(g, dt) {
     if (this.stir > 0) { this.stir -= dt; const D = this.mist.data, W = COLS * 2 + 1, f = 1 - Math.exp(-3 * dt); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c, a = this.haze[i] += (this.veil(i) - this.haze[i]) * f, o = (r * W + c * 2 + (r & 1)) * 4; D[o + 3] = D[o + 7] = a * 255; D[o] = D[o + 4] = 6; D[o + 1] = D[o + 5] = 8; D[o + 2] = D[o + 6] = 10; } for (let r = 0; r < ROWS; r++) { const o = r * W * 4, e = (r & 1 ? 0 : W - 1) * 4, n = (r & 1 ? 1 : W - 2) * 4; for (let k = 0; k < 4; k++) D[o + e + k] = D[o + n + k]; } this.fx2.putImageData(this.mist, 0, 0); }
-    g.imageSmoothingEnabled = true; g.globalAlpha = 1 - (this.see || 0) * .55; g.drawImage(this.fog, 0, 0, (COLS + .5) * CW, ROWS * CH); g.globalAlpha = 1;
+    g.imageSmoothingEnabled = true; g.drawImage(this.fog, 0, 0, (COLS + .5) * CW, ROWS * CH);
   }
   ink(c, r) { const L = this.g.cur, i = r * COLS + c, t = this.g.type(c, r), d = this.img.data; if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return; const rgb = !t ? [34, 40, 46] : t === 9 ? [70, 76, 82] : t === 8 ? [255, 255, 255] : t === 3 ? [190, 224, 232] : RGB[L.hue[i]]; d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255; }
   scout(c, r, dug) { // dug：刚打碎的。跟已经走得到的地方不连着就先不亮
     if (dug && !neigh(r).some(([dx, dy]) => this.been[(r + dy) * COLS + c + dx])) return;
     const q = [[c, r]]; while (q.length) { const [a, b] = q.pop(); if (a < 0 || b < 0 || a >= COLS || b >= ROWS || this.g.type(a, b) || this.been[b * COLS + a]) continue; this.been[b * COLS + a] = 1; this.lit(a, b); for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) this.ink(a + x, b + y); for (const [dx, dy] of neigh(b)) q.push([a + dx, b + dy]); }
   }
-  // 按住小地图：镜头去那里，迷雾变淡，还没点亮的地方看个大概；松手回到飞机
-  peek(x, y) { if (!this.eye) { const L = this.g.cur, d = this.img.data; for (let i = 0; i < L.type.length; i++) if (d[i * 4 + 3] < 255 && L.type[i]) { const q = L.type[i] === 9 ? [40, 44, 48] : RGB[L.hue[i]]; d[i * 4] = q[0]; d[i * 4 + 1] = q[1]; d[i * 4 + 2] = q[2]; d[i * 4 + 3] = 85; } } this.eye = [Math.max(0, Math.min(1, x)) * MAPW, Math.max(0, Math.min(1, y)) * ROWS * CH]; }
+  // 按住小地图：镜头去那里，没挖到的地方照样是黑的；松手回到飞机
+  peek(x, y) { this.eye = [Math.max(0, Math.min(1, x)) * MAPW, Math.max(0, Math.min(1, y)) * ROWS * CH]; }
   chartDraw() { const s = this.g.ship, x = Math.round(s.x / CW), y = Math.round(s.y / CH); this.m.putImageData(this.img, 0, 0); const b = this.g.base; this.m.fillStyle = '#a9dbe4'; this.m.fillRect(Math.round(b.x / CW) - 2, Math.round(b.y / CH) - 2, 5, 5); this.m.fillStyle = '#fff'; this.m.fillRect(x - 2, y - 2, 5, 5); if (this.eye) { const w = (this.w - this.now[1] - this.now[3]) / this.z / CW, h = (this.h - this.now[0] - this.now[2]) / this.z / CH; this.m.strokeStyle = '#fff'; this.m.lineWidth = 1; this.m.strokeRect(Math.round(this.cam.x / CW - w / 2) + .5, Math.round(this.cam.y / CH - h / 2) + .5, Math.round(w), Math.round(h)); } }
 
   /* ---------- 事件变成特效 ---------- */
@@ -144,7 +146,7 @@ export class View {
       else if (e.e === 'patch') { const q = HUES[e.hue]; this.fx.push({ k: 'wave', x: e.x, y: e.y, rad: 260, t: 0, life: .9, h: q[1], s: q[2] }); this.fx.push({ k: 'soul', x: e.x, y: e.y, h: q[1], s: q[2], t: 0, life: 1.3 }); }
       else if (e.e === 'awake') { this.texts.push({ x: e.x, y: e.y - 40, s: AWAKE[e.id].name, t: 0, life: 1.3, h: 48, big: 1 }); this.fx.push({ k: 'wave', x: e.x, y: e.y, rad: 90, t: 0, life: .45, h: 48, s: 95 }); this.shake = Math.min(7, this.shake + 3); }
       else if (e.e === 'chain') { if (!cap) this.fx.push({ k: 'ring', x: e.x, y: e.y, rad: 40, t: 0, life: .35, h: 18, s: 95 }); }
-      else if (e.e === 'lucky') { if (this.texts.length < 12) this.texts.push({ x: e.x, y: e.y - 8, s: '×5', t: 0, life: .9, h: 48, big: 1 }); }
+      else if (e.e === 'lucky') { if (this.nums && this.texts.length < 12) this.texts.push({ x: e.x, y: e.y - 8, s: '×5', t: 0, life: .9, h: 48, big: 1 }); }
       else if (e.e === 'crystal') { if (!cap) this.fx.push({ k: 'ring', x: e.x, y: e.y, rad: 15, t: 0, life: .25, h: 186, s: 95 }); }
       else if (e.e === 'clear') { for (let i = 0; i < 4; i++) this.fx.push({ k: 'wave', x: e.x, y: e.y, rad: 1800, t: -i * .35, life: 2.4, h: HUES[i * 2][1], s: HUES[i * 2][2] }); this.shake = 10; }
       else if (e.e === 'over') { this.fx.push({ k: 'wave', x: this.g.ship.x, y: this.g.ship.y, rad: 260, t: 0, life: .7, h: 40, s: 95 }); this.shake = 5; }
@@ -152,16 +154,16 @@ export class View {
       else if (e.e === 'rebirth') { this.wipe(); this.chart(this.map); this.white = 1; this.cam.x = this.g.ship.x; this.cam.y = this.g.ship.y; this.fx = []; this.texts = []; this.trail = []; }
     }
   }
-  say(text) { this.texts.push({ x: this.g.ship.x + (Math.random() - .5) * 26, y: this.g.ship.y - 20, s: text, t: 0, life: .9, h: hue(this.g.hue + 1)[1], sat: hue(this.g.hue + 1)[2] }); }
+  say(text) { if (this.nums) this.texts.push({ x: this.g.ship.x + (Math.random() - .5) * 26, y: this.g.ship.y - 20, s: text, t: 0, life: .9, h: hue(this.g.hue + 1)[1], sat: hue(this.g.hue + 1)[2] }); }
   world(px, py) { return [this.cam.x + (px - this.ox) / this.z, this.cam.y + (py - this.oy) / this.z]; }
 
   // 面板收放时画面跟着平移：时长和曲线跟面板的 CSS 动画一致，两边一起到位
   slide(dt) { if (!this.now) return [...this.pad]; if (this.pad + '' !== this.goal) { this.goal = this.pad + ''; this.from = [...this.now]; this.slid = 0; } this.slid = Math.min(1, this.slid + dt / .28); const k = 1 - (1 - this.slid) ** 3; return this.pad.map((v, i) => this.from[i] + (v - this.from[i]) * k); }
   draw(dt) {
     const g = this.x, G = this.g, s = G.ship, [top, right, bottom, left] = this.now = this.slide(dt), W = this.w, H = this.h; this.t += dt; this.budget = 5;
-    this.zoom += ((G.clear ? Math.min(.72, this.want) : this.want) - this.zoom) * (1 - Math.exp(-(G.clear ? 3 : 14) * dt)); this.fine(); const z = this.z = this.scale * this.zoom, vw = W - left - right, vh = H - top - bottom; this.ox = left + vw / 2; this.oy = top + vh / 2;
-    const half = vw / 2 / z, m = 40, lim = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)), at = this.eye || G.home || [s.x + s.vx * .25, s.y + s.vy * .25], tx = lim(at[0], half - m, MAPW + m - half), hv = (vh / 2 || 0) / z, ty = this.eye ? lim(at[1], hv - m, ROWS * CH + m - hv) : at[1] + 14, f = 1 - Math.exp(-(this.eye ? 12 : this.back > 0 ? 7 : 3.2) * dt); this.back = this.eye ? .8 : (this.back || 0) - dt; this.see = (this.see || 0) + ((this.eye ? 1 : 0) - (this.see || 0)) * (1 - Math.exp(-9 * dt)); this.cam.x += (tx - this.cam.x) * f; this.cam.y += (ty - this.cam.y) * f;
-    this.shake *= Math.exp(-9 * dt); const q = this.calm ? 0 : this.shake, sx = Math.sin(this.t * 71) * q, sy = Math.cos(this.t * 83) * q, [, h, sat] = hue(G.hue + 1);
+    this.zoom += ((G.clear ? Math.min(.72, this.want) : this.want) - this.zoom) * (1 - Math.exp(-(G.clear ? 3 : 14) * dt)); this.fine(); const z = this.z = this.scale * this.zoom, vw = W - left - right, vh = H - top - bottom; this.ox = left + vw / 2; this.oy = top + vh / 2; G.sight[0] = vw / 2 / z; G.sight[1] = vh / 2 / z;
+    const half = vw / 2 / z, m = 40, lim = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)), at = this.eye || G.home || [s.x + s.vx * .25, s.y + s.vy * .25], tx = lim(at[0], half - m, MAPW + m - half), hv = (vh / 2 || 0) / z, ty = this.eye ? lim(at[1], hv - m, ROWS * CH + m - hv) : at[1] + 14, f = 1 - Math.exp(-(this.eye ? 12 : this.back > 0 ? 7 : 3.2) * dt); this.back = this.eye ? .8 : (this.back || 0) - dt; this.cam.x += (tx - this.cam.x) * f; this.cam.y += (ty - this.cam.y) * f;
+    this.shake *= Math.exp(-9 * dt); const q = this.shake * this.jolt, sx = Math.sin(this.t * 71) * q, sy = Math.cos(this.t * 83) * q, [, h, sat] = hue(G.hue + 1);
     g.setTransform(this.d, 0, 0, this.d, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
     for (const [a, b, c, e] of this.dust) { const X = ((a * W * 1.3 - this.cam.x * c * .3) % W + W) % W, Y = ((b * H * 1.3 - this.cam.y * c * .3) % H + H) % H; g.fillStyle = hsl(h, sat * .5, 75, .1 + e * .22); g.fillRect(X, Y, 1.5, 1.5); }
     const Z = z * this.d; g.setTransform(Z, 0, 0, Z, (this.ox + sx - this.cam.x * z) * this.d, (this.oy + sy - this.cam.y * z) * this.d);
@@ -172,7 +174,7 @@ export class View {
     if (this.blocks.size > 90) for (const [k, b] of this.blocks) if (this.t - b.seen > 2) { this.blocks.delete(k); this.spare.push(b.c); }
     this.drift(g, dt); g.globalCompositeOperation = 'lighter';
     const soft = 1 / (1 + this.flash.length / 16); // 一下碎很多块时每块闪得轻一点，免得糊成一片白
-    for (let i = this.flash.length - 1; i >= 0; i--) { const o = this.flash[i]; o[2] -= dt; if (o[2] <= 0) { this.flash[i] = this.flash.at(-1); this.flash.pop(); continue; } g.fillStyle = hsl(h, Math.max(sat, 30), 68, Math.min(1, o[2] / .16) * o[3] * (o[3] < .6 ? 1 : .35 + .65 * soft)); hex(g, o[0], o[1], o[3] < .6 ? .8 : .5 + o[2] * 2.6); g.fill(); }
+    for (let i = this.flash.length - 1; i >= 0; i--) { const o = this.flash[i]; o[2] -= dt; if (o[2] <= 0) { this.flash[i] = this.flash.at(-1); this.flash.pop(); continue; } g.fillStyle = hsl(h, Math.max(sat, 30), 68, this.lum * Math.min(1, o[2] / .16) * o[3] * (o[3] < .6 ? 1 : .35 + .65 * soft)); hex(g, o[0], o[1], o[3] < .6 ? .8 : .5 + o[2] * 2.6); g.fill(); }
     this.mill(g, dt); this.holes(g); this.pixels(g, x0, x1, y0, y1); this.weapons(g, h, sat); this.effects(g, dt); g.globalCompositeOperation = 'source-over'; this.crew(g, dt, h, sat); this.labels(g, dt, sat);
     if (this.white > 0) { g.setTransform(this.d, 0, 0, this.d, 0, 0); g.fillStyle = `rgba(255,255,255,${this.white ** 1.5})`; g.fillRect(0, 0, W, H); this.white -= dt / 1.4; }
   }
@@ -203,11 +205,11 @@ export class View {
   }
   shaft(g, x, y, a, len, w, h, k, stop) { // 一条有厚度的光：横着是柔和的渐变，中间白、两边淡出，两条细边线
     const id = 's' + Math.round(h / 6), T = this.strips || (this.strips = {}); let c = T[id]; if (!c) { c = T[id] = document.createElement('canvas'); c.width = 64; c.height = 64; const z = c.getContext('2d'), m = z.createLinearGradient(0, 0, 0, 64); for (const [p, l, o] of [[0, 55, 0], [.2, 58, .1], [.34, 66, .42], [.43, 88, .85], [.5, 98, 1], [.57, 88, .85], [.66, 66, .42], [.8, 58, .1], [1, 55, 0]]) m.addColorStop(p, hsl(h, 150, l, o)); z.fillStyle = m; z.fillRect(0, 0, 64, 64); z.globalCompositeOperation = 'destination-in'; const e = z.createLinearGradient(0, 0, 64, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(.06, '#000'); e.addColorStop(.86, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); z.fillStyle = e; z.fillRect(0, 0, 64, 64); }
-    g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = k; g.drawImage(c, 0, 0, stop ? 54 : 64, 64, 6, -w * 1.5, stop ? len - 6 : len, w * 3); if (w > 20) { g.strokeStyle = hsl(h, 120, 86, .75); g.lineWidth = 1.3; g.beginPath(); for (const e of [-1, 1]) { g.moveTo(22, e * w * .5); g.lineTo(len * (stop ? 1 : .93), e * w * .5); } g.stroke(); } g.restore();
+    g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = Math.min(1, k * this.lum); g.drawImage(c, 0, 0, stop ? 54 : 64, 64, 6, -w * 1.5, stop ? len - 6 : len, w * 3); if (w > 20) { g.strokeStyle = hsl(h, 120, 86, .75); g.lineWidth = 1.3; g.beginPath(); for (const e of [-1, 1]) { g.moveTo(22, e * w * .5); g.lineTo(len * (stop ? 1 : .93), e * w * .5); } g.stroke(); } g.restore();
   }
   // 粗光柱：从机头的一点张开，离得近就细，绝不会变成一块方板。横着是一层层叠出来的柔光，没有硬边；里面有往前冲的光丝
   jet(g, x, y, a, len, w, pal, k, stop, seed = 0) {
-    const R = w * .5, open = w * .8 + 14, tail = stop ? Math.min(R * .5, len * .35) : len * .5, half = X => { let h = R * Math.min(1, X / open) ** .6; const e = len - X; if (e < tail) h *= stop ? Math.sqrt(Math.max(0, 1 - (1 - e / tail) ** 2)) : .35 + .65 * e / tail; return h; }, N = 22, P = []; for (let i = 0; i <= N; i++) { const u = i / N, X = len * (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2); P.push([X, half(X)]); }
+    k = Math.min(1, k * (.3 + .7 * this.lum)); const R = w * .5, open = w * .8 + 14, tail = stop ? Math.min(R * .5, len * .35) : len * .5, half = X => { let h = R * Math.min(1, X / open) ** .6; const e = len - X; if (e < tail) h *= stop ? Math.sqrt(Math.max(0, 1 - (1 - e / tail) ** 2)) : .35 + .65 * e / tail; return h; }, N = 22, P = []; for (let i = 0; i <= N; i++) { const u = i / N, X = len * (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2); P.push([X, half(X)]); }
     g.save(); g.translate(x, y); g.rotate(a); const fade = !stop, M = w < 14 ? 9 : 22; for (let l = 0; l < M; l++) { const u = l / (M - 1), m = 1.75 * (1 - u) ** 1.25 + .16, c = pal[u < .52 ? 0 : u < .78 ? 1 : 2], b = k * (.022 + u ** 3 * .34) * 22 / M; if (fade) { const q = g.createLinearGradient(0, 0, len, 0); q.addColorStop(0, `rgba(${c},${b})`); q.addColorStop(.6, `rgba(${c},${b})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; } else g.fillStyle = `rgba(${c},${b})`; g.beginPath(); for (const [X, h] of P) g.lineTo(X, h * m); for (let z = N; z >= 0; z--) g.lineTo(P[z][0], -P[z][1] * m); g.fill(); }
     const n = Math.min(16, Math.round(len / 26)); g.lineCap = 'round'; for (let i = 0; i < n; i++) { const f = (this.t * (2.1 + i % 4 * .5) + i * .381 + seed) % 1, l = 24 + i % 3 * 22, X = f * len, Y = Math.max(0, X - l); g.strokeStyle = `rgba(${pal[2]},${Math.sin(f * Math.PI) * .7 * k})`; g.lineWidth = 1 + i % 2; const s = Math.sin(i * 2.4) * .95; g.beginPath(); g.moveTo(Y, half(Y) * s); g.lineTo(X, half(X) * s); g.stroke(); } g.restore();
   }
@@ -266,7 +268,7 @@ g.lineCap = 'butt'; for (const [w, b] of [[2.1, .1], [1, .22], [.34, .8]]) for (
   effects(g, dt) {
     let lit = 0, rails = 0;
     for (let i = this.fx.length - 1; i >= 0; i--) {
-      const o = this.fx[i]; o.t += dt; if (o.t >= o.life) { this.fx.splice(i, 1); continue; } if (o.t < 0) continue; const k = o.t / o.life, out = 1 - (1 - k) ** 3, a = 1 - k;
+      const o = this.fx[i]; o.t += dt; if (o.t >= o.life) { this.fx.splice(i, 1); continue; } if (o.t < 0) continue; const k = o.t / o.life, out = 1 - (1 - k) ** 3, a = Math.min(1, (1 - k) * this.lum);
       if (o.k === 'spark') { g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(o.x - 2.5 * a, o.y - 2.5 * a, 5 * a, 5 * a); }
       if (o.k === 'slab') { const q = 1 - Math.exp(-3.5 * o.t), x = o.x + o.vx * q * .55, y = o.y + o.vy * q * .55 + 60 * o.t * o.t, m = o.m * (1 - k * k * .8), A = o.r + o.w * o.t, [, h, S] = hue(o.n); g.fillStyle = hsl(h, S, 70, .9 * (1 - k * k)); g.beginPath(); for (const [d, l] of [[0, 1.15], [1.9, .8], [3.3, 1], [4.7, .7]]) g.lineTo(x + Math.cos(A + d) * m * l, y + Math.sin(A + d) * m * l); g.fill(); } // 先崩成几大块，再碎成像素
       if (o.k === 'cut') { if (!this.g.live(o.c, o.r)) { this.fx.splice(i, 1); continue; } const [, h, S] = hue(o.n); for (const [w, b] of [[10, .16], [4.5, .4], [1.8, 1]]) { g.strokeStyle = hsl(h, S, 84, b * a * a); g.lineWidth = w; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(o.u, o.v); g.stroke(); } }
@@ -293,7 +295,7 @@ g.lineCap = 'butt'; for (const [w, b] of [[2.1, .1], [1, .22], [.34, .8]]) for (
     six(28, a); g.fillStyle = '#0c1115'; g.fill(); g.fillStyle = hot(48, w * .5); g.fill(); g.lineWidth = 2.4; g.strokeStyle = hot(92 - w * 30, 1); g.stroke();
     for (let i = 0; i < 6; i++) { const z = a + i * TAU / 6, c = Math.cos(z), n = Math.sin(z); g.lineWidth = 1.6; g.strokeStyle = hot(84 - w * 22, .75); g.beginPath(); g.moveTo(b.x + c * 28, b.y + n * 28); g.lineTo(b.x + Math.cos(z + .5) * 15, b.y + Math.sin(z + .5) * 15); g.stroke(); } // 六根斜叶片，转起来才看得出方向
     six(12, a * 1.6); g.fillStyle = hot(94 - w * 30, .22 + w * .75); g.fill(); g.lineWidth = 1.5; g.strokeStyle = hot(95 - w * 20, 1); g.stroke();
-    if ((this.told = (this.told || 0) - dt) <= 0 && G.milled) { this.texts.push({ x: b.x, y: b.y - 44, s: `+${G.milled} 晶体`, t: 0, life: 1.1, h: 190 }); G.milled = 0; this.told = .8; }
+    if ((this.told = (this.told || 0) - dt) <= 0 && G.milled) { if (this.nums) this.texts.push({ x: b.x, y: b.y - 44, s: `+${G.milled} 晶体`, t: 0, life: 1.1, h: 190 }); G.milled = 0; this.told = .8; }
   }
   crew(g, dt, h, sat) {
     if (this.g.intro > 0) { const s = this.g.ship, c = Math.cos(s.a), n = Math.sin(s.a), k = Math.min(1, this.g.intro); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 18; i++) { const o = (noise(i, 5) - .5) * 90, d = 26 + noise(i, Math.round(this.t * 24)) * 190 * k, x = s.x - c * d - n * o, y = s.y - n * d + c * o; g.strokeStyle = `rgba(190,225,255,${.55 * k})`; g.lineWidth = i % 4 ? 1.2 : 2.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x - c * 46 * k, y - n * 46 * k); g.stroke(); } g.globalCompositeOperation = 'source-over'; }

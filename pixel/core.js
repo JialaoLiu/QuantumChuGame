@@ -4,7 +4,7 @@ import { ESCORT, CREW, REACH, WORLD, WEAPONS, TECH, PERM, cost, cap, lightFor, R
 export const CW = 26, CH = 22.5, COLS = 190, ROWS = 219, MAPW = COLS * CW, MAPH = ROWS * CH;
 const SIDE = 4, MID = (ROWS >> 1) * COLS + (COLS >> 1); // 四边留的墙、正中间那格
 const TOUGH = [0, 1, 2.6, 2, 1.5, 1.5, 1.5, 1.5, 7]; // 普通、矿脉、晶簇、四种元素核
-const TAU = Math.PI * 2, ROPE = 24, AWAY = 100, DEEP = 460; // 横着最远 460，竖着六成，再远就出画面了 // 拖精炼台的绳子有几格长
+const TAU = Math.PI * 2, ROPE = 24, AWAY = 100; // 拖精炼台的绳子有几格长
 const NB = [[[1, 0], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]], [[1, 0], [1, 1], [0, 1], [-1, 0], [0, -1], [1, -1]]];
 export const neigh = r => NB[r & 1];
 export const cx = (c, r) => (c + .5 + (r & 1) * .5) * CW, cy = r => (r + .5) * CH;
@@ -26,7 +26,7 @@ export class Game {
     this.p = { n: 0, x: f(), y: f(), vx: f(), vy: f(), v: new Float64Array(N), k: new Uint8Array(N), hue: new Uint8Array(N), tone: new Uint8Array(N), size: f(), age: f(), pull: new Int8Array(N) };
     const s = save || {}; for (const [o, a, b] of [[s.w, 'blade', 'ball'], [s.awake, 'blade', 'ball'], [s.seen, 'blade', 'ball'], [s.tech, 'blades', 'balls']]) if (o && o[a]) { o[b] = o[a]; delete o[a]; } // 旧存档里的回旋刃换成弹球
     this.px = s.px || 0; this.cr = s.cr || 0; this.light = s.light || 0; this.births = s.births || 0; this.best = s.best || 1;
-    this.w = s.w || { laser: 1 }; this.tech = s.tech || { core: 1 }; this.awake = s.awake || {}; this.fates = s.fates || (s.fate ? { [s.fate === 'comb' ? 'echo' : s.fate]: 1 } : {}); this.auto = s.auto ?? true; this.study = s.study ?? true; this.perm = s.perm || {}; this.time = s.time || 0; this.won = s.won || 0; this.seen = s.seen || {};
+    this.w = s.w || { laser: 1 }; this.tech = s.tech || { core: 1 }; this.awake = s.awake || {}; this.fates = s.fates || (s.fate ? { [s.fate === 'comb' ? 'echo' : s.fate]: 1 } : {}); this.auto = s.auto ?? true; this.study = s.study ?? true; this.sight = [535, 430]; /* 画面能看到多远，界面每帧更新 */ this.perm = s.perm || {}; this.time = s.time || 0; this.won = s.won || 0; this.seen = s.seen || {};
     this.begin(); this.start = s.start ?? 0; this.core = s.core || 0; if (s.base) { this.mill = s.mill || 0; this.ore = s.ore || [0, 0]; this.vat = s.vat || [0, 0]; }
     if (s.cells && s.cells.length === this.cur.type.length) { const L = this.cur; L.left = 0; for (let i = 0; i < L.type.length; i++) { if (L.type[i] < 9) L.type[i] = +s.cells[i] || 0; if (L.type[i] && L.type[i] < 9) { L.left++; L.hp[i] = this.full(L, i); } } if (s.core === undefined) { this.plant(L); for (let i = 0; i < L.type.length; i++) if (L.type[i] === 8) L.hp[i] = this.full(L, i); } this.tally(L); this.n = this.rank(); if (s.at && this.joined(...cellAt(...s.at))) [this.ship.x, this.ship.y] = s.at; if (s.base && this.joined(...cellAt(...s.base))) this.place(...s.base); if (!L.left) this.done = true; else if (L.left <= L.total * (1 - WORLD.crumble)) this.finish(); }
   }
@@ -235,10 +235,13 @@ export class Game {
     for (let j = r - n; j <= r + n; j++) for (let i = c - n; i <= c + n; i++) { if (!this.live(i, j)) continue; const X = cx(i, j), Y = cy(j), d = Math.hypot(X - x, Y - y); if (d > range) continue; let k = 0; this.disc(i, j, R1, (a, b) => { const L = this.cur, i = b * COLS + a; k += this.focus < 0 || L.patch[i] === this.focus ? 1 : L.hue[i] <= this.hue ? .6 : .22; }); const w = k - d / range * 5; if (w > top) { top = w; best = { x: X, y: Y }; } }
     return best;
   }
-  deep(x, y, rad, me) { // 矩阵的落点：离正在打的地方远一点、往矿的深处，外面多一圈也得几乎全是方块。不出画面。找不到才用 heart 就近丢
-    const s = this.ship, a = s.aim || s, L = this.cur, R1 = rad + 1.2, full = 3.63 * R1 * R1, [c, r] = cellAt(x, y), n = Math.ceil(DEEP / CW); let best = null, top = 0;
-    for (let j = r - n; j <= r + n; j += 2) for (let i = c - n; i <= c + n; i += 2) { if (!this.live(i, j)) continue; const X = cx(i, j), Y = cy(j), f = Math.min(Math.hypot(X - a.x, Y - a.y), Math.hypot(X - s.x, Y - s.y)) / CW; if (((X - s.x) / DEEP) ** 2 + ((Y - s.y) / (DEEP * .62)) ** 2 > 1 || f < rad + 5) continue; if (this.holes.some(h => h !== me && Math.hypot(h.x1 - X, h.y1 - Y) < (h.top + rad + 1) * CW)) continue;
-      let k = 0, w = 0; this.disc(i, j, R1, (p, q) => { const z = q * COLS + p; k++; w += this.focus < 0 || L.patch[z] === this.focus ? 1 : L.hue[z] <= this.hue ? .8 : .5; }); if (k < full * .8) continue; w = w / full + k / full * 1.5 - Math.abs(f - rad - 7) * .04; if (w > top) { top = w; best = { x: X, y: Y }; } }
+  deep(x, y, rad, me) { // 矩阵的落点：整个埋进矿里，外面还留两圈壳。画面里没有这么厚的矿就挑最深的；都很薄才用 heart 就近丢
+    const s = this.ship, a = s.aim || s, L = this.cur, [vw, vh] = this.sight, W = Math.max(280, Math.min(900, vw) - rad * CW * .5), H = Math.max(240, Math.min(700, vh) - rad * CW * .5), [c0, r0] = cellAt(s.x, s.y), nx = Math.ceil(W / CW) + 9, ny = Math.ceil(H / CH) + 9, w = nx * 2 + 1, D = new Int16Array(w * (ny * 2 + 1)).fill(-1), q = [];
+    for (let r = r0 - ny; r <= r0 + ny; r++) for (let c = c0 - nx; c <= c0 + nx; c++) if (this.open(c, r)) { const k = (r - r0 + ny) * w + c - c0 + nx; D[k] = 0; q.push(k); }
+    for (let n = 0; n < q.length; n++) { const k = q[n], i = k % w, j = (k - i) / w; for (const [dx, dy] of neigh(j + r0 - ny)) { const X = i + dx, Y = j + dy, z = Y * w + X; if (X < 0 || Y < 0 || X >= w || Y > ny * 2 || D[z] >= 0) continue; D[z] = D[k] + 1; q.push(z); } } // 每格离最近的空地几圈
+    const full = 3.63 * rad * rad, goal = Math.ceil(rad + 2); let best = null, top = 0;
+    for (let j = 9; j < ny * 2 - 8; j++) for (let i = 9; i < nx * 2 - 8; i++) { const d = D[j * w + i], c = c0 + i - nx, r = r0 + j - ny; if (d < 3 || !this.live(c, r) || (i + j) % 2 && d < goal) continue; const X = cx(c, r), Y = cy(r); if (Math.abs(X - s.x) > W || Math.abs(Y - s.y) > H || Math.hypot(X - a.x, Y - a.y) < (rad + 3) * CW || this.holes.some(h => h !== me && Math.hypot(h.x1 - X, h.y1 - Y) < (h.top + rad + 1) * CW)) continue;
+      const v = Math.min(d, goal) / goal * 8 - Math.hypot(X - x, Y - y) / CW * .015; if (v + 1 <= top) continue; let k = 0, m = 0; this.disc(c, r, rad, (p, q) => { const z = q * COLS + p; k++; m += this.focus < 0 || L.patch[z] === this.focus ? 1 : L.hue[z] <= this.hue ? .8 : .5; }); if (k < full * .7) continue; if (v + m / full > top) { top = v + m / full; best = { x: X, y: Y }; } }
     return best;
   }
   cast(h, rad) { const s = this.ship, t = this.deep(s.x, s.y, rad) || this.heart(s.x, s.y, 380, rad) || s.aim; if (!t) return; const d = Math.hypot(t.x - s.x, t.y - s.y), fly = Math.max(.15, d / 620); this.holes.push({ ...h, x: s.x, y: s.y, x0: s.x, y0: s.y, x1: t.x, y1: t.y, fly, way: fly }); } // 先飞过去，到了矿堆中间才张开
