@@ -1,6 +1,7 @@
+import { COLS } from './core.js';
 // 通关：整颗星球只剩一层空壳 → 飞机点火冲破它 → 穿过星海 → 停在一颗行星的日出前。只用冷白、深蓝和一点暖光。
 // 远景（星空、行星、日出）是一段着色器，飞机、空壳、碎片画在上面。
-const TAU = Math.PI * 2, clamp = v => Math.max(0, Math.min(1, v)), ss = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, COLS = 126;
+const TAU = Math.PI * 2, clamp = v => Math.max(0, Math.min(1, v)), ss = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const T = { shell: .9, fire: 4.1, warp: 4.6, land: 7.2, text: 11 }; export const FIRE_AT = T.fire, LAND_AT = T.land, TEXT_AT = T.text;
 const FS = `precision highp float; uniform vec2 res; uniform float t, warp, land, rise;
 float h1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }

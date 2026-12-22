@@ -1,6 +1,6 @@
 // 音效全部现场合成，没有音频文件。整体偏低、偏软：都是圆润的正弦音，再过一道低通，把刺耳的高频切掉。
 const SCALE = [0, 3, 5, 7, 10], note = (n, base = 98) => base * 2 ** (Math.floor(n / 5) + SCALE[((n % 5) + 5) % 5] / 12);
-const GAP = { shot: .09, tick: .06, launch: .3, smash: .075, gem: .12, boom: .16, bolt: .16, buy: .05 };
+const GAP = { lance: .15, dash: .06, blast: .09, splat: .2, grind: .13, gulp: .07, shot: .09, tick: .06, launch: .3, smash: .075, gem: .12, boom: .16, bolt: .16, buy: .05 };
 export class Sound {
   constructor(on) { this.on = on; this.last = {}; this.run = 0; this.ctx = null; }
   wake() { // 浏览器要求先有一次点击
@@ -22,6 +22,13 @@ export class Sound {
     if (k === 'gem') { const n = 8 + Math.floor(Math.random() * 4); this.tone(note(n), .35, .12); }
     if (k === 'boom') { this.tone(88, .34, .34, { to: 38 }); this.hush(.3, .2, { f: 380, to: 80 }); }
     if (k === 'shot') { const f = 300 + Math.random() * 30; this.tone(f, .1, .2, { to: 95, attack: .003 }); this.hush(.03, .12, { f: 1200, to: 400, attack: .002 }); } // 激光：短促的“啾”，往下掉
+    if (k === 'lance') { this.tone(420, .22, .2, { to: 90, attack: .003 }); this.hush(.12, .12, { f: 1400, to: 300, attack: .002 }); }
+    if (k === 'dash') { this.hush(.05, .2, { f: 1500, to: 500, attack: .002 }); this.tone(230, .07, .14, { to: 110, attack: .003 }); }
+    if (k === 'blast') { this.tone(105, .3, .34, { to: 40 }); this.hush(.2, .16, { f: 700, to: 90 }); }
+    if (k === 'splat') { this.tone(80, .3, .28, { to: 40 }); this.hush(.7, .13, { f: 1400, to: 200 }); }
+    if (k === 'grind') this.hush(.09, .045, { f: 520, to: 260 });
+    if (k === 'gulp') this.tone(190, .09, .12, { to: 420 });
+    if (k === 'fold') { this.tone(300, .5, .26, { to: 60 }); this.hush(.4, .14, { f: 900, to: 100 }); }
     if (k === 'tick') { this.tone(150 + Math.random() * 20, .05, .16, { to: 85, attack: .003 }); } // 打在方块上：闷闷的一下
     if (k === 'awake') { this.tone(74, .5, .34, { to: 148, attack: .02 }); this.tone(note(7), .5, .12, { wait: .05 }); }
     if (k === 'long') { for (let i = 0; i < 22; i++) this.hush(.035, .3 * (1 - i / 30), { f: 1500 - (i % 5) * 220, to: 260, wait: i * .026 + Math.random() * .014, attack: .002 }); this.tone(96, .75, .28, { to: 58, attack: .01 }); this.tone(145, .6, .1, { to: 82, attack: .01 }); } // 长链：一长串“滋啦”
@@ -59,7 +66,7 @@ export class Sound {
       if (e === 'tip') { this.play('gem'); continue; }
       if (e === 'patch' || e === 'core') { this.play('found'); continue; }
       if (e === 'spark') { if (who === 'laser') this.play('tick'); continue; }
-      if (e === 'break') this.play('smash', crit); else if (e === 'crystal') this.play('gem'); else if (e === 'element') this.play(e, t); else if (e === 'won') this.play('rebirth'); else if (['bounce', 'pulse', 'mega', 'slam', 'nova', 'shot', 'launch', 'boom', 'bolt', 'rail', 'hole', 'clear', 'over', 'rebirth', 'arrive'].includes(e)) this.play(e);
+      if (e === 'break') this.play('smash', crit); else if (e === 'crystal') this.play('gem'); else if (e === 'element') this.play(e, t); else if (e === 'won') this.play('rebirth'); else if (['lance', 'dash', 'blast', 'splat', 'grind', 'gulp', 'fold', 'bounce', 'pulse', 'mega', 'slam', 'nova', 'shot', 'launch', 'boom', 'bolt', 'rail', 'hole', 'clear', 'over', 'rebirth', 'arrive'].includes(e)) this.play(e);
     }
   }
 }
