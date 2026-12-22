@@ -7,7 +7,7 @@
   var lite = still || conn.saveData || nav.deviceMemory <= 4 || nav.hardwareConcurrency <= 4;
   var tall = matchMedia('(max-aspect-ratio: 4/5)'), hover = matchMedia('(hover: hover) and (pointer: fine)').matches;
   var cur = -1, turn = 0, tiles = [], state = {}, blobs = {}, jobs = {}, tiny = window.PREVIEWS || {}, wait = 0, asleep = false, eyes = [], lidTimer = 0;
-  var faces = true; try { faces = localStorage.getItem('portal-face') !== 'off'; } catch (e) {}
+  var faces = false; try { faces = localStorage.getItem('portal-face') === 'on'; } catch (e) {}
   if (lite) root.classList.add('lite');
 
   function el(tag, cls, parent) { var e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
@@ -236,7 +236,7 @@
   var flip = function () { if (cur >= 0) paint(++turn); };
   if (tall.addEventListener) tall.addEventListener('change', flip); else tall.addListener(flip);
 
-  // Each visitor decides whether the characters show up; the choice stays in their own browser.
+  // Characters are off until a visitor turns them on; the choice stays in their own browser.
   var face = $('face');
   function setFaces(on) { faces = on; face.setAttribute('aria-checked', String(on)); host.hidden = !on; document.body.classList.toggle('bare', !on); }
   setFaces(faces);

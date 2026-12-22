@@ -28,7 +28,8 @@ h2,.tile em{font-family:Title,"PingFang SC","Microsoft YaHei",sans-serif;font-we
 
 #rail{position:absolute;z-index:3;left:0;right:0;top:calc(var(--top) + env(safe-area-inset-top,0px));display:flex;padding:8px var(--pad) calc(var(--t)*(var(--k) - 1) + 10px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:none}
 #rail.held .tile,#rail.held .tile i{transition-duration:.15s}
-main{touch-action:pan-y}
+/* The whole page takes swipes, with or without a character */
+main{position:absolute;top:0;left:0;right:0;bottom:0;touch-action:pan-y}
 #rail::-webkit-scrollbar{display:none}
 .tile{flex:none;position:relative;width:var(--t);height:var(--t);margin-right:var(--gap);transition:transform .26s var(--ease)}
 /* A light line sets this one apart from the rest */
