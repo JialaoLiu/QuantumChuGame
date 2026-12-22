@@ -1,0 +1,393 @@
+// 纯逻辑，不碰画面。网页和自动试玩用的是同一份。
+import { WORLD, WEAPONS, TECH, PERM, cost, cap, lightFor, REBIRTH_AT, STEPS, AWAKE, AWAKE_AT, FATES, FATE_MAX, MILL } from './data.js';
+// 一整张圆形大地图：从正中间的小洞往外挖，越往外越硬。
+export const CW = 26, CH = 22.5, COLS = 126, ROWS = 144, RAD = 61, MAPW = COLS * CW, MAPH = ROWS * CH;
+const MX = MAPW / 2, MY = MAPH / 2;
+const TOUGH = [0, 1, 2.6, 2, 1.5, 1.5, 1.5, 1.5, 7]; // 普通、矿脉、晶簇、四种元素核
+const TAU = Math.PI * 2, ROPE = 24, AWAY = 100; // 拖精炼台的绳子有几格长
+const NB = [[[1, 0], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]], [[1, 0], [1, 1], [0, 1], [-1, 0], [0, -1], [1, -1]]];
+export const neigh = r => NB[r & 1];
+export const cx = (c, r) => (c + .5 + (r & 1) * .5) * CW, cy = r => (r + .5) * CH;
+export function cellAt(x, y) {
+  const r0 = Math.round(y / CH - .5); let b = 1e9, bc = 0, br = 0;
+  for (let r = r0 - 1; r <= r0 + 1; r++) { const c = Math.round(x / CW - .5 - (r & 1) * .5), dx = cx(c, r) - x, dy = cy(r) - y, d = dx * dx + dy * dy; if (d < b) { b = d; bc = c; br = r; } }
+  return [bc, br];
+}
+export function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+
+export class Game {
+  constructor(save, opt = {}) {
+    this.max = opt.pixels || 1600; this.ev = []; this.R = rng(opt.seed || 7);
+    const N = this.max, f = () => new Float32Array(N);
+    this.p = { n: 0, x: f(), y: f(), vx: f(), vy: f(), v: new Float64Array(N), k: new Uint8Array(N), hue: new Uint8Array(N), tone: new Uint8Array(N), size: f(), age: f(), pull: new Int8Array(N) };
+    const s = save || {}; for (const [o, a, b] of [[s.w, 'blade', 'ball'], [s.awake, 'blade', 'ball'], [s.seen, 'blade', 'ball'], [s.tech, 'blades', 'balls']]) if (o && o[a]) { o[b] = o[a]; delete o[a]; } // 旧存档里的回旋刃换成弹球
+    this.px = s.px || 0; this.cr = s.cr || 0; this.light = s.light || 0; this.births = s.births || 0; this.best = s.best || 1;
+    this.w = s.w || { laser: 1 }; this.tech = s.tech || { core: 1 }; this.awake = s.awake || {}; this.fates = s.fates || (s.fate ? { [s.fate === 'comb' ? 'echo' : s.fate]: 1 } : {}); this.auto = s.auto ?? true; this.perm = s.perm || {}; this.time = s.time || 0; this.won = s.won || 0; this.seen = s.seen || {};
+    this.begin(); this.start = s.start ?? 0; this.core = s.core || 0; if (s.base) { this.mill = s.mill || 0; this.ore = s.ore || [0, 0]; this.vat = s.vat || [0, 0]; }
+    if (s.cells && s.cells.length === this.cur.type.length) { const L = this.cur; L.left = 0; for (let i = 0; i < L.type.length; i++) { if (L.type[i] < 9) L.type[i] = +s.cells[i] || 0; if (L.type[i] && L.type[i] < 9) { L.left++; L.hp[i] = this.full(L, i); } } if (s.core === undefined) { this.plant(L); for (let i = 0; i < L.type.length; i++) if (L.type[i] === 8) L.hp[i] = this.full(L, i); } this.tally(L); this.n = this.rank(); if (s.at && this.joined(...cellAt(...s.at))) [this.ship.x, this.ship.y] = s.at; if (s.base && this.joined(...cellAt(...s.base))) this.place(...s.base); if (!L.left) this.done = true; else if (L.left <= L.total * (1 - WORLD.crumble)) this.finish(); }
+  }
+  save() { return { px: this.px + this.loose(), cr: this.cr + this.loose(1), light: this.light, births: this.births, best: this.best, w: this.w, tech: this.tech, awake: this.awake, fates: this.fates, auto: this.auto, perm: this.perm, time: this.time, start: this.start, core: this.core, mill: this.mill, ore: this.ore, vat: this.drones.reduce((q, o) => o.load ? [q[0] + o.load[0], q[1] + o.load[1]] : q, this.vat), base: [this.base.x, this.base.y], won: this.won, seen: this.seen, cells: this.cur.type.join(''), at: this.home || [this.ship.x, this.ship.y] }; }
+  loose(k = 0) { let v = 0; const p = this.p; for (let i = 0; i < p.n; i++) if (p.k[i] === k) v += p.v[i]; return k ? v : v * this.s.value; } // 还掉在地上的也算进存档
+  begin() {
+    this.p.n = 0; this.stats(); this.cur = this.make(); this.n = 1; this.done = false; this.hue = 0; this.sweep = null; this.intro = 0; this.home = null; this.start = this.time; this.mill = 0; this.ore = [0, 0]; this.vat = [0, 0]; this.batch = 0; this.warm = 0; this.haul = 0; this.place(MX, MY); this.from = null; // ore 机舱里的原矿 [块数, 值多少晶体]，vat 台子上还没炼的
+    this.ship = { x: MX, y: MY, vx: 0, vy: 0, a: Math.PI / 2, aim: null };
+    this.wings = []; this.hunters = []; this.drones = []; this.shots = []; this.rockets = []; this.holes = []; this.ray = null; this.balls = []; this.queue = []; this.acts = []; this.rest = {}; this.calm = 0; this.cd = {}; this.spin = 0;
+    this.path = []; this.think = 0; this.manual = null; this.jam = 0; this.freeing = 0; this.clear = 0; this.boost = 0; this.wait = 0; this.gold = 0; this.gain = 0; this.crew();
+  }
+  part() { return 1 - this.cur.left / this.cur.total; }              // 全图清掉多少
+  rank() { return Math.min(STEPS, 1 + Math.floor(this.part() * STEPS)); } // 武器开放和等级上限跟着它走
+  stats() {
+    const t = k => this.tech[k] || 0, q = k => this.perm[k] || 0;
+    this.s = { dmg: 1.3 ** t('power') * (1 + Math.max(0, t('core') - 1) * .05) * 1.35 ** q('dmg'), mag: 138 * 1.35 ** t('mag'), hunters: t('hunter') + this.lot('swarm'), wings: Math.min(6, t('wing') + q('start')), wingp: .3 * 1.3 ** t('wingp'), over: t('over') ? 5 + t('over') * 5 : 0,
+      drones: t('drone'), value: 1.4 ** this.lot('gold') * 1.25 ** t('value') * 1.4 ** q('val'), crit: t('crit') * .08, elem: t('elem'), speed: 135 * 1.2 ** t('speed'), auto: t('auto'), split: t('split'), cluster: t('cluster'), conduct: t('conduct'), balls: t('balls') * 2, twin: t('twin'), heat: t('heat'), horizon: t('horizon'), splash: t('splash'), exec: t('exec') * .06, chain: t('chain') * .04, cool: 60 - t('cool') * 12, gem: 1 + t('gem') * .2, lucky: t('lucky') * .04, combo: t('combo') * .2, rich: 1 + t('rich') * .3,
+      quick: .92 ** t('quick'), might: 1 + t('might') * .2, focus: 1 + t('focus') * .12, pierce: t('pierce'), salvo: t('salvo'), rapid: .88 ** t('rapid'), storm: .88 ** t('storm'), bouncy: t('bouncy'), shatter: t('shatter'), depth: t('depth'), mass: t('mass') * .5, cargo: t('cargo'), jackpot: 5 + t('jackpot') * 3, hold: t('hold') * 6, smelt: 1 + t('smelt') * .4, star: t('star') * .25, bounty: 1 + t('bounty') * .5, twice: t('twice') * .2, swift: 1 + t('swift') * .15 };
+  }
+  count() { return this.w.ball ? WEAPONS.ball.count(this.w.ball) + this.s.balls : 0; } // 场上几颗弹球
+  crew() {
+    while (this.wings.length < this.s.wings) this.wings.push({ x: this.ship.x, y: this.ship.y - 30, a: 1.5, cd: this.R() });
+    this.wings.length = this.s.wings;
+    while (this.hunters.length < this.s.hunters) this.hunters.push({ x: this.ship.x, y: this.ship.y - 30, a: 1.5, cd: this.R(), far: 1 }); this.hunters.length = this.s.hunters;
+    while (this.drones.length < this.s.drones) this.drones.push({ x: this.ship.x, y: this.ship.y, vx: 0, vy: 0, cd: 0, tx: this.ship.x, ty: this.ship.y, think: 0 });
+    this.drones.length = this.s.drones;
+  }
+
+  /* ---------- 地图 ---------- */
+  make() {
+    const S = COLS * ROWS, L = { type: new Uint8Array(S).fill(9), hp: new Float64Array(S), soft: new Uint8Array(S), crack: new Uint8Array(S), hard: new Float32Array(S), hue: new Uint8Array(S), left: 0, total: 0 };
+    const R = rng(this.births * 104729 + 97), solid = [], at = (c, r) => r * COLS + c, D = RAD * CW;
+    // 矿区：不规则的一片片，颜色大致跟着离中心的远近走
+    const sites = []; for (let i = 0; i < 74; i++) { const a = R() * TAU, d = Math.sqrt(R()); sites.push([MX + Math.cos(a) * d * D, MY + Math.sin(a) * d * D, Math.max(0, Math.min(7, Math.floor(d * 8 + (R() - .5) * 1.5)))]); } sites.push([MX, MY, 0]);
+    const caves = []; for (let i = 0; i < 95; i++) { const a = R() * TAU, d = Math.sqrt(R()) * .97 * D; caves.push([MX + Math.cos(a) * d, MY + Math.sin(a) * d, (1 + R() * R() * 3.2) * CW]); }
+    const k1 = R() * 9, k2 = R() * 9;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const x = cx(c, r), y = cy(r), a = Math.atan2(y - MY, x - MX), d = Math.hypot(x - MX, y - MY), i = at(c, r);
+      if (d > D * (.965 + .02 * Math.sin(a * 5 + k1) + .012 * Math.sin(a * 13 + k2))) continue;
+      const wx = x + 34 * Math.sin(y * .021 + k1), wy = y + 34 * Math.sin(x * .019 + k2); let b = 1e18; for (const s of sites) { const e = (s[0] - wx) ** 2 + (s[1] - wy) ** 2; if (e < b) { b = e; L.hue[i] = s[2]; } }
+      if (d < CW * (4.6 + 1.1 * Math.sin(a * 3 + k1) + .7 * Math.sin(a * 7 + k2)) || caves.some(h => Math.hypot(x - h[0], y - h[1]) < h[2] * (1 + .25 * Math.sin(a * 40)))) { L.type[i] = 0; continue; }
+      L.type[i] = Math.sin(c * .5 + k1) + Math.sin(r * .8 + c * .21 + k2) > 1.35 - .22 * this.lot('veins') ? 2 : 1; solid.push([c, r]);
+    }
+    const put = (t, count, blob, near) => { while (count > 0) { const [c, r] = solid[Math.floor(R() * solid.length)], i = at(c, r); if (L.type[i] > 2 || (near && Math.hypot(cx(c, r) - MX, cy(r) - MY) > near)) continue; count--; L.type[i] = t; for (const [dx, dy] of neigh(r)) if (R() < blob && L.type[at(c + dx, r + dy)] === 1) L.type[at(c + dx, r + dy)] = t; } };
+    const rich = 1 + .6 * this.lot('geode'), core = 1 + this.lot('storm'); put(3, 5, .5, CW * 15); put(3, Math.round(80 * rich), .42); put(4, 1, 0, CW * 12); put(6, 1, 0, CW * 14); for (let t = 4; t < 8; t++) put(t, Math.round((t === 7 ? 10 : 19) * core), 0);
+    this.parts(L); this.plant(L); for (let i = 0; i < S; i++) if (L.type[i] && L.type[i] < 9) { L.total++; L.hp[i] = this.full(L, i); }
+    this.tally(L); L.left = L.total; return L;
+  }
+  // 色块：同色又连在一起的算一片。飞机一片一片清，清完再换
+  parts(L) {
+    L.patch = new Int16Array(COLS * ROWS).fill(-1); L.list = [];
+    for (let i = 0; i < L.patch.length; i++) { if (L.type[i] === 9 || L.patch[i] >= 0) continue; const id = L.list.length, q = [i], o = { hue: L.hue[i], n: 0, left: 0 }; L.patch[i] = id; L.list.push(o); while (q.length) { const k = q.pop(), c = k % COLS, r = (k - c) / COLS; for (const [dx, dy] of neigh(r)) { const x = c + dx, y = r + dy, m = y * COLS + x; if (x < 0 || y < 0 || x >= COLS || y >= ROWS || L.type[m] === 9 || L.patch[m] >= 0 || L.hue[m] !== o.hue) continue; L.patch[m] = id; q.push(m); } } }
+    // 排清理顺序：从正中间出发，每次在已经挨着的色块里挑颜色最低、最近的。硬度跟着这个顺序一路变硬，同一片里靠中心的先软
+    const cells = L.list.map(() => []), next = L.list.map(() => new Set); for (let i = 0; i < L.patch.length; i++) { const p = L.patch[i]; if (p < 0) continue; cells[p].push(i); const c = i % COLS, r = (i - c) / COLS; for (const [dx, dy] of neigh(r)) { const k = (r + dy) * COLS + c + dx; if (c + dx >= 0 && c + dx < COLS && L.patch[k] >= 0 && L.patch[k] !== p) next[p].add(L.patch[k]); } }
+    const far = i => Math.hypot(cx(i % COLS, Math.floor(i / COLS)) - MX, cy(Math.floor(i / COLS)) - MY), size = cells.reduce((s, q) => s + q.length, 0), got = new Set, edge = new Set([L.patch[Math.floor(MY / CH) * COLS + (COLS >> 1)]]); let k = 0, rank = 0; L.list.forEach((o, p) => { o.far = Math.min(...cells[p].map(far)); });
+    while (edge.size) { let b = -1; for (const p of edge) if (b < 0 || L.list[p].hue * 1e5 + L.list[p].far < L.list[b].hue * 1e5 + L.list[b].far) b = p; edge.delete(b); got.add(b); L.list[b].rank = rank++; cells[b].sort((x, y) => far(x) - far(y)); for (const i of cells[b]) L.hard[i] = 1 + 11.3 * k++ / size; for (const p of next[b]) if (!got.has(p)) edge.add(p); }
+  }
+  plant(L) { // 每片色块最靠里的地方埋一颗星核：四面都离边上最远的那格
+    const deep = new Int16Array(COLS * ROWS).fill(-1), q = []; for (let i = 0; i < deep.length; i++) if (L.patch[i] >= 0) { const c = i % COLS, r = (i - c) / COLS; if (!L.type[i] || neigh(r).some(([dx, dy]) => L.patch[(r + dy) * COLS + c + dx] !== L.patch[i])) { deep[i] = 0; q.push(i); } }
+    for (let h = 0; h < q.length; h++) { const i = q[h], c = i % COLS, r = (i - c) / COLS; for (const [dx, dy] of neigh(r)) { const k = (r + dy) * COLS + c + dx; if (L.patch[k] === L.patch[i] && deep[k] < 0) { deep[k] = deep[i] + 1; q.push(k); } } }
+    const best = L.list.map(() => -1); for (let i = 0; i < deep.length; i++) if (L.type[i] === 1 && (best[L.patch[i]] < 0 || deep[i] > deep[best[L.patch[i]]])) best[L.patch[i]] = i; for (const i of best) if (i >= 0) L.type[i] = 8;
+  }
+  tally(L) { // 数每片还剩几块
+    for (const o of L.list) o.n = o.left = 0; for (let i = 0; i < L.patch.length; i++) if (L.type[i] && L.type[i] < 9) { const o = L.list[L.patch[i]]; o.n++; o.left++; } this.focus = -1; this.mark = null;
+  }
+  full(L, i) { return WORLD.hp * WORLD.hpGrow ** (Math.max(1, L.hard[i]) - 1) * TOUGH[L.type[i]] * .8 ** this.lot('loose'); }
+  type(c, r) { return c < 0 || c >= COLS || r < 0 || r >= ROWS ? 9 : this.cur.type[r * COLS + c]; }
+  live(c, r) { const t = this.type(c, r); return t > 0 && t < 9; }
+  joined(c, r) { if (!this.open(c, r)) return false; const seen = new Set, q = [cellAt(MX, MY)]; while (q.length) { const [a, b] = q.pop(), k = b * COLS + a; if (seen.has(k) || !this.open(a, b)) continue; if (a === c && b === r) return true; seen.add(k); for (const [dx, dy] of neigh(b)) q.push([a + dx, b + dy]); } return false; } // 跟正中间连得通吗
+  open(c, r) { return this.type(c, r) === 0; }
+  bare(c, r) { for (const [dx, dy] of neigh(r)) if (this.open(c + dx, r + dy)) return true; return false; }
+
+  hit(c, r, dmg, quiet, who) {
+    const L = this.cur, i = r * COLS + c; if (!this.live(c, r)) return false;
+    let crit = false; dmg *= this.s.dmg * (1 + (this.streak || 0) * this.s.combo); if (L.soft[i]) dmg *= 2.5; if (!quiet && this.R() < this.s.crit) { dmg *= 4; crit = true; }
+    if (this.log && who) this.log[who] = (this.log[who] || 0) + Math.min(dmg, L.hp[i]); L.hp[i] -= dmg; if (L.hp[i] > (this.s.exec && this.s.exec * this.full(L, i))) { const f = L.hp[i] / this.full(L, i), k = Math.max(0, Math.min(4, Math.floor((1 - f) * 5))); if (L.crack[i] !== k) { L.crack[i] = k; this.ev.push({ e: 'dirty', c, r }); } this.ev.push({ e: 'hit', c, r }); return false; }
+    this.smash(c, r, crit); return true;
+  }
+  smash(c, r, crit) {
+    const L = this.cur, i = r * COLS + c, t = L.type[i], q = L.hue[i] + 1, w = Math.max(1, L.hard[i]) - 1; if (!t || t > 8) return;
+    L.type[i] = 0; L.left--; const lot = L.list[L.patch[i]]; if (!--lot.left && lot.n > 24 && !this.clear) { const gift = Math.ceil(lot.n / 45 * 1.35 ** lot.hue * this.s.bounty); this.cr += gift; this.ev.push({ e: 'patch', hue: lot.hue, gift, x: cx(c, r), y: cy(r) }); } this.streak = Math.min(1, (this.streak || 0) + .05); const lucky = this.R() < this.s.lucky, x = cx(c, r), y = cy(r), v = (lucky ? this.s.jackpot : 1) * WORLD.value * WORLD.valueGrow ** w * [0, 1, 3, 1, 4, 4, 4, 4, 10][t];
+    this.ev.push({ e: 'break', c, r, x, y, t, crit, n: q }); this.spray(x, y, v, t === 2 || lucky ? 30 : 15, q); if (lucky) this.ev.push({ e: 'lucky', x, y });
+    if (this.R() < this.s.chain) { this.ev.push({ e: 'chain', x, y }); this.disc(c, r, 1, (i, j) => this.later(.07, i, j, this.full(L, j * COLS + i) * .7 / this.s.dmg)); }
+    if (t === 2 && this.room() > 0) { this.ore[0]++; this.ore[1] += MILL.ore(w); this.ev.push({ e: 'ore', x, y, full: this.room() <= 0 }); }
+    if (t === 3) {
+      const a = WORLD.crystals; this.drop(x, y, Math.ceil(a[0] * a[1] ** w / 4 * this.s.gem * (1 + this.R() * .4)), 1, q);
+      for (const [dx, dy] of neigh(r)) if ((this.type(c + dx, r + dy)) === 3) this.later(.07, c + dx, r + dy, 1e9);
+    } else if (t === 8) { const n = 1 + Math.floor(lot.rank / 4) + (this.R() < this.s.star ? 1 : 0); this.core += n; this.ev.push({ e: 'core', x, y, n }); } else if (t > 3) { this.element(t, c, r, x, y); if (this.R() < this.s.twice) this.element(t, c, r, x, y); }
+    const n = this.rank(); if (n > this.n) { this.n = n; this.best = Math.max(this.best, n); this.ev.push({ e: 'rank', n }); }
+    if (!this.clear && !this.done && L.left <= L.total * (1 - WORLD.crumble)) this.finish();
+  }
+  later(wait, c, r, dmg) { this.queue.push({ wait, c, r, dmg }); }
+  disc(c, r, rad, fn) { const x = cx(c, r), y = cy(r); const n = Math.ceil(rad) + 1; for (let j = r - n; j <= r + n; j++) for (let i = c - n; i <= c + n; i++) { const d = Math.hypot(cx(i, j) - x, cy(j) - y) / CW; if (d <= rad + .1 && this.live(i, j)) fn(i, j, d); } }
+  element(t, c, r, x, y) {
+    const rad = 2 + this.s.elem, big = WORLD.hp * WORLD.hpGrow ** (Math.max(1, this.cur.hard[r * COLS + c]) - 1) * 3 / this.s.dmg; this.ev.push({ e: 'element', t, x, y, rad: (rad + (t === 5 ? 1.5 : .5)) * CW });
+    if (t === 4) this.disc(c, r, rad, (i, j, d) => this.later(.05 + d * .06, i, j, big));
+    if (t === 5) this.disc(c, r, rad + 1, (i, j) => { this.cur.soft[j * COLS + i] = 1; this.ev.push({ e: 'dirty', c: i, r: j }); });
+    if (t === 6) { const near = []; this.disc(c, r, rad + 5, (i, j, d) => near.push([d + this.R() * 4, i, j])); near.sort((a, b) => a[0] - b[0]); let px = x, py = y; near.slice(0, 10 + this.s.elem * 5).forEach(([, i, j], k) => { this.later(.04 + k * .045, i, j, big); const nx = cx(i, j), ny = cy(j); this.ev.push({ e: 'bolt', x: px, y: py, x2: nx, y2: ny, wait: k * .045, big: 1 }); px = nx; py = ny; }); }
+    if (t === 7) { this.gold = 10; this.p.pull.fill(1, 0, this.p.n); }
+  }
+  finish() { // 只剩零星几块：全部塌掉，通关
+    this.clear = 5; const L = this.cur, s = this.ship;
+    for (let i = 0; i < L.type.length; i++) if (L.type[i] && L.type[i] < 9) { const c = i % COLS, r = Math.floor(i / COLS); this.later(.1 + Math.hypot(cx(c, r) - s.x, cy(r) - s.y) * .0011, c, r, 1e300); }
+    this.ev.push({ e: 'clear', x: s.x, y: s.y });
+  }
+
+  /* ---------- 像素 ---------- */
+  spray(x, y, total, n, layer) { for (let i = 0; i < n; i++) this.drop(x, y, total / n, 0, layer); }
+  drop(x, y, v, k, layer) {
+    const p = this.p, R = this.R; let i = p.n;
+    if (i >= this.max) { // 满了就并进已有的像素，钱一分不少
+      if (k) { this.cr += v; return; } i = Math.floor(R() * p.n); if (p.k[i]) { this.px += v * this.s.value; return; } p.v[i] += v; p.size[i] = Math.min(5, p.size[i] + .25); return;
+    }
+    p.n++; const a = R() * TAU, s = 30 + R() * R() * 230;
+    p.x[i] = x + (R() - .5) * 16; p.y[i] = y + (R() - .5) * 14; p.vx[i] = Math.cos(a) * s; p.vy[i] = Math.sin(a) * s - 20; p.v[i] = v; p.k[i] = k; p.hue[i] = (layer - 1) % 8; const q = R(); p.tone[i] = q < .2 ? 0 : q < .8 ? 1 : 2; p.size[i] = k ? 5 : 1.5 + R() * R() * 2.6; p.age[i] = 0; p.pull[i] = this.clear ? 1 : 0;
+  }
+  take(i) { const p = this.p; if (p.k[i]) { this.cr += p.v[i]; this.ev.push({ e: 'crystal', x: p.x[i], y: p.y[i] }); } else { const g = p.v[i] * this.s.value * (this.gold > 0 ? 2 : 1); this.px += g; this.gain += g; } const l = --p.n; if (i !== l) for (const k of ['x', 'y', 'vx', 'vy', 'v', 'k', 'hue', 'tone', 'size', 'age', 'pull']) p[k][i] = p[k][l]; }
+  pixels(dt) {
+    const p = this.p, s = this.ship, m2 = this.s.mag ** 2, drag = Math.exp(-2.6 * dt), D = this.sweep ? [...this.drones, this.sweep] : this.drones; for (const o of this.drones) o.r2 = (this.s.mag * .85) ** 2; if (this.sweep) this.sweep.r2 = 5200;
+    for (let i = p.n - 1; i >= 0; i--) {
+      p.age[i] += dt; let hx = s.x, hy = s.y, dx = hx - p.x[i], dy = hy - p.y[i], d2 = dx * dx + dy * dy, near = p.pull[i] || d2 < m2;
+      if (!near) for (const o of D) { const ex = o.x - p.x[i], ey = o.y - p.y[i], e2 = ex * ex + ey * ey; if (e2 < o.r2) { near = 1; dx = ex; dy = ey; d2 = e2; break; } }
+      if (!near && p.k[i]) { const ex = this.base.x - p.x[i], ey = this.base.y - p.y[i], e2 = ex * ex + ey * ey; if (e2 < 34000) { near = 1; dx = ex; dy = ey; d2 = e2; } } // 精炼台会把附近的晶体吸走
+      if (near && p.age[i] > .5 + (i * 7 % 10) * .11) { const d = Math.sqrt(d2) || 1; if (d < 13) { this.take(i); continue; } const f = (p.pull[i] ? 2600 : 1500) * dt; p.vx[i] = p.vx[i] * drag + dx / d * f; p.vy[i] = p.vy[i] * drag + dy / d * f; p.x[i] += p.vx[i] * dt; p.y[i] += p.vy[i] * dt; continue; }
+      p.vx[i] *= drag; p.vy[i] *= drag; const vx = p.vx[i], vy = p.vy[i]; if (vx * vx + vy * vy < 9) continue;
+      const nx = p.x[i] + vx * dt, ny = p.y[i] + vy * dt, q = cellAt(nx, ny);
+      if (this.open(q[0], q[1])) { p.x[i] = nx; p.y[i] = ny; } else { p.vx[i] = -vx * .45; p.vy[i] = -vy * .45; }
+    }
+  }
+
+  /* ---------- 自动飞行：在空洞里找路，去最近的能打的地方 ---------- */
+  route() {
+    const s = this.ship, F = this.from || (this.from = new Int32Array(COLS * ROWS)), Q = this.q || (this.q = new Int32Array(COLS * ROWS)), W = this.steps || (this.steps = new Uint16Array(COLS * ROWS)), L = this.cur; F.fill(-2); this.fetch = 0;
+    const [c0, r0] = cellAt(s.x, s.y), a = r0 * COLS + c0; let h = 0, t = 0, goal = -1, best = 1e9; Q[t++] = a; F[a] = -1; W[a] = 0; const M = this.haul ? this.base : this.manual;
+    if (this.focus >= 0 && !L.list[this.focus].left) { this.focus = -1; this.mark = null; }
+    const D = this.mark, near = new Map; let dig = -1, bd = 1e9; // near：每个色块离得最近的那块；dig：点的那片还没露头时，往那边挖最近的一块
+    while (h < t) {
+      const i = Q[h++], d = W[i], c = i % COLS, r = (i - c) / COLS;
+      if (M) { const e = Math.hypot(cx(c, r) - M.x, cy(r) - M.y); if (e < best) { best = e; goal = i; } }
+      for (const [dx, dy] of neigh(r)) { const x = c + dx, y = r + dy; if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue; const k = y * COLS + x, o = L.type[k];
+        if (!o) { if (F[k] === -2) { F[k] = i; W[k] = d + 1; Q[t++] = k; } } else if (o < 9 && !M) { const e = d - (o > 2 ? 7 : 0), p = L.patch[k], old = near.get(p); if (!old || e < old[0]) near.set(p, [e, i]); if (D) { const m = Math.hypot(cx(x, y) - D.x, cy(y) - D.y); if (m < bd) { bd = m; dig = i; } } } }
+    }
+    if (!M) {
+      if (this.focus < 0) { let b = 1e9; for (const [p, [e]] of near) { const v = L.list[p].rank; if (v < b) { b = v; this.focus = p; } } } // 按排好的顺序，露了头的里面挑最靠前的
+      const g = near.get(this.focus); goal = g ? g[1] : dig; if (goal < 0) for (const [, [e, i]] of near) if (e < best) { best = e; goal = i; }
+      if (!this.drones.length) { let b = 19; for (let i = 0; i < this.p.n; i++) if (this.p.k[i] && this.p.age[i] > 1) { const q = cellAt(this.p.x[i], this.p.y[i]), k = q[1] * COLS + q[0]; if (F[k] !== -2 && W[k] < b) { b = W[k]; goal = k; this.fetch = 1; } } } // 还没有收集无人机：附近掉了晶体，飞机自己拐过去捡
+      if (this.focus >= 0) this.hue = L.list[this.focus].hue;
+    }
+    this.path = []; for (let k = goal; k >= 0; k = F[k]) this.path.push([cx(k % COLS, Math.floor(k / COLS)), cy(Math.floor(k / COLS))]); this.path.reverse();
+  }
+  fly(dt) {
+    const s = this.ship; this.think -= dt; if (this.manual && (this.manual.t -= dt) <= 0) this.manual = null;
+    if (this.think <= 0) { this.think = .35; this.route(); }
+    if (this.freeing > 0) { // 被墙顶住了：沿格子中心一格一格走，这样一定走得通
+      this.freeing -= dt; let go = this.s.speed * dt; while (go > 0 && this.path.length) { const [x, y] = this.path[0], d = Math.hypot(x - s.x, y - s.y); if (d <= go) { s.x = x; s.y = y; go -= d; this.path.shift(); } else { s.x += (x - s.x) / d * go; s.y += (y - s.y) / d * go; s.vx = (x - s.x) / d * 60; s.vy = (y - s.y) / d * 60; go = 0; } }
+    }
+    const px = s.x, py = s.y;
+    while (this.freeing <= 0 && this.path.length > 1 && Math.hypot(this.path[0][0] - s.x, this.path[0][1] - s.y) < 24) this.path.shift();
+    let ax = 0, ay = 0, hover = false; const speed = this.s.speed * (this.boost > 0 ? 1.45 : 1) * (this.haul ? 2 : 1), n = this.path.length;
+    if (n) { const [tx, ty] = this.path[0], dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1, stay = n < 3 && !this.manual && !this.haul ? Math.min(1, d / 40) * .45 : Math.min(1, d / 16); ax = dx / d * speed * stay; ay = dy / d * speed * stay; }
+    if (n && n < 9 && !this.manual && !this.haul && !this.fetch && this.freeing <= 0) { // 远程武器：离要打的地方约四格就停下，旁边的墙太近就往空处让
+      const [gx, gy] = this.path[n - 1], far = Math.max(0, Math.min(1, (Math.hypot(gx - s.x, gy - s.y) - AWAY) / 45)); let ux = 0, uy = 0; const [c, r] = cellAt(s.x, s.y); for (let j = r - 5; j <= r + 5; j++) for (let i = c - 5; i <= c + 5; i++) if (!this.open(i, j)) { const X = s.x - cx(i, j), Y = s.y - cy(j), d = Math.hypot(X, Y) || 1; if (d < AWAY) { const w = (1 - d / AWAY) ** 2 / d; ux += X * w; uy += Y * w; } }
+      const u = Math.hypot(ux, uy), k = Math.min(1, u) * .6 * speed / (u || 1); ax = (far ? ax * far : 0) + ux * k; ay = (far ? ay * far : 0) + uy * k; hover = far < 1;
+    }
+    const bob = this.time * 2.1; ax += Math.cos(bob) * 13; ay += Math.sin(bob * 1.3) * 10;
+    const e = 1 - Math.exp(-5 * dt); s.vx += (ax - s.vx) * e; s.vy += (ay - s.vy) * e;
+    const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt, a = cellAt(nx, s.y), b = cellAt(s.x, ny);
+    if (this.open(a[0], a[1])) s.x = nx; else s.vx *= -.3; if (this.open(b[0], b[1])) s.y = ny; else s.vy *= -.3;
+    s.x = Math.max(16, Math.min(MAPW - 16, s.x));
+    const q = cellAt(s.x, s.y); if (!this.open(q[0], q[1])) { // 斜着挤进了方块：退到最近的空格
+      let b = null, bd = 1e9; for (let rr = q[1] - 6; rr <= q[1] + 6; rr++) for (let k = q[0] - 6; k <= q[0] + 6; k++) if (this.open(k, rr)) { const d = Math.hypot(cx(k, rr) - s.x, cy(rr) - s.y); if (d < bd) { bd = d; b = [cx(k, rr), cy(rr)]; } }
+      if (b) { s.x += (b[0] - s.x) * Math.min(1, 14 * dt); s.y += (b[1] - s.y) * Math.min(1, 14 * dt); s.vx *= .5; s.vy *= .5; }
+    }
+    const A = s.aim ? Math.atan2(s.aim.y - s.y, s.aim.x - s.x) : Math.atan2(s.vy, s.vx); s.a += Math.atan2(Math.sin(A - s.a), Math.cos(A - s.a)) * (1 - Math.exp(-9 * dt));
+    this.jam = n > 3 && !hover && this.freeing <= 0 && Math.hypot(s.x - px, s.y - py) < 25 * dt ? this.jam + dt : Math.max(0, this.jam - dt * 2); if (this.jam > .7) { this.jam = 0; this.freeing = 1.2; this.think = 0; }
+    const taken = new Set, W = this.wings.length, all = [...this.wings, ...this.hunters]; all.forEach((w, i) => { // 自己找目标：僚机守在飞机身边一小片，攻击无人机跑得远
+      const reach = w.far ? 520 : 230, out = w.far ? 300 : 90, k = w.far ? i - W : i, m = w.far ? this.hunters.length : W;
+      w.think = (w.think || 0) - dt; const ok = w.t && this.live(w.t.c, w.t.r) && Math.hypot(w.t.x - s.x, w.t.y - s.y) < reach;
+      if (!ok && w.think > .15) w.think = .15; if (w.think <= 0) { w.think = 1.3 + this.R() * .8; const z = this.time * .3 + k * TAU / m; let t = w.far && ok ? this.find(w.x, w.y, 120, taken) : null; for (let j = 0; j < 3 && !t; j++) t = this.find(s.x + Math.cos(z + j * 2.1) * out, s.y + Math.sin(z + j * 2.1) * out, 150, taken); w.t = t || (ok ? w.t : null); }
+      if (w.t) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) taken.add((w.t.r + y) * 1000 + w.t.c + x);
+      let tx, ty; const q = this.time * 1.7 + i * 2.1; if (w.t) { let nx = 0, ny = 0; for (const [dx, dy] of neigh(w.t.r)) if (this.open(w.t.c + dx, w.t.r + dy)) { nx += cx(w.t.c + dx, w.t.r + dy) - w.t.x; ny += cy(w.t.r + dy) - w.t.y; } const A = Math.atan2(ny, nx) + Math.sin(q * .6) * .5; tx = w.t.x + Math.cos(A) * 54; ty = w.t.y + Math.sin(A) * 54; } else { const A = s.a + Math.PI + (i % 2 ? .8 : -.8); tx = s.x + Math.cos(A) * (34 + i * 7); ty = s.y + Math.sin(A) * (34 + i * 7); }
+      tx += Math.cos(q) * 7; ty += Math.sin(q * 1.3) * 7; const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy) || 1, v = Math.min(this.s.speed * (w.far ? 2.2 : 1.7), d * 4), f = 1 - Math.exp(-5 * dt); w.vx = (w.vx || 0) + (dx / d * v - (w.vx || 0)) * f; w.vy = (w.vy || 0) + (dy / d * v - (w.vy || 0)) * f; w.x += w.vx * dt; w.y += w.vy * dt;
+      const B = w.t ? Math.atan2(w.t.y - w.y, w.t.x - w.x) : Math.atan2(w.vy, w.vx); w.a += Math.atan2(Math.sin(B - w.a), Math.cos(B - w.a)) * (1 - Math.exp(-10 * dt)); });
+    this.drones.forEach(o => {
+      if (!this.carry(o) && (o.think -= dt) <= 0) { o.think = .7 + this.R() * .5; if (this.p.n) { let b = -1, bd = 1e9; for (let i = 0; i < this.p.n; i++) if (this.p.k[i]) { const d = Math.hypot(this.p.x[i] - o.x, this.p.y[i] - o.y) + this.R() * 60; if (d < bd) { bd = d; b = i; } } if (b < 0) /* 晶体先捡，没有晶体再捡像素 */ for (let k = 0; k < 26; k++) { const i = Math.floor(this.R() * this.p.n), near = Math.hypot(this.p.x[i] - s.x, this.p.y[i] - s.y) < this.s.mag * 1.3 ? 400 : 0, d = Math.hypot(this.p.x[i] - o.x, this.p.y[i] - o.y) + near; if (d < bd) { bd = d; b = i; } } o.tx = this.p.x[b]; o.ty = this.p.y[b]; } else { o.tx = s.x + (this.R() - .5) * 120; o.ty = s.y + (this.R() - .5) * 90; } }
+      const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy) || 1, v = Math.min(this.s.speed * (o.job ? 2.6 + this.s.cargo * .5 : 1.7), d * 5), f = 1 - Math.exp(-5 * dt); o.vx += (dx / d * v - o.vx) * f; o.vy += (dy / d * v - o.vy) * f; o.x += o.vx * dt; o.y += o.vy * dt;
+    });
+  }
+  stray(x, y, range, skip) { // 随便挑一块，不管露没露头；挑不到再找最近的
+    for (let i = 0; i < 16; i++) { const a = this.R() * TAU, d = range * (.25 + .75 * Math.sqrt(this.R())), [c, r] = cellAt(x + Math.cos(a) * d, y + Math.sin(a) * d); if (this.live(c, r) && !skip.has(r * 1000 + c)) return { c, r, x: cx(c, r), y: cy(r) }; } return this.find(x, y, range, skip);
+  }
+  column(a, from, to, wide, fn) { // 从飞机往 a 方向的一条粗带子，里面每块只算一次
+    const s = this.ship, X = Math.cos(a), Y = Math.sin(a), h = wide * CW / 2, done = new Set, n = Math.max(1, Math.ceil(h * 2 / 12)); for (let d = from; d < to; d += 11) for (let i = 0; i <= n; i++) { const w = -h + i / n * h * 2, q = cellAt(s.x + X * d - Y * w, s.y + Y * d + X * w), k = q[1] * 1000 + q[0]; if (!done.has(k) && this.live(q[0], q[1])) { done.add(k); fn(q[0], q[1], d); } }
+  }
+  thick(len, wide) { let best = -1, A = 0; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU + .01; let n = 0; this.column(a, 20, len, wide, () => { n++; }); if (n > best) { best = n; A = a; } } return A; } // 哪个方向方块最多
+  heart(x, y, range, rad) { // 附近哪里的矿最厚：黑洞往那儿打，周围一圈全是方块才吃得饱
+    let best = null, top = 0; const [c, r] = cellAt(x, y), n = Math.ceil(range / CW), R1 = Math.max(2, Math.floor(rad));
+    for (let j = r - n; j <= r + n; j++) for (let i = c - n; i <= c + n; i++) { if (!this.live(i, j)) continue; const X = cx(i, j), Y = cy(j), d = Math.hypot(X - x, Y - y); if (d > range) continue; let k = 0; this.disc(i, j, R1, () => k++); const w = k - d / range * 5; if (w > top) { top = w; best = { x: X, y: Y }; } }
+    return best;
+  }
+  cast(h, rad) { const s = this.ship, t = this.heart(s.x, s.y, 300, rad) || s.aim; if (!t) return; const d = Math.hypot(t.x - s.x, t.y - s.y), fly = Math.max(.15, d / 620); this.holes.push({ ...h, x: s.x, y: s.y, x0: s.x, y0: s.y, x1: t.x, y1: t.y, fly, way: fly }); } // 先飞过去，到了矿堆中间才张开
+  find(x, y, range, skip) {
+    const [c0, r0] = cellAt(x, y), k = Math.ceil(range / CH); let best = null, bd = 1e9;
+    for (let r = r0 - k; r <= r0 + k; r++) for (let c = c0 - k; c <= c0 + k; c++) { const t = this.type(c, r); if (!t || t > 8) continue; const X = cx(c, r), Y = cy(r), d = Math.hypot(X - x, Y - y); if (d > range) continue; const e = d + 12 * this.cur.hard[r * COLS + c] - (t > 2 ? 30 : 0) + (this.focus >= 0 && this.cur.patch[r * COLS + c] !== this.focus ? 55 : 0); if (e < bd && this.bare(c, r) && !(skip && skip.has(r * 1000 + c))) { bd = e; best = { c, r, x: X, y: Y }; } }
+    return best;
+  }
+
+  /* ---------- 武器 ---------- */
+  fire(dt) {
+    const s = this.ship, fast = this.boost > 0 ? 2.5 : 1, go = (k, every) => { this.cd[k] = (this.cd[k] || 0) - dt * fast; if (this.cd[k] > 0) return false; this.cd[k] = Math.max(0, this.cd[k] + every); return true; };
+    const W = this.w, D = WEAPONS; s.aim = this.find(s.x, s.y, 165);
+    const shoot = (o, t, dmg, who) => { const a = Math.atan2(t.y - o.y, t.x - o.x) + (this.R() - .5) * .07; this.shots.push({ x: o.x + Math.cos(a) * 11, y: o.y + Math.sin(a) * 11, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, dmg, who, life: .34, deep: who === 'laser' ? this.s.pierce : 0 }); };
+    for (const w of [...this.wings, ...this.hunters]) { // 僚机和攻击无人机：各打各的，不管飞机这边有没有目标
+      w.cd -= dt * fast; if (w.cd > 0 || !w.t || !this.live(w.t.c, w.t.r) || Math.hypot(w.t.x - w.x, w.t.y - w.y) > 150) continue; w.cd = D.laser.every(W.laser) / this.s.swift; shoot(w, w.t, D.laser.dmg(W.laser) * this.s.wingp, w.far ? 'hunter' : 'wing'); }
+    if (!s.aim) return;
+    if (go('laser', D.laser.every(W.laser) / this.s.focus)) { shoot(s, s.aim, D.laser.dmg(W.laser), 'laser'); for (let i = 0; i < this.s.split; i++) { const A = Math.atan2(s.aim.y - s.y, s.aim.x - s.x) + (i % 2 ? -.24 : .24); shoot(s, { x: s.x + Math.cos(A) * 90, y: s.y + Math.sin(A) * 90 }, D.laser.dmg(W.laser) * .6, 'laser'); } this.ev.push({ e: 'shot' }); }
+    if (W.missile && go('missile', D.missile.every())) { this.ev.push({ e: 'launch' }); const seen = new Set; for (let i = 0; i < D.missile.count(W.missile) + this.s.salvo; i++) { const t = this.find(s.x, s.y, 210, seen) || s.aim; for (const [dx, dy] of neigh(t.r)) seen.add((t.r + dy) * 1000 + t.c + dx); seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (i - 1.5) * .5; this.rockets.push({ x: s.x, y: s.y, a, v: 150, t, life: 2, dmg: D.missile.dmg(W.missile) }); } }
+    if (W.arc && go('arc', D.arc.every() * this.s.storm)) { let o = { x: s.x, y: s.y }; const seen = new Set; for (let i = 0; i < D.arc.count(W.arc) + this.s.conduct * 3; i++) { const t = this.stray(o.x, o.y, i ? 100 : 175, seen); if (!t) break; seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x, y: o.y, x2: t.x, y2: t.y, wait: i * .018 }); this.hit(t.c, t.r, D.arc.dmg(W.arc), false, 'arc'); o = t; } }
+    this.bounce(dt, fast);
+    if (W.rail && go('rail', D.rail.every(W.rail) * this.s.rapid)) { const a = this.thick(520, 2); this.lance(a, D.rail.dmg(W.rail), 'rail'); s.vx -= Math.cos(a) * 120; s.vy -= Math.sin(a) * 120; }
+    if (W.beam) { // 换目标就从头热起，三秒到三倍
+      let b = this.ray; if (!b || !this.live(b.c, b.r) || Math.hypot(b.x - s.x, b.y - s.y) > 175) { const t = this.find(s.x, s.y, 165, new Set([s.aim.r * 1000 + s.aim.c])) || s.aim; b = this.ray = { ...t, heat: b ? b.heat * .85 : 0 }; }
+      b.heat = Math.min(1, b.heat + dt / 3 * (1 + this.s.heat * .4)); const A = Math.atan2(b.y - s.y, b.x - s.x), d = Math.hypot(b.x - s.x, b.y - s.y); b.end = d + 50 + Math.min(90, W.beam * 3) + this.s.depth * CW;
+      if (go('beam', D.beam.every())) { const m = D.beam.dmg(W.beam) * (1 + (2 + this.s.heat * .6) * b.heat), key = b.r * 1000 + b.c; this.column(A, Math.max(10, d - 30), b.end, 1.5 + this.s.depth * .4, (c, r) => { if (r * 1000 + c !== key) this.hit(c, r, m * .5, false, 'beam'); }); this.hit(b.c, b.r, m, false, 'beam'); }
+    } else this.ray = null;
+    if (W.hole && go('hole', D.hole.every())) this.cast({ t: 2.4 + this.s.horizon * .7, life: 2.4 + this.s.horizon * .7, cd: 0, dmg: D.hole.dmg(W.hole) }, 3 + this.s.mass);
+  }
+  // 弹球：在挖空的洞里弹来弹去，碰到哪块打哪块；连着弹越来越疼，太久没碰到就拐去最近的方块
+  bounce(dt, fast) {
+    const B = this.balls, s = this.ship, n = this.count(); let big = 0; for (let i = B.length - 1; i >= 0; i--) { if (B[i].life !== undefined ? (B[i].life -= dt) <= 0 : ++big > n) B.splice(i, 1); }
+    for (; big < n; big++) B.push({ x: s.x, y: s.y, a: this.R() * TAU, run: 0, idle: 0 }); if (!B.length) return;
+    const dmg = WEAPONS.ball.dmg(this.w.ball || 1), top = 12 + this.s.bouncy * 4, v0 = 540 * Math.min(1.6, fast) * (1 + this.s.bouncy * .12);
+    for (const o of B) {
+      const mini = o.life !== undefined, v = v0 * (mini ? 1.35 : 1), far = mini ? 900 : 480; o.idle += dt; const away = Math.hypot(o.x - s.x, o.y - s.y); if (away > far + 320 || !this.open(...cellAt(o.x, o.y))) { o.x = s.x; o.y = s.y; o.a = this.R() * TAU; o.run = 0; }
+      if (away > far || o.idle > .75) { if ((o.look = (o.look || 0) - dt) <= 0) { o.look = .25; o.to = away > far ? s : this.find(o.x, o.y, 260) || s; } const A = Math.atan2(o.to.y - o.y, o.to.x - o.x), d = Math.atan2(Math.sin(A - o.a), Math.cos(A - o.a)); o.a += Math.max(-6 * dt, Math.min(6 * dt, d)); if (o.idle > 2) o.run = 0; }
+      const cuts = Math.max(2, Math.ceil(v * dt / 9)); for (let k = 0; k < cuts; k++) {
+        const x = o.x + Math.cos(o.a) * v * dt / cuts, y = o.y + Math.sin(o.a) * v * dt / cuts, q = cellAt(x, y); if (this.open(q[0], q[1])) { o.x = x; o.y = y; continue; }
+        const N = Math.atan2(o.y - cy(q[1]), o.x - cx(q[0], q[1])), into = Math.cos(o.a - N) < 0; o.a = (into ? 2 * N + Math.PI - o.a : N) + (this.R() - .5) * .9; o.idle = 0; o.run = Math.min(top, o.run + 1);
+        const hurt = dmg * (mini ? .7 : 1) * (1 + o.run * .08), who = mini ? 'ball+' : 'ball'; if (this.live(q[0], q[1])) this.hit(q[0], q[1], hurt, false, who);
+        let n = this.s.shatter; if (n) for (const [dx, dy] of neigh(q[1])) if (n && this.live(q[0] + dx, q[1] + dy)) { n--; this.hit(q[0] + dx, q[1] + dy, hurt * .4, true, who); } this.ev.push({ e: 'bounce', x, y, small: mini }); break;
+      }
+    }
+  }
+  /* ---------- 觉醒大招 ---------- */
+  ults(dt) {
+    const s = this.ship, D = WEAPONS, W = this.w, fast = this.boost > 0 ? 1.6 : 1; this.calm -= dt;
+    for (const id in this.awake) { this.rest[id] = (this.rest[id] ?? 3 + this.R() * AWAKE[id].every(1)) - dt * fast; if (this.rest[id] > 0 || this.calm > 0 || !s.aim || !W[id]) continue; const l = this.awake[id]; this.rest[id] = this.R() < this.lot('echo') * .25 ? 3 : this.pause(id); this.calm = .9; this.acts.push({ id, l, t: 0, n: 0, a: Math.atan2(s.aim.y - s.y, s.aim.x - s.x), x: s.x, y: s.y, seen: new Set, hit: new Map }); this.ev.push({ e: 'awake', id, x: s.x, y: s.y }); }
+    for (let i = this.acts.length - 1; i >= 0; i--) if (this.act(this.acts[i], dt)) this.acts.splice(i, 1);
+  }
+  pause(id) { return AWAKE[id].every(this.awake[id] || 1) * this.s.quick * .82 ** this.lot('rage'); }
+  act(o, dt) {
+    const s = this.ship, D = WEAPONS, W = this.w, id = o.id, dmg = D[id].dmg(W[id] || 1) * this.s.might, size = AWAKE[id].size(o.l); o.t += dt; const due = n => o.n < Math.min(size, n);
+    if (id === 'laser') { // 充能炮：蓄 0.8 秒，轰一炮；级别越高连着轰越多炮
+      if (o.t < .8) { const t = s.aim; if (t) o.a = Math.atan2(t.y - s.y, t.x - s.x); return false; }
+      const seen = []; this.column(o.a, 0, 360, 2.8, (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.hit(c, r, dmg * 1.6 / Math.sqrt(size), false, 'laser+');
+      s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 2.8 * CW, len: 360 }); o.t = .35; return ++o.n >= size; }
+    if (id === 'missile') { // 弹幕：一枚接一枚，各找各的
+      while (due(o.t / .055)) { let t = this.find(s.x, s.y, 260, o.seen); if (!t) { o.seen.clear(); t = this.find(s.x, s.y, 260) || s.aim; } if (t) { o.seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (this.R() - .5) * 3; this.rockets.push({ x: s.x, y: s.y, a, v: 230, t, life: 2, dmg: dmg * .8 }); } if (o.n++ % 3 === 0) this.ev.push({ e: 'launch', big: 1 }); } return o.n >= size; }
+    if (id === 'arc') { // 乱雷：一条电弧在矿里随机乱窜
+      o.x0 ??= [s.x, s.y]; while (due(o.t / .016)) { o.n++; const t = this.stray(o.x0[0], o.x0[1], o.n > 1 ? 150 : 250, o.seen); if (!t) return true; o.seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x0[0], y: o.x0[1], x2: t.x, y2: t.y, long: 1 }); this.hit(t.c, t.r, dmg * 3, false, 'arc+'); o.x0 = [t.x, t.y]; } return o.n >= size; }
+    if (id === 'ball') { // 弹珠雨：炸出几十颗，六秒后消失
+      for (let i = 0; i < size; i++) this.balls.push({ x: s.x, y: s.y, a: i / size * TAU, run: 0, idle: 0, life: 6 }); return true; }
+    if (id === 'rail') { // 贯穿：蓄力一秒，挑方块最多的方向，一炮横穿整个画面
+      if (!o.n) { o.n = 1; o.a = this.thick(760, 3); } if (o.t < 1) return false;
+      const seen = []; this.column(o.a, 0, 760, size, (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.hit(c, r, dmg * 1.9, false, 'rail+');
+      s.vx -= Math.cos(o.a) * 260; s.vy -= Math.sin(o.a) * 260; this.ev.push({ e: 'mega', x: s.x, y: s.y, a: o.a, w: size * CW }); return true; }
+    if (id === 'beam') { // 熔穿：三秒多的粗光束，慢慢扫过去，里面的方块一起烧
+      if (!o.n) { o.n = 1; o.a0 = this.thick(420, size); } const T = 3.4; o.a = o.a0 + Math.sin(o.t / T * TAU) * .32; o.wide = size * Math.min(1, o.t * 4, (T - o.t) * 4); o.cd = (o.cd || 0) - dt;
+      if (o.cd <= 0) { o.cd = .1; const seen = []; this.column(o.a, 0, 420, Math.max(.5, o.wide), (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.hit(c, r, dmg * 3.8, false, 'beam+'); } return o.t >= T; }
+    if (id === 'hole') { this.cast({ t: 3.4, life: 3.4, cd: 0, dmg: dmg * 1.5, big: size, rad: 2 }, size); return true; }
+    return true;
+  }
+  lance(a, dmg, who) { const s = this.ship, done = new Set; for (let d = 10; d < 520; d += 11) for (const o of [-13, 13, 35, -35, 57, -57].slice(0, 2 + this.s.twin * 2)) { const q = cellAt(s.x + Math.cos(a) * d - Math.sin(a) * o, s.y + Math.sin(a) * d + Math.cos(a) * o), k = q[1] * 1000 + q[0]; if (!done.has(k) && this.live(q[0], q[1])) { done.add(k); this.hit(q[0], q[1], dmg, false, who); } } this.ev.push({ e: 'rail', x: s.x, y: s.y, a }); }
+  fliers(dt) {
+    this.streak = Math.max(0, (this.streak || 0) - dt * .3);
+    for (let i = this.holes.length - 1; i >= 0; i--) {
+      const h = this.holes[i], p = this.p; if (h.fly > 0) { h.fly -= dt; const f = 1 - Math.max(0, h.fly) / h.way; h.x = h.x0 + (h.x1 - h.x0) * f; h.y = h.y0 + (h.y1 - h.y0) * f; if (h.fly <= 0) this.ev.push({ e: 'hole', x: h.x, y: h.y }); continue; } const q = cellAt(h.x, h.y); if (h.big) h.rad = 2 + (h.big - 2) * Math.min(1, (h.life - h.t) / 2.6); if ((h.t -= dt) <= 0) { this.holes.splice(i, 1); if (h.big) { // 坍缩：越吞越大，最后缩成一点炸开，吸进去的全吐给飞机
+          this.disc(q[0], q[1], h.big + 2, (c, r) => this.hit(c, r, h.dmg * 4, false, 'hole+')); for (let k = 0; k < p.n; k++) if (Math.hypot(h.x - p.x[k], h.y - p.y[k]) < 260) p.pull[k] = 1; this.ev.push({ e: 'nova', x: h.x, y: h.y, rad: (h.big + 2) * CW }); continue; } this.ev.push({ e: 'boom', x: h.x, y: h.y, rad: 90 }); continue; }
+      if ((h.cd -= dt) <= 0) { h.cd = .2; this.disc(q[0], q[1], h.big ? Math.floor(h.rad) : 3 + this.s.mass, (c, r) => this.hit(c, r, h.dmg, false, h.big ? 'hole+' : 'hole')); }
+      for (let k = 0; k < p.n; k++) { const dx = h.x - p.x[k], dy = h.y - p.y[k], d = Math.hypot(dx, dy); if (d < (h.big ? 330 : 170) && d > 8) { p.vx[k] += (dx / d * 900 - dy / d * 500) * dt; p.vy[k] += (dy / d * 900 + dx / d * 500) * dt; } }
+    }
+    for (let i = this.shots.length - 1; i >= 0; i--) { const b = this.shots[i]; let dead = (b.life -= dt) <= 0; const cuts = Math.max(2, Math.ceil(dt * 110)); for (let k = 0; k < cuts && !dead; k++) { b.x += b.vx * dt / cuts; b.y += b.vy * dt / cuts; const q = cellAt(b.x, b.y); const id = q[1] * 1000 + q[0]; if (!this.open(q[0], q[1]) && b.last !== id) { b.last = id; dead = !(b.deep-- > 0 && this.live(q[0], q[1])); if (this.live(q[0], q[1])) { this.hit(q[0], q[1], b.dmg, false, b.who); if (this.s.splash && (b.who === 'wing' || b.who === 'hunter')) { let n = this.s.splash; for (const [dx, dy] of neigh(q[1])) if (n && this.live(q[0] + dx, q[1] + dy)) { n--; this.hit(q[0] + dx, q[1] + dy, b.dmg * .4, true, b.who); } } } this.ev.push({ e: 'spark', x: b.x, y: b.y, who: b.who }); } } if (dead) this.shots.splice(i, 1); }
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const b = this.rockets[i]; b.life -= dt; b.v = Math.min(420, b.v + 420 * dt); if (!this.live(b.t.c, b.t.r)) { const t = this.find(b.x, b.y, 200); if (t) b.t = t; }
+      const A = Math.atan2(b.t.y - b.y, b.t.x - b.x), da = Math.atan2(Math.sin(A - b.a), Math.cos(A - b.a)); b.a += Math.max(-8 * dt, Math.min(8 * dt, da)); b.x += Math.cos(b.a) * b.v * dt; b.y += Math.sin(b.a) * b.v * dt;
+      if (Math.hypot(b.t.x - b.x, b.t.y - b.y) < 16 || b.life <= 0) { this.rockets.splice(i, 1); const q = cellAt(b.x, b.y), rad = WEAPONS.missile.radius * (1 + this.s.cluster * .18); this.ev.push({ e: 'boom', x: b.x, y: b.y, rad: rad * CW }); this.disc(q[0], q[1], Math.ceil(rad), (c, r) => { const d = Math.hypot(cx(c, r) - b.x, cy(r) - b.y) / CW; if (d < rad) this.hit(c, r, b.dmg * (d < .8 ? 1 : .6), false, 'missile'); }); }
+    }
+  }
+
+  overload() { if (!this.s.over || this.boost > 0 || this.wait > 0) return false; this.boost = this.s.over; this.wait = this.s.cool + this.s.over; this.ev.push({ e: 'over' }); return true; }
+  point(x, y) { // 点哪片先挖哪片；点在挖空的地方就只是飞过去
+    if (Math.hypot(x - this.base.x, y - this.base.y) < 40 && this.send()) return -2;
+    this.think = 0; this.haul = 0; const [c, r] = cellAt(x, y), L = this.cur, t = this.type(c, r), id = t < 9 ? L.patch[r * COLS + c] : -1; if (t > 0 && t < 9) { this.focus = id; this.mark = { x, y }; this.manual = null; return L.list[id].hue; }
+    this.manual = { x, y, t: 5 }; return -1;
+  }
+  arrive() { this.intro = 1.7; } // 从画面外飞进来
+  step(dt) {
+    if (this.intro > 0) { const s = this.ship, t0 = 1 - this.intro / 1.7; this.home ||= [s.x, s.y]; this.intro -= dt; const t = Math.min(1, 1 - this.intro / 1.7), e = 1 - (1 - t) ** 3, p = 1 - (1 - t0) ** 3, X = k => this.home[0] - 560 * (1 - k) + Math.sin(k * 3.14) * 90, Y = k => this.home[1] - 760 * (1 - k); s.x = X(e); s.y = Y(e); if (t < 1) s.a = Math.atan2(Y(e) - Y(p), X(e) - X(p)); s.vx = s.vy = 0; this.wings.forEach((w, i) => { w.x = s.x - Math.cos(s.a + (i % 2 ? .5 : -.5)) * (26 + 12 * i); w.y = s.y - Math.sin(s.a + (i % 2 ? .5 : -.5)) * (26 + 12 * i); w.a = s.a; }); for (const o of [...this.drones, ...this.hunters]) { o.x = s.x; o.y = s.y; } if (this.intro <= 0) { [s.x, s.y] = this.home; this.home = null; this.ev.push({ e: 'arrive', x: s.x, y: s.y }); } return; }
+    this.time += dt; this.boost = Math.max(0, this.boost - dt); this.wait = Math.max(0, this.wait - dt); this.gold = Math.max(0, this.gold - dt); if (this.s.auto && !this.clear && !this.done) this.overload();
+    this.fly(dt); if (!this.clear && !this.done) { this.fire(dt); this.ults(dt); } else { this.ray = null; this.ship.aim = null; this.acts = []; this.balls = []; } this.fliers(dt);
+    for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.wait -= dt) <= 0) { this.queue.splice(i, 1); this.hit(q.c, q.r, q.dmg, true, q.who); } }
+    this.pixels(dt); this.spend(dt); this.works(dt);
+    if (this.clear) { if (this.clear < 3.5) this.p.pull.fill(1, 0, this.p.n); if ((this.clear -= dt) <= 0) { this.clear = 0; this.done = true; this.won ||= this.time; this.ev.push({ e: 'won', took: this.time - this.start }); } }
+  }
+  /* ---------- 花钱 ---------- */
+  // 一次只露一把新武器：前一把买了，下一把才出现
+  offer() { for (const id in WEAPONS) if (!this.w[id]) return this.shut(id) ? null : id; return null; }
+  price(id, k = 1) { const l = this.w[id]; if (!l) return WEAPONS[id].unlock; let p = 0; for (let i = 0; i < k; i++) p += cost(id, l + i, this.n); return p; } // 一次升 k 级的总价
+  shut(id) { return !this.w[id] && this.n < WEAPONS[id].from; }
+  over(id) { return this.w[id] >= cap(id, this.n); }
+  buy(id, k = 1) { if (!this.w[id]) k = 1; const p = this.price(id, k); if ((!this.w[id] && this.offer() !== id) || this.px < p) return false; this.px -= p; this.seen[id] = 1; this.w[id] = (this.w[id] || 0) + k; return true; }
+  tune() { const p = MILL.price(this.mill); if (this.px < p) return false; this.px -= p; this.mill++; return true; }
+  /* ---------- 精炼台 ---------- */
+  place(x, y) { this.base = { x, y, vx: 0, vy: 0 }; }
+  size() { return MILL.hold(this.mill) + this.s.hold; }
+  room() { return this.size() - this.ore[0]; }
+  send() { if (!this.ore[0] || this.clear || this.done) return false; this.haul = 40; this.manual = null; this.think = 0; return true; } // 飞回去卸货，最多飞 40 秒
+  tip(q) { this.vat[0] += q[0]; this.vat[1] += q[1]; this.ev.push({ e: 'tip', x: this.base.x, y: this.base.y, n: q[0] }); }
+  tow(dt) { // 飞机用一根松松的绳子拖着台子：近了不动，绳子绷直了才慢慢跟上来，顺着挖空的路走
+    const b = this.base, s = this.ship, F = this.from; if (!F) return; const at = (x, y) => { const q = cellAt(x, y); return q[1] * COLS + q[0]; }, mid = k => [cx(k % COLS, Math.floor(k / COLS)), cy(Math.floor(k / COLS))], k0 = at(b.x, b.y);
+    let tx = s.x, ty = s.y, v = 0; if (F[k0] !== -2) { const far = this.steps[k0] - ROPE; if (far > 0 && !this.haul) { let k = k0; for (let i = 0; i < 2 && F[k] >= 0; i++) k = F[k]; [tx, ty] = mid(k); v = Math.min(this.s.speed * 1.5, far * CW * .55); } this.lost = 0; } else if ((this.lost = (this.lost || 0) + dt) > 1.2) v = 60; // 刚挖开的格子还没算进路线，等一下；真丢了才直接飘过去
+    const d = Math.hypot(tx - b.x, ty - b.y) || 1, e = 1 - Math.exp(-1.2 * dt); b.vx += ((tx - b.x) / d * v - b.vx) * e; b.vy += ((ty - b.y) / d * v - b.vy) * e; const x = b.x + b.vx * dt, y = b.y + b.vy * dt;
+    const step = k => { const [X, Y] = mid(k), l = Math.hypot(X - b.x, Y - b.y) || 1, go = Math.min(l, Math.max(40, v) * dt); return [b.x + (X - b.x) / l * go, b.y + (Y - b.y) / l * go]; }, free = p => this.open(...cellAt(...p));
+    if (!free([b.x, b.y])) { // 万一在墙里：回最近的空格
+      const [c, r] = cellAt(b.x, b.y); let m = 1e9, to = null; for (let j = r - 5; j <= r + 5; j++) for (let i = c - 5; i <= c + 5; i++) if (this.open(i, j)) { const e = Math.hypot(cx(i, j) - b.x, cy(j) - b.y); if (e < m) { m = e; to = [cx(i, j), cy(j)]; } } if (to) [b.x, b.y] = to; b.vx = b.vy = 0;
+    } else if (free([x, y]) || this.lost > 1.2) { b.x = x; b.y = y; }
+    else { let p = step(F[k0] >= 0 && v ? F[k0] : k0); if (!free(p)) p = step(k0); [b.x, b.y] = p; b.vx *= .8; b.vy *= .8; } // 要撞墙了：老实走格子中心，斜着会蹭到角就先回自己这格中心
+    this.tight = Math.min(1, (F[k0] === -2 ? 0 : this.steps[k0]) / ROPE);
+  }
+  works(dt) {
+    const b = this.base, s = this.ship; this.tow(dt);
+    if (this.haul && (this.haul = Math.max(0, this.haul - dt)) === 0) this.think = 0;
+    if (!this.haul && !this.manual && this.room() <= 0 && this.drones.length < 2 && (this.fed = (this.fed || 0) - dt) <= 0 && this.send()) this.fed = 3; // 舱满了自己飞回去；有两架无人机后由它们来接
+    if (this.ore[0] && Math.hypot(b.x - s.x, b.y - s.y) < 70) { this.tip(this.ore); this.ore = [0, 0]; this.haul = 0; this.think = 0; } // 路过也会顺手卸货
+    const v = this.vat; this.batch = v[0] > 0 ? Math.max(this.batch || 0, v[0]) : 0; if (!(v[0] > 0)) this.warm = Math.max(0, (this.warm || 0) - dt / 6); // batch 这一炉总共多少；warm 炉温：炼到哪红到哪，炼完六秒慢慢凉回白色
+    if (v[0] > 0) { const n = Math.min(v[0], Math.max(MILL.speed(this.mill), v[0] * .05) * this.s.smelt * dt), g = v[1] * n / v[0]; this.warm = Math.min(1, (this.warm || 0) + n / this.batch); v[0] -= n; v[1] -= g; if (v[0] < 1e-6) v[0] = v[1] = 0; this.cook = (this.cook || 0) + g * MILL.rate(this.mill) * this.s.gem; const w = Math.floor(this.cook); if (w) { this.cook -= w; this.cr += w; this.milled = (this.milled || 0) + w; } }
+  }
+  // 收集无人机的运货活：机舱有货就来接，一次只派一半的无人机
+  carry(o) {
+    const s = this.ship, b = this.base; if (o.load) { o.tx = b.x; o.ty = b.y; if (Math.hypot(o.x - b.x, o.y - b.y) < 26) { this.tip(o.load); o.load = null; o.job = 0; o.think = 0; } return true; }
+    if (!o.job && this.drones.length > 1 && this.ore[0] >= 6 && !this.haul && this.drones.filter(d => d.job).length < Math.ceil(this.drones.length / 2)) o.job = 1;
+    if (o.job && !this.ore[0]) o.job = 0; if (!o.job) return false; o.tx = s.x; o.ty = s.y;
+    if (Math.hypot(o.x - s.x, o.y - s.y) < 34) { const n = Math.min(this.ore[0], 12 + this.s.cargo * 8), v = this.ore[1] * n / this.ore[0]; o.load = [n, v]; this.ore[0] -= n; this.ore[1] -= v; if (!this.ore[0]) this.ore[1] = 0; } return true;
+  }
+  techPrice(id) { const c = TECH[id].cost, l = this.tech[id] || 0; return typeof c === 'function' ? Math.round(c(l)) : c[l]; }
+  ready(id) { const { need, gun } = TECH[id]; return !!this.tech[id] || (!need || !!this.tech[need]) && (!gun || !!this.w[gun]); }
+  next() { for (const id in WEAPONS) if (!this.w[id]) return id; return null; } // 下一把：提前露个面，只露这一把
+  learn(id) { const l = this.tech[id] || 0; if (l >= TECH[id].max || !this.ready(id) || this.cr < this.techPrice(id)) return false; this.cr -= this.techPrice(id); this.tech[id] = l + 1; this.stats(); this.crew(); if (id === 'rich') this.enrich(); return true; }
+  // 富矿：当场把没挖的普通方块变成一批晶簇和元素核
+  enrich() { const L = this.cur, pool = []; for (let i = 0; i < L.type.length; i++) if (L.type[i] === 1) pool.push(i); const turn = (i, t) => { if (L.type[i] !== 1) return; L.type[i] = t; L.hp[i] = this.full(L, i); L.crack[i] = 0; this.ev.push({ e: 'dirty', c: i % COLS, r: Math.floor(i / COLS) }); }, pick = () => pool[Math.floor(this.R() * pool.length)]; if (!pool.length) return; const part = L.left / L.total; for (let k = 0; k < 26 * part; k++) { const i = pick(), c = i % COLS, r = Math.floor(i / COLS); turn(i, 3); for (const [dx, dy] of neigh(r)) if (this.R() < .42) turn((r + dy) * COLS + c + dx, 3); } for (let k = 0; k < 20 * part; k++) turn(pick(), 4 + k % 4); }
+  // 觉醒：武器到 AWAKE_AT 级后用晶体点，之后隔一阵自己放一次大招
+  get awakeAt() { return this.lot('rage') ? 6 : AWAKE_AT; }
+  canAwake(id) { return (this.w[id] || 0) >= this.awakeAt; }
+  awakePrice(id) { return AWAKE[id].cost[this.awake[id] || 0]; }
+  wake(id) { const l = this.awake[id] || 0; if (!this.canAwake(id) || l >= 3 || this.core < this.awakePrice(id)) return false; this.core -= this.awakePrice(id); this.awake[id] = l + 1; this.rest[id] = 1.5; return true; }
+  buyPerm(id) { const l = this.perm[id] || 0, p = PERM[id].cost(l); if (l >= PERM[id].max || this.light < p) return false; this.light -= p; this.perm[id] = l + 1; this.stats(); this.crew(); return true; }
+  lightNow() { return lightFor(this.done ? STEPS : this.n - 1); }
+  lot(k) { return this.fates[k] || 0; } // 某种重生加成叠了几层
+  draw() { const R = rng(this.births * 7919 + 31), all = Object.keys(FATES).filter(k => this.lot(k) < FATE_MAX), out = []; for (let i = 0; i < 9; i++) R(); while (out.length < 3 && all.length) out.push(...all.splice(Math.floor(R() * all.length), 1)); return out; } // 这次能选的三张
+  spend(dt) { // 自动升级：每 0.8 秒升一把最便宜的
+    if (!this.perm.auto || !this.auto || (this.clerk = (this.clerk || 0) - dt) > 0) return; this.clerk = .8; let b = null; for (const id in this.w) if (!b || this.price(id) < this.price(b)) b = id; if (b && this.price(b) <= this.px * .6) this.buy(b);
+  }
+  rebirth(fate) {
+    const g = this.lightNow(); if (!g) return false; const offer = this.draw(); this.light += g; this.births++; this.px = 0; this.cr = 0; this.core = 0; const old = this.w; this.w = { laser: 1 };
+    if (this.perm.keep) for (const k in old) this.w[k] = 1; this.tech = { core: 1 }; const woke = this.awake; this.awake = {}; if (this.perm.recall) for (const k in woke) this.awake[k] = 1; if (offer.includes(fate)) this.fates[fate] = this.lot(fate) + 1; this.begin(); this.ev.push({ e: 'rebirth', fate }); return true;
+  }
+}
+export { REBIRTH_AT };
