@@ -7,6 +7,7 @@ const V = [[0, -1], [.866, -.5], [.866, .5], [0, 1], [-.866, .5], [-.866, -.5]].
 // 邻居 k 对应的那条边（顶点 a→b）
 const EDGE = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 1]];
 const hex = (g, x, y, k = 1) => { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + V[i][0] * k, y + V[i][1] * k); g.closePath(); };
+const CLEAR = 2.5, DARK = 7.5; // 迷雾：离洞边几格以内全清楚，到几格就只剩黑
 const noise = (c, r) => { const v = Math.sin(c * 127.1 + r * 311.7) * 43758.5; return v - Math.floor(v); };
 const RGB = HUES.map(([, h, s]) => { const l = .58, a = s * SAT * 1.2 / 100 * Math.min(l, 1 - l); return [0, 8, 4].map(n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }); });
 function sprite(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); return c; }
@@ -92,11 +93,20 @@ export class View {
   /* ---------- 小地图：挖到哪亮到哪 ---------- */
   chart(canvas) {
     this.map = canvas; canvas.width = COLS; canvas.height = ROWS; this.m = canvas.getContext('2d'); this.img = this.m.createImageData(COLS, ROWS); this.been = new Uint8Array(COLS * ROWS);
-    const s = this.g.ship; this.scout(Math.round(s.x / CW - .5), Math.round(s.y / CH - .5)); this.scout(COLS >> 1, ROWS >> 1); this.mark = 0;
+    this.far = new Float32Array(COLS * ROWS).fill(99); this.haze = new Float32Array(COLS * ROWS).fill(1); this.fog = this.fog || sprite(1, () => { }); this.fog.width = COLS * 2 + 1; this.fog.height = ROWS; this.fx2 = this.fog.getContext('2d'); this.mist = this.fx2.createImageData(COLS * 2 + 1, ROWS); this.stir = 9;
+    const s = this.g.ship; this.scout(Math.round(s.x / CW - .5), Math.round(s.y / CH - .5)); this.scout(COLS >> 1, ROWS >> 1); this.mark = 0; for (let i = 0; i < this.haze.length; i++) this.haze[i] = this.veil(i); this.stir = .1;
+  }
+  /* ---------- 迷雾：离挖开的洞越远越暗，挖过去才看清 ---------- */
+  lit(c, r) { const x = cx(c, r), y = cy(r); for (let j = Math.max(0, r - 10); j <= Math.min(ROWS - 1, r + 10); j++) for (let i = Math.max(0, c - 9); i <= Math.min(COLS - 1, c + 9); i++) { const d = Math.hypot(cx(i, j) - x, cy(j) - y) / CW, k = j * COLS + i; if (d < this.far[k]) this.far[k] = d; } this.stir = 2.5; }
+  veil(i) { const k = Math.max(0, Math.min(1, (this.far[i] - CLEAR) / (DARK - CLEAR))); return k * k * (3 - 2 * k) * .95; }
+  drift(g, dt) {
+    if (this.stir > 0) { this.stir -= dt; const D = this.mist.data, W = COLS * 2 + 1, f = 1 - Math.exp(-3 * dt); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const i = r * COLS + c, a = this.haze[i] += (this.veil(i) - this.haze[i]) * f, o = (r * W + c * 2 + (r & 1)) * 4; D[o + 3] = D[o + 7] = a * 255; D[o] = D[o + 4] = 6; D[o + 1] = D[o + 5] = 8; D[o + 2] = D[o + 6] = 10; } for (let r = 0; r < ROWS; r++) { const o = r * W * 4, e = (r & 1 ? 0 : W - 1) * 4, n = (r & 1 ? 1 : W - 2) * 4; for (let k = 0; k < 4; k++) D[o + e + k] = D[o + n + k]; } this.fx2.putImageData(this.mist, 0, 0); }
+    g.imageSmoothingEnabled = true; g.drawImage(this.fog, 0, 0, (COLS + .5) * CW, ROWS * CH);
   }
   ink(c, r) { const L = this.g.cur, i = r * COLS + c, t = this.g.type(c, r), d = this.img.data; if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return; const rgb = !t ? [34, 40, 46] : t === 9 ? [70, 76, 82] : t === 8 ? [255, 255, 255] : t === 3 ? [190, 224, 232] : RGB[L.hue[i]]; d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255; }
-  scout(c, r) {
-    const q = [[c, r]]; while (q.length) { const [a, b] = q.pop(); if (a < 0 || b < 0 || a >= COLS || b >= ROWS || this.g.type(a, b) || this.been[b * COLS + a]) continue; this.been[b * COLS + a] = 1; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) this.ink(a + x, b + y); for (const [dx, dy] of neigh(b)) q.push([a + dx, b + dy]); }
+  scout(c, r, dug) { // dug：刚打碎的。跟已经走得到的地方不连着就先不亮
+    if (dug && !neigh(r).some(([dx, dy]) => this.been[(r + dy) * COLS + c + dx])) return;
+    const q = [[c, r]]; while (q.length) { const [a, b] = q.pop(); if (a < 0 || b < 0 || a >= COLS || b >= ROWS || this.g.type(a, b) || this.been[b * COLS + a]) continue; this.been[b * COLS + a] = 1; this.lit(a, b); for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) this.ink(a + x, b + y); for (const [dx, dy] of neigh(b)) q.push([a + dx, b + dy]); }
   }
   chartDraw() { const s = this.g.ship, x = Math.round(s.x / CW), y = Math.round(s.y / CH); this.m.putImageData(this.img, 0, 0); const b = this.g.base; this.m.fillStyle = '#a9dbe4'; this.m.fillRect(Math.round(b.x / CW) - 2, Math.round(b.y / CH) - 2, 5, 5); this.m.fillStyle = '#fff'; this.m.fillRect(x - 2, y - 2, 5, 5); }
 
@@ -106,7 +116,7 @@ export class View {
     for (const e of list) {
       if (e.e === 'hit') { if (this.flash.length < 60) this.flash.push([cx(e.c, e.r), cy(e.r), .09, .5]); }
       else if (e.e === 'dirty') { this.touch(e.c, e.r); if (this.img.data[(e.r * COLS + e.c) * 4 + 3]) this.ink(e.c, e.r); }
-      else if (e.e === 'break') { this.touch(e.c, e.r); this.scout(e.c, e.r); if (this.flash.length < 120) this.flash.push([e.x, e.y, .2, e.crit ? 1 : .8]); if (e.crit && !cap) this.fx.push({ k: 'ring', x: e.x, y: e.y, rad: 30, t: 0, life: .3, h: 48, s: 95 }); this.shake = Math.min(3, this.shake + .16); }
+      else if (e.e === 'break') { this.touch(e.c, e.r); this.scout(e.c, e.r, 1); if (this.flash.length < 120) this.flash.push([e.x, e.y, .2, e.crit ? 1 : .8]); if (e.crit && !cap) this.fx.push({ k: 'ring', x: e.x, y: e.y, rad: 30, t: 0, life: .3, h: 48, s: 95 }); this.shake = Math.min(3, this.shake + .16); }
       else if (e.e === 'spark') { if (spark++ < 6 && !cap) this.fx.push({ k: 'spark', x: e.x, y: e.y, t: 0, life: .12 }); }
       else if (e.e === 'boom') { this.fx.push({ k: 'boom', dim: this.fx.filter(o => o.k === 'boom').length > 5, x: e.x, y: e.y, rad: e.rad, t: 0, life: .42, h: 28, s: 95 }); this.shake = Math.min(6, this.shake + 1.4); }
       else if (e.e === 'bolt' || e.e === 'zap') { if (!cap || e.big || e.long) { const p = [], n = 6, dx = e.x2 - e.x, dy = e.y2 - e.y, l = Math.hypot(dx, dy) || 1, j = e.e === 'zap' ? 0 : Math.min(9, l * .16); for (let i = 0; i <= n; i++) { const o = i && i < n ? (Math.random() - .5) * 2 * j : 0; p.push([e.x + dx * i / n - dy / l * o, e.y + dy * i / n + dx / l * o]); } this.fx.push({ k: 'bolt', p, t: -(e.wait || 0), life: e.long ? .5 : e.big ? .3 : .16, big: e.big, long: e.long, zap: e.e === 'zap' }); } }
@@ -148,7 +158,7 @@ export class View {
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = .2; g.drawImage(this.glow(h, sat), s.x - 260, s.y - 260, 520, 520); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     const seen = []; for (let j = Math.floor(y0 / BH); j <= y1 / BH; j++) for (let i = Math.floor(x0 / BW); i <= x1 / BW; i++) seen.push([this.block(i, j), i, j]); this.renew(seen); for (const [b, i, j] of seen) if (b.done) g.drawImage(b.c, i * BW, j * BH, BW + .4, BH + .4);
     if (this.blocks.size > 90) for (const [k, b] of this.blocks) if (this.t - b.seen > 2) { this.blocks.delete(k); this.spare.push(b.c); }
-    g.globalCompositeOperation = 'lighter';
+    this.drift(g, dt); g.globalCompositeOperation = 'lighter';
     const soft = 1 / (1 + this.flash.length / 16); // 一下碎很多块时每块闪得轻一点，免得糊成一片白
     for (let i = this.flash.length - 1; i >= 0; i--) { const o = this.flash[i]; o[2] -= dt; if (o[2] <= 0) { this.flash[i] = this.flash.at(-1); this.flash.pop(); continue; } g.fillStyle = hsl(h, Math.max(sat, 30), 68, Math.min(1, o[2] / .16) * o[3] * (o[3] < .6 ? 1 : .35 + .65 * soft)); hex(g, o[0], o[1], o[3] < .6 ? .8 : .5 + o[2] * 2.6); g.fill(); }
     this.mill(g, dt); this.holes(g); this.pixels(g, x0, x1, y0, y1); this.weapons(g, h, sat); this.effects(g, dt); g.globalCompositeOperation = 'source-over'; this.crew(g, dt, h, sat); this.labels(g, dt, sat);

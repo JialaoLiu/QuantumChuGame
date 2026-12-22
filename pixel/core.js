@@ -1,5 +1,5 @@
 // 纯逻辑，不碰画面。网页和自动试玩用的是同一份。
-import { WORLD, WEAPONS, TECH, PERM, cost, cap, lightFor, REBIRTH_AT, STEPS, AWAKE, AWAKE_AT, FATES, FATE_MAX, MILL } from './data.js';
+import { ESCORT, REACH, WORLD, WEAPONS, TECH, PERM, cost, cap, lightFor, REBIRTH_AT, STEPS, AWAKE, AWAKE_AT, FATES, FATE_MAX, MILL } from './data.js';
 // 一整张圆形大地图：从正中间的小洞往外挖，越往外越硬。
 export const CW = 26, CH = 22.5, COLS = 126, ROWS = 144, RAD = 61, MAPW = COLS * CW, MAPH = ROWS * CH;
 const MX = MAPW / 2, MY = MAPH / 2;
@@ -38,10 +38,11 @@ export class Game {
   rank() { return Math.min(STEPS, 1 + Math.floor(this.part() * STEPS)); } // 武器开放和等级上限跟着它走
   stats() {
     const t = k => this.tech[k] || 0, q = k => this.perm[k] || 0;
-    this.s = { dmg: 1.3 ** t('power') * (1 + Math.max(0, t('core') - 1) * .05) * 1.35 ** q('dmg'), mag: 138 * 1.35 ** t('mag'), hunters: t('hunter') + this.lot('swarm'), wings: Math.min(6, t('wing') + q('start')), wingp: .3 * 1.3 ** t('wingp'), over: t('over') ? 5 + t('over') * 5 : 0,
+    this.s = { dmg: 1.3 ** t('power') * (1 + Math.max(0, t('core') - 1) * .05) * 1.35 ** q('dmg'), mag: 138 * 1.35 ** t('mag'), hunters: t('hunter') + this.lot('swarm'), wings: Math.min(6, t('wing') + q('start')), wingp: ESCORT(t('wingp')), over: t('over') ? 5 + t('over') * 5 : 0,
       drones: t('drone'), value: 1.4 ** this.lot('gold') * 1.25 ** t('value') * 1.4 ** q('val'), crit: t('crit') * .08, elem: t('elem'), speed: 135 * 1.2 ** t('speed'), auto: t('auto'), split: t('split'), cluster: t('cluster'), conduct: t('conduct'), balls: t('balls') * 2, twin: t('twin'), heat: t('heat'), horizon: t('horizon'), splash: t('splash'), exec: t('exec') * .06, chain: t('chain') * .04, cool: 60 - t('cool') * 12, gem: 1 + t('gem') * .2, lucky: t('lucky') * .04, combo: t('combo') * .2, rich: 1 + t('rich') * .3,
       quick: .92 ** t('quick'), might: 1 + t('might') * .2, focus: 1 + t('focus') * .12, pierce: t('pierce'), salvo: t('salvo'), rapid: .88 ** t('rapid'), storm: .88 ** t('storm'), bouncy: t('bouncy'), shatter: t('shatter'), depth: t('depth'), mass: t('mass') * .5, cargo: t('cargo'), jackpot: 5 + t('jackpot') * 3, hold: t('hold') * 6, smelt: 1 + t('smelt') * .4, star: t('star') * .25, bounty: 1 + t('bounty') * .5, twice: t('twice') * .2, swift: 1 + t('swift') * .15 };
   }
+  might() { let n = 0; for (const id in this.w) n += WEAPONS[id].dmg(this.w[id]) * REACH[id]; return n * .55; } // 整机火力：所有武器一秒的威力加起来，飞着打不满，实测约五成半，僚机和攻击无人机按它的百分比算
   count() { return this.w.ball ? WEAPONS.ball.count(this.w.ball) + this.s.balls : 0; } // 场上几颗弹球
   crew() {
     while (this.wings.length < this.s.wings) this.wings.push({ x: this.ship.x, y: this.ship.y - 30, a: 1.5, cd: this.R() });
@@ -236,7 +237,7 @@ export class Game {
     const W = this.w, D = WEAPONS; s.aim = this.find(s.x, s.y, 165);
     const shoot = (o, t, dmg, who) => { const a = Math.atan2(t.y - o.y, t.x - o.x) + (this.R() - .5) * .07; this.shots.push({ x: o.x + Math.cos(a) * 11, y: o.y + Math.sin(a) * 11, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, dmg, who, life: .34, deep: who === 'laser' ? this.s.pierce : 0 }); };
     for (const w of [...this.wings, ...this.hunters]) { // 僚机和攻击无人机：各打各的，不管飞机这边有没有目标
-      w.cd -= dt * fast; if (w.cd > 0 || !w.t || !this.live(w.t.c, w.t.r) || Math.hypot(w.t.x - w.x, w.t.y - w.y) > 150) continue; w.cd = D.laser.every(W.laser) / this.s.swift; shoot(w, w.t, D.laser.dmg(W.laser) * this.s.wingp, w.far ? 'hunter' : 'wing'); }
+      w.cd -= dt * fast; if (w.cd > 0 || !w.t || !this.live(w.t.c, w.t.r) || Math.hypot(w.t.x - w.x, w.t.y - w.y) > 150) continue; w.cd = D.laser.every(W.laser) / this.s.swift; shoot(w, w.t, Math.max(D.laser.dmg(W.laser) * .2, this.might() * D.laser.every(W.laser) * this.s.wingp), /* 开局武器少，最低按激光枪的两成 */ w.far ? 'hunter' : 'wing'); }
     if (!s.aim) return;
     if (go('laser', D.laser.every(W.laser) / this.s.focus)) { shoot(s, s.aim, D.laser.dmg(W.laser), 'laser'); for (let i = 0; i < this.s.split; i++) { const A = Math.atan2(s.aim.y - s.y, s.aim.x - s.x) + (i % 2 ? -.24 : .24); shoot(s, { x: s.x + Math.cos(A) * 90, y: s.y + Math.sin(A) * 90 }, D.laser.dmg(W.laser) * .6, 'laser'); } this.ev.push({ e: 'shot' }); }
     if (W.missile && go('missile', D.missile.every())) { this.ev.push({ e: 'launch' }); const seen = new Set; for (let i = 0; i < D.missile.count(W.missile) + this.s.salvo; i++) { const t = this.find(s.x, s.y, 210, seen) || s.aim; for (const [dx, dy] of neigh(t.r)) seen.add((t.r + dy) * 1000 + t.c + dx); seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (i - 1.5) * .5; this.rockets.push({ x: s.x, y: s.y, a, v: 150, t, life: 2, dmg: D.missile.dmg(W.missile) }); } }

@@ -53,3 +53,6 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #own{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#own:empty{display:none}#own span{font-size:12px;color:#aeb9c0;padding:5px 10px;border-radius:11px;background:#f2e3bd14;border:1px solid #f2e3bd38}#own b{color:#f2e3bd;margin-right:6px}#fates button[hidden]{display:none}
 
 #many{display:flex;gap:6px;padding:0 12px 8px}#many[hidden],.fold #many{display:none}#many button{flex:1;height:40px;border-radius:12px;background:#ffffff0d;border:1px solid var(--line);color:var(--dim);font-weight:700}#many button.on{background:#ffffff24;border-color:#ffffff70;color:var(--ink)}@media(min-width:900px){#many{padding:0 18px 12px}}
+
+.cr #li{color:#fff}.cr #li svg{width:17px;stroke:currentColor;stroke-width:2;stroke-linecap:round}.cr #li[hidden]{display:none}.cr small{font-size:.68em;color:var(--dim)}.cr,.px{white-space:nowrap}@media(max-width:420px){.px{min-width:0}.px span{overflow:hidden}.cr{font-size:16px}.cr span{margin-left:5px}.px b{font-size:24px}}
+@media(max-width:899px){.gun p{font-size:11px;letter-spacing:-.01em}}

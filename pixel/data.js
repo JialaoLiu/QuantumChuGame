@@ -24,6 +24,7 @@ for (const w of [
 ]) WEAPONS[w.id] = w;
 // 面板上的“威力”：单发伤害 × 实测一秒大概打中多少次，这样不同武器能直接比
 export const REACH = { laser: 6.5, missile: 10, arc: 12.5, ball: 13, rail: 12, beam: 378, hole: 76 };
+export const ESCORT = l => .03 + l * .004; // 每架僚机、攻击无人机的火力是整机的百分之几，l 是编队火力的级数
 export const cap = (id, layer) => Math.max(1, (layer - WEAPONS[id].from + 1) * 5);
 // 软上限：超过之后每级 ×2.4，还买得到，但不划算
 export const cost = (id, l, layer) => Math.ceil(WEAPONS[id].cost * CURVE.cost ** (l - 1) * (2.4 / CURVE.cost) ** Math.max(0, l - cap(id, layer) + 1));
@@ -73,9 +74,9 @@ export const TECH = {
   bounty: { name: '清片奖励', at: [5, 6], tier: 4, need: 'star', max: 3, cost: [10, 24, 50], icon: 'gem', tip: '清完一片色块送的晶体更多', val: l => `多 ${l * 50}%` },
   rich: { name: '富矿', at: [5, 7], tier: 3, need: 'bounty', max: 3, cost: [12, 29, 61], icon: 'elem', tip: '当场把一批没挖的方块变成晶簇和元素核', val: l => `变 ${l} 次` },
   twice: { name: '余震', at: [5, 8], tier: 4, need: 'rich', max: 3, cost: [14, 32, 66], icon: 'elem', tip: '元素核有机会连炸两次', val: l => `机会 ${l * 20}%` },
-  wing: { name: '僚机', at: [0, 1], tier: 1, need: 'core', max: 4, cost: [5, 10, 24, 54], icon: 'wing', tip: '多一架僚机，在你附近自己找目标打', val: l => `${l} 架` },
-  hunter: { name: '攻击无人机', at: [0, 2], tier: 2, need: 'wing', max: 4, cost: [4, 12, 29, 61], icon: 'hunter', tip: '飞得比僚机远，自己找方块打', val: l => `${l} 架` },
-  wingp: { name: '编队火力', at: [0, 3], tier: 2, need: 'hunter', max: 4, cost: [6, 13, 29, 64], icon: 'power', tip: '僚机和攻击无人机伤害 +30%', val: l => `伤害 ×${(1.3 ** l).toFixed(2)}` },
+  wing: { name: '僚机', at: [0, 1], tier: 1, need: 'core', max: 4, cost: [5, 10, 24, 54], icon: 'wing', tip: '多一架僚机，在你附近自己找目标打。所有武器越强它越强', val: l => `${l} 架` },
+  hunter: { name: '攻击无人机', at: [0, 2], tier: 2, need: 'wing', max: 4, cost: [4, 12, 29, 61], icon: 'hunter', tip: '飞得比僚机远，自己找方块打。所有武器越强它越强', val: l => `${l} 架` },
+  wingp: { name: '编队火力', at: [0, 3], tier: 2, need: 'hunter', max: 4, cost: [6, 13, 29, 64], icon: 'power', tip: '每架僚机和攻击无人机分到更多整机火力', val: l => `整机的 ${+(ESCORT(l) * 100).toFixed(1)}%` },
   swift: { name: '快手', at: [0, 4], tier: 3, need: 'wingp', max: 4, cost: [6, 14, 30, 60], icon: 'combo', tip: '僚机和攻击无人机打得更快 +15%', val: l => `射速 +${l * 15}%` },
   splash: { name: '开花弹', at: [0, 5], tier: 3, need: 'swift', max: 3, cost: [9, 23, 54], icon: 'splash', tip: '僚机和攻击无人机的子弹会溅到旁边', val: l => `溅到 ${l} 块` },
 };
