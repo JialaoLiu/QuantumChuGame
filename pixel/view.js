@@ -197,8 +197,16 @@ export class View {
       if (o.id === 'beam' && o.wide) this.shaft(g, s.x, s.y, o.a, 430, o.wide * 26 * (1 + Math.sin(this.t * 30) * .04), 18, 1);
       if (o.id === 'laser' && o.t < .8) { const k = Math.max(0, o.t / .8), x = s.x + Math.cos(o.a) * 20, y = s.y + Math.sin(o.a) * 20, m = 10 + k * 40; g.globalAlpha = .4 + k * .6; g.drawImage(this.glow(196, 95), x - m, y - m, m * 2, m * 2); g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 1 + k * 8 + Math.sin(this.t * 50) * k, 0, TAU); g.fill(); for (let i = 0; i < 8; i++) { const f = (k * 2.5 + i / 8) % 1, z = i * 2.4, d = (1 - f) * 48 + 8; g.fillStyle = `rgba(200,236,250,${f * k})`; g.fillRect(x + Math.cos(z) * d - 1.5, y + Math.sin(z) * d - 1.5, 3, 3); } }
     }
-    for (const o of G.balls) { const m = o.life !== undefined ? 3.4 : 5.5, hot = o.run / 12, H = 160 - hot * 125, c = Math.cos(o.a), n = Math.sin(o.a); for (const [l, a, k] of [[46, .13, 1.8], [24, .4, 1.2]]) { g.strokeStyle = hsl(H, 90, 65, a); g.lineWidth = m * k; g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(o.x - c * l, o.y - n * l); g.stroke(); } if (m > 3) { g.globalAlpha = .4 + hot * .4; g.drawImage(this.glow(Math.round(H / 20) * 20, 80), o.x - 20, o.y - 20, 40, 40); g.globalAlpha = 1; } g.fillStyle = '#fff'; g.beginPath(); g.arc(o.x, o.y, m, 0, TAU); g.fill(); } // 连着弹，颜色从青变暖
+    for (const o of G.balls) this.moon(g, o, o.x, o.y, 6.5, o.run / 12);
+    for (const o of G.acts) if (o.id === 'ball' && o.rad) { const n = AWAKE.ball.size(o.l), k = o.t / 4.2, f = Math.min(1, (1 - k) * 5); g.strokeStyle = `rgba(190,214,232,${.16 * f})`; g.lineWidth = 1; g.beginPath(); g.arc(s.x, s.y, o.rad, 0, TAU); g.stroke(); // 星环：同一条轨道，排得整整齐齐
+      for (let i = 0; i < n; i++) { const a = o.spin + i / n * TAU, w = .55; for (let q = 0; q < 6; q++) { g.strokeStyle = `rgba(205,224,238,${(1 - q / 6) * .3 * f})`; g.lineWidth = 9 * (1 - q / 7); g.beginPath(); g.arc(s.x, s.y, o.rad, a - (q + 1) / 6 * w, a - q / 6 * w); g.stroke(); } g.globalAlpha = f; this.ball(g, s.x + Math.cos(a) * o.rad, s.y + Math.sin(a) * o.rad, 10, .35); g.globalAlpha = 1; } }
   }
+  moon(g, o, x, y, m, heat) { // 星体：身后一条细细的弧线，看得出它被引力拉弯的轨迹
+    const T = o.path || (o.path = []); if (o.new) { T.length = 0; o.new = 0; } if (this.t - (o.pt || 0) > .022) { o.pt = this.t; T.push([x, y]); if (T.length > 22) T.shift(); }
+    for (let i = 1; i < T.length; i++) { const k = i / T.length; g.strokeStyle = hsl(205 - heat * 170, 40 + heat * 40, 76, k * k * .34); g.lineWidth = .6 + k * m * .5; g.beginPath(); g.moveTo(T[i - 1][0], T[i - 1][1]); g.lineTo(T[i][0], T[i][1]); g.stroke(); } this.ball(g, x, y, m, heat);
+  }
+  ball(g, x, y, m, heat) { const id = 'm' + Math.round(Math.min(1, heat) * 5), C = this.moons || (this.moons = {}); let c = C[id]; if (!c) { c = C[id] = document.createElement('canvas'); c.width = c.height = 64; const z = c.getContext('2d'), k = Math.min(1, heat), q = z.createRadialGradient(23, 21, 2, 32, 32, 29); q.addColorStop(0, '#fff'); q.addColorStop(.35, hsl(205 - k * 170, 25 + k * 50, 80, 1)); q.addColorStop(1, hsl(215 - k * 190, 30 + k * 35, 34, 1)); z.fillStyle = q; z.beginPath(); z.arc(32, 32, 28, 0, TAU); z.fill(); }
+    g.globalCompositeOperation = 'source-over'; g.drawImage(c, x - m * 1.14, y - m * 1.14, m * 2.28, m * 2.28); g.globalCompositeOperation = 'lighter'; }
   effects(g, dt) {
     let lit = 0, rails = 0;
     for (let i = this.fx.length - 1; i >= 0; i--) {

@@ -22,3 +22,4 @@ node tools/serve.mjs
 - `node tools/arms.mjs`：比较武器强弱
 - `node tools/stuck.mjs`：查会不会卡死
 - `node tools/crack.mjs`：查存档和血量
+- `node tools/ults.mjs`：看每个觉醒大招每次打碎几块
