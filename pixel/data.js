@@ -110,7 +110,8 @@ export const PERM = {
   start: { name: '先遣队', max: 2, cost: l => 3 + l * 4, tip: '开局自带一架僚机', val: l => `${l} 架` },
   auto:  { name: '自动升级', max: 1, cost: () => 6, tip: '武器自己挑便宜的升，随时可以关', val: l => l ? '开' : '关' },
   recall:{ name: '觉醒记忆', max: 1, cost: () => 10, tip: '重生后保留觉醒，从 1 级开始；对应的武器买回来就能放', val: l => l ? '开' : '关' },
-  keep:  { name: '武器记忆', max: 1, cost: () => 8, tip: '重生后保留已解锁的武器', val: l => l ? '开' : '关' }
+  keep:  { name: '武器记忆', max: 1, cost: () => 8, tip: '重生后保留已解锁的武器', val: l => l ? '开' : '关' },
+  study: { name: '科技记忆', max: 1, cost: () => 12, tip: '科技自己点，挑便宜的先点，随时可以关', val: l => l ? '开' : '关' }
 };
 // 重生时三选一，永久保留，选过的还能再选，一层层叠上去（每种最多 FATE_MAX 层）。val 说明叠到第 n 层是多少
 export const FATE_MAX = 3;
