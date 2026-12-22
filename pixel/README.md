@@ -19,7 +19,7 @@ node tools/serve.mjs
 所有数值都在 `data.js`，改完可以跑：
 
 - `node tools/play.mjs seed=7`：自动玩一遍，看通关时间
-- `node tools/arms.mjs`：比较武器强弱
+- `node tools/snap.mjs 7 snap.json`，再 `node tools/weigh.mjs snap.json 4,8,12`：在真实进度里比较同等级武器的强弱
 - `node tools/stuck.mjs`：查会不会卡死
 - `node tools/crack.mjs`：查存档和血量
-- `node tools/ults.mjs`：看每个觉醒大招每次打碎几块
+- `node tools/ults.mjs seed=7`：看每个觉醒大招每次打碎几块

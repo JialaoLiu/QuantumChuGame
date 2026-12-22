@@ -11,19 +11,22 @@ export const HUES = [['白', 205, 8], ['青', 178, 78], ['绿', 128, 62], ['黄'
 // 每把枪有等级上限，全图每清掉 1/12 就 +5 级，所以钱会流到每一把枪上，没有“只升一把”的玩法。
 // from：全图进度到第几份开始卖。伤害每级 ×1.22，价格每级 ×1.38（五级正好 ×5，和像素价值同步）。
 export const CURVE = { dmg: 1.22, cost: 1.38 };
-const W = (from, unlock, c, base, o) => { const s = CURVE.dmg ** 5; return { from, unlock, cost: c * WORLD.valueGrow ** (from - 1), base, dmg: l => WEAPONS[o.id].base * s ** (from - 1) * CURVE.dmg ** (l - 1), ...o }; };
+const W = (from, unlock, c, base, o) => { const s = CURVE.dmg ** 5; return { from, unlock, cost: c * WORLD.valueGrow ** (from - 1), base, raw: l => WEAPONS[o.id].base * s ** (from - 1) * CURVE.dmg ** (l - 1), dmg: l => WEAPONS[o.id].raw(l) * LIFT[o.id](l), ...o }; };
+// 同等级的武器要差不多强。后期石头硬、每秒打中的次数会变少，各自掉得不一样多，按 tools/weigh.mjs 实测补回来
+const late = (from, k) => l => 1 + Math.max(0, l - from) * k;
+export const LIFT = { laser: late(20, .008), missile: l => 1.5 + l * .03, arc: late(14, .03), ball: late(10, .11), rail: late(1, .06), beam: late(20, .035), hole: late(20, .012) };
 export const WEAPONS = {};
 for (const w of [
   W(1, 0,      14, 4,    { id: 'laser', name: '激光枪', every: l => 1 / Math.min(5, 2.9 + l * .035), tip: '单点连射，僚机也用它' }),
   W(1, 130,    16, 4.2,  { id: 'missile', name: '追踪导弹', every: () => 2.2, count: l => Math.min(6, 2 + Math.floor(l / 14)), radius: 1.7, tip: '一次几枚，炸一小片' }),
   W(2, 1100,   14, 4.3,  { id: 'arc', name: '连锁电弧', every: () => 1.1, count: l => Math.min(14, 4 + Math.floor(l / 6)), tip: '在矿里随机乱窜' }),
   W(3, 6000,   14, 5.6,  { id: 'ball', name: '弹球', every: () => .35, count: l => Math.min(5, 3 + Math.floor(l / 18)), tip: '绕着飞机荡，撞到矿就砸' }),
-  W(4, 32000,  14, 7,    { id: 'rail', name: '轨道炮', every: l => Math.max(3.5, 7 - l * .09), tip: '挑矿最多的方向，一炮打穿整片' }),
+  W(4, 32000,  14, 7,    { id: 'rail', name: '轨道炮', every: l => Math.max(5.5, 7 - l * .03), tip: '一发实心重炮，从近到远连着打碎' }),
   W(5, 170000, 14, .29,  { id: 'beam', name: '聚能光束', every: () => .1, tip: '从外往里烧透一串，越照越烫' }),
   W(6, 9e5,    14, 1.8,   { id: 'hole', name: '黑洞弹', every: () => 9, radius: 3.2, tip: '飞进矿堆正中间张开，把一大片碾碎' })
 ]) WEAPONS[w.id] = w;
 // 面板上的“威力”：单发伤害 × 实测一秒大概打中多少次，这样不同武器能直接比
-export const REACH = { laser: 6.5, missile: 10, arc: 12.5, ball: 13, rail: 12, beam: 378, hole: 76 };
+export const REACH = { laser: 6.5, missile: 10, arc: 12.5, ball: 13, rail: 6, beam: 378, hole: 76 };
 export const ESCORT = l => .03 + l * .004; // 每架僚机、攻击无人机的火力是整机的百分之几，l 是编队火力的级数
 export const cap = (id, layer) => Math.max(1, (layer - WEAPONS[id].from + 1) * 5);
 // 软上限：超过之后每级 ×2.4，还买得到，但不划算
@@ -89,7 +92,7 @@ export const AWAKE = {
   missile: { name: '弹幕', cost: [1, 2, 4], every: l => 25 - l, sec: l => 5 + l * 3, size: l => 12 + l * 4, tip: '一串导弹', val: l => `${12 + l * 4} 枚` },
   arc:     { name: '乱雷', cost: [2, 4, 8], every: l => 23 - l, sec: l => 5 + l * 3, size: l => 20 + l * 10, tip: '电弧乱窜，劈到就碎', val: l => `跳 ${20 + l * 10} 下` },
   ball:    { name: '星环', cost: [2, 4, 8], every: l => 27 - l, sec: l => 6 + l * 3, size: l => 4 + l * 2, tip: '星体绕圈往外碾', val: l => `${4 + l * 2} 颗` },
-  rail:    { name: '贯穿', cost: [3, 6, 12], every: l => 33 - l * 2, sec: l => 8 + l * 4, size: l => 1 + l * 2, tip: '横穿整个画面', val: l => `宽 ${1 + l * 2} 格` },
+  rail:    { name: '贯穿', cost: [3, 6, 12], every: l => 33 - l * 2, sec: l => 8 + l * 4, size: l => 1 + l * 2, tip: '更粗更狠的一炮', val: l => `宽 ${1 + l * 2} 格` },
   beam:    { name: '熔穿', cost: [3, 6, 12], every: l => 30 - l, sec: l => 8 + l * 4, size: l => 2 + l, tip: '粗光束，一路烧透', val: l => `宽 ${2 + l} 格` },
   hole:    { name: '坍缩', cost: [4, 8, 16], every: l => 42 - l * 2, sec: l => 11 + l * 5, size: l => 4 + l, tip: '越吞越大，最后炸开', val: l => `半径 ${4 + l} 格` }
 };

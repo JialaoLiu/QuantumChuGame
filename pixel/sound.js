@@ -34,6 +34,7 @@ export class Sound {
     if (k === 'pulse') { this.tone(230, .16, .4, { to: 70, attack: .004 }); this.tone(82, .6, .5, { to: 28, wait: .085, attack: .008 }); this.hush(.35, .24, { f: 620, to: 70, wait: .07 }); } // 咘——咚
     if (k === 'launch') { this.hush(.34, .2, { f: 260, to: 900, attack: .05 }); this.tone(80, .3, .16, { to: 150, attack: .03 }); }
     if (k === 'bolt') { for (let i = 0; i < 5; i++) this.hush(.028, .3 - i * .04, { f: 1500 - i * 190, to: 300, wait: i * .026 + Math.random() * .012, attack: .002 }); this.tone(118, .19, .2, { to: 70, attack: .004 }); } // 电弧：一串噼啪，底下垫一声低嗡
+    if (k === 'slam') { this.tone(96, .3, .4, { to: 30 }); this.hush(.22, .2, { f: 1800, to: 200 }); }
     if (k === 'rail') { this.tone(150, .7, .42, { to: 32 }); this.hush(.6, .22, { f: 600, to: 70 }); }
     if (k === 'hole') { this.tone(40, 2.3, .4, { to: 66, attack: .6 }); this.hush(2.2, .12, { f: 110, to: 320, attack: .9 }); }
     if (k === 'element') { if (a === 4) { this.tone(110, .6, .45, { to: 34 }); this.hush(.6, .28, { f: 500, to: 60 }); } if (a === 5) [11, 9, 7, 5].forEach((n, i) => this.tone(note(n), .45, .14, { wait: i * .07 })); if (a === 6) for (let i = 0; i < 4; i++) this.tone(170 - i * 22, .13, .22, { to: 70, wait: i * .08 }); if (a === 7) this.tone(70, .9, .32, { to: 240, attack: .15 }); }
@@ -58,7 +59,7 @@ export class Sound {
       if (e === 'tip') { this.play('gem'); continue; }
       if (e === 'patch' || e === 'core') { this.play('found'); continue; }
       if (e === 'spark') { if (who === 'laser') this.play('tick'); continue; }
-      if (e === 'break') this.play('smash', crit); else if (e === 'crystal') this.play('gem'); else if (e === 'element') this.play(e, t); else if (e === 'won') this.play('rebirth'); else if (['bounce', 'pulse', 'mega', 'nova', 'shot', 'launch', 'boom', 'bolt', 'rail', 'hole', 'clear', 'over', 'rebirth', 'arrive'].includes(e)) this.play(e);
+      if (e === 'break') this.play('smash', crit); else if (e === 'crystal') this.play('gem'); else if (e === 'element') this.play(e, t); else if (e === 'won') this.play('rebirth'); else if (['bounce', 'pulse', 'mega', 'slam', 'nova', 'shot', 'launch', 'boom', 'bolt', 'rail', 'hole', 'clear', 'over', 'rebirth', 'arrive'].includes(e)) this.play(e);
     }
   }
 }

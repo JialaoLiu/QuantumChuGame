@@ -1,5 +1,5 @@
 import { Game } from './core.js'; import { View } from './view.js';
-import { Sound } from './sound.js';
+import { Sound } from './sound.js'; import { Ending, LIT_AT } from './ending.js';
 import { REACH, MILL, AWAKE, FATES, WEAPONS, TECH, PERM, REBIRTH_AT, STEPS, HUES, cap, lightFor } from './data.js';
 const $ = q => document.getElementById(q), KEY = 'pixel-miner-2';
 const num = v => { if (v < 1000) return String(v < 10 && v % 1 ? Math.round(v * 10) / 10 : Math.floor(v)); if (v < 1e4) return String(Math.floor(v)); const u = ['', '万', '亿', '万亿', '兆亿', '京亿']; let i = 0; while (v >= 9999.5 && i < u.length - 1) { v /= 1e4; i++; } return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + u[i]; };
@@ -79,13 +79,18 @@ function toast(s) { const t = $('toast'); t.textContent = s; t.classList.remove(
 let tint = -1; function theme() { if (tint === G.hue) return; tint = G.hue; const [name, h, s] = HUES[tint], e = document.documentElement.style; e.setProperty('--h', h); e.setProperty('--s', Math.round(s * .5) + '%'); if (!G.seen['h' + tint]) { G.seen['h' + tint] = 1; if (tint) toast(`发现${name}矿`); } }
 function banner(a, b) { const e = $('banner'); e.innerHTML = `${a}<small>${b}</small>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 
+/* ---------- 通关 ---------- */
+let show = null; const long = t => t >= 3600 ? `${Math.floor(t / 3600)} 小时 ${Math.floor(t / 60) % 60} 分` : `${Math.floor(t / 60)} 分 ${Math.floor(t % 60)} 秒`;
+function finale() { show = new Ending(G, weak); document.body.classList.add('end'); $('end').hidden = true; const r = [['用时', long(G.time)], ['轮数', G.births + 1], ['方块', num(G.cur.total)]]; $('ends').innerHTML = r.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join(''); store(); }
+const leave = () => { show = null; $('end').hidden = true; document.body.classList.remove('end'); }; $('stay').onclick = () => { S.play('tab'); leave(); }; $('again').onclick = () => { S.play('tab'); leave(); folded(false); pick('r'); };
+
 /* ---------- 主循环 ---------- */
 let last = performance.now(), acc = 0, slow = 0, pop = 0, shown = G.px, sum = 0, st = 0; const hist = [];
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; acc += dt; let n = 0; while (acc >= 1 / 60 && n < 3) { G.step(1 / 60); acc -= 1 / 60; n++; } if (n >= 3) acc = 0;
-  for (const e of G.ev) { if (e.e === 'ore' && e.full && G.s.drones < 2 && !G.seen.ore) { G.seen.ore = 1; toast('机舱满了，自己飞去精炼台'); } if (e.e === 'patch') toast(`${HUES[e.hue][0]}矿清完一片，+${num(e.gift)} 晶体`); if (e.e === 'clear') banner('最后几块了', '全部收走');
-    if (e.e === 'rebirth') { banner(e.fate ? `获得 ${FATES[e.fate].name}${G.lot(e.fate) > 1 ? ' ×' + G.lot(e.fate) : ''}` : '重生', `${e.fate ? FATES[e.fate].val(G.lot(e.fate)) + '　' : ''}第 ${G.births + 1} 轮`); shown = 0; G.arrive(); S.play('fly'); } if (e.e === 'won') banner('整张地图挖穿', `用时 ${Math.floor(e.took / 3600)} 小时 ${Math.floor(e.took / 60) % 60} 分`); }
-  S.hum(G.ray && G.ship.aim && !G.clear && !document.hidden ? G.ray.heat : -1); S.events(G.ev); V.take(G.ev); G.ev.length = 0; V.draw(dt);
+  for (const e of G.ev) { if (e.e === 'ore' && e.full && G.s.drones < 2 && !G.seen.ore) { G.seen.ore = 1; toast('机舱满了，自己飞去精炼台'); } if (e.e === 'patch') toast(`${HUES[e.hue][0]}矿清完一片，+${num(e.gift)} 晶体`); 
+    if (e.e === 'rebirth') { banner(e.fate ? `获得 ${FATES[e.fate].name}${G.lot(e.fate) > 1 ? ' ×' + G.lot(e.fate) : ''}` : '重生', `${e.fate ? FATES[e.fate].val(G.lot(e.fate)) + '　' : ''}第 ${G.births + 1} 轮`); shown = 0; G.arrive(); S.play('fly'); } if (e.e === 'won') finale(); }
+  S.hum(G.ray && G.ship.aim && !G.clear && !document.hidden ? G.ray.heat : -1); S.events(G.ev); V.take(G.ev); G.ev.length = 0; if (!show || show.t < 1.15) V.draw(dt); if (show) { const was = show.t; show.draw(V.x, V.w, V.h, V.d, dt); if (was < LIT_AT && show.t >= LIT_AT) S.play('nova'); if (was < LIT_AT + 1 && show.t >= LIT_AT + 1) { $('end').hidden = false; S.play('rebirth'); } }
   sum += G.gain; if ((pop -= dt) <= 0) { pop = .42; if (G.gain > 0) V.say('+' + num(G.gain)); G.gain = 0; } else if (G.gain) { sum -= G.gain; }
   shown += (G.px - shown) * (1 - Math.exp(-14 * dt)); if (Math.abs(G.px - shown) < 1) shown = G.px;
   if ((slow -= dt) <= 0 || dirty) { slow = .12; dirty = false; refresh(); set($('px'), num(shown)); set($('cr'), num(G.cr)); $('co').hidden = !(G.core || Object.keys(G.awake).length); set($('co').lastChild, num(G.core)); { const L = $('li'), g = G.lightNow(); L.hidden = !(G.births || G.light || g); set(L.children[1], num(G.light)); set(L.children[2], g ? `+${num(g)}` : ''); } /* 白光：手里的，后面小字是现在重生能拿的 */  theme(); V.chartDraw(); const p = G.part(); $('bar').style.transform = `scaleX(${p})`; set($('pct'), (Math.floor(p * 1000) / 10).toFixed(1) + '%');
