@@ -16,6 +16,7 @@ export function cellAt(x, y) {
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
 const BALL = 2.6; // 球少了、慢了，每撞一下就重得多
+const SLUG = 24; // 轨道炮一发顶多少下普通伤害
 export class Game {
   constructor(save, opt = {}) {
     this.max = opt.pixels || 1600; this.ev = []; this.R = rng(opt.seed || 7);
@@ -43,7 +44,7 @@ export class Game {
       drones: t('drone'), value: 1.4 ** this.lot('gold') * 1.25 ** t('value') * 1.4 ** q('val'), crit: t('crit') * .08, elem: t('elem'), speed: 135 * 1.2 ** t('speed'), auto: t('auto'), split: t('split'), cluster: t('cluster'), conduct: t('conduct'), balls: t('balls'), twin: t('twin'), heat: t('heat'), horizon: t('horizon'), splash: t('splash'), exec: t('exec') * .06, chain: t('chain') * .04, cool: 60 - t('cool') * 12, gem: 1 + t('gem') * .2, lucky: t('lucky') * .04, combo: t('combo') * .2, rich: 1 + t('rich') * .3,
       quick: .92 ** t('quick'), might: 1 + t('might') * .2, focus: 1 + t('focus') * .12, pierce: t('pierce'), salvo: t('salvo'), rapid: .88 ** t('rapid'), storm: .88 ** t('storm'), bouncy: t('bouncy'), shatter: t('shatter'), depth: t('depth'), mass: t('mass') * .5, cargo: t('cargo'), jackpot: 5 + t('jackpot') * 3, hold: t('hold') * 6, smelt: 1 + t('smelt') * .4, star: t('star') * .25, bounty: 1 + t('bounty') * .5, twice: t('twice') * .2, swift: 1 + t('swift') * .15 };
   }
-  might() { let n = 0; for (const id in this.w) n += WEAPONS[id].dmg(this.w[id]) * REACH[id]; return n * .55; } // 整机火力：所有武器一秒的威力加起来，飞着打不满，实测约五成半，僚机和攻击无人机按它的百分比算
+  might() { let n = 0; for (const id in this.w) n += WEAPONS[id].raw(this.w[id]) * REACH[id] * (id === 'rail' ? 2 : 1); return n * .55; } // 整机火力：所有武器一秒的威力加起来，飞着打不满，实测约五成半，僚机和攻击无人机按它的百分比算
   count() { return this.w.ball ? WEAPONS.ball.count(this.w.ball) + this.s.balls : 0; } // 场上几颗弹球
   crew() {
     while (this.wings.length < this.s.wings) this.wings.push({ x: this.ship.x, y: this.ship.y - 30, a: 1.5, cd: this.R() });
@@ -244,7 +245,7 @@ export class Game {
     if (W.missile && go('missile', D.missile.every())) { this.ev.push({ e: 'launch' }); const seen = new Set; for (let i = 0; i < D.missile.count(W.missile) + this.s.salvo; i++) { const t = this.find(s.x, s.y, 210, seen) || s.aim; for (const [dx, dy] of neigh(t.r)) seen.add((t.r + dy) * 1000 + t.c + dx); seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (i - 1.5) * .5; this.rockets.push({ x: s.x, y: s.y, a, v: 150, t, life: 2, dmg: D.missile.dmg(W.missile) }); } }
     if (W.arc && go('arc', D.arc.every() * this.s.storm)) { let o = { x: s.x, y: s.y }; const seen = new Set; for (let i = 0; i < D.arc.count(W.arc) + this.s.conduct * 3; i++) { const t = this.stray(o.x, o.y, i ? 100 : 175, seen); if (!t) break; seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x, y: o.y, x2: t.x, y2: t.y, wait: i * .018 }); this.hit(t.c, t.r, D.arc.dmg(W.arc), false, 'arc'); o = t; } }
     this.bounce(dt, fast);
-    if (W.rail && go('rail', D.rail.every(W.rail) * this.s.rapid)) { const a = this.thick(520, 2); this.lance(a, D.rail.dmg(W.rail), 'rail'); s.vx -= Math.cos(a) * 120; s.vy -= Math.sin(a) * 120; }
+    if (W.rail && go('rail', D.rail.every(W.rail) * this.s.rapid)) this.slug(W.rail);
     if (W.beam) { // 换目标就从头热起，三秒到三倍
       let b = this.ray; if (!b || !this.live(b.c, b.r) || Math.hypot(b.x - s.x, b.y - s.y) > 175) { const t = this.find(s.x, s.y, 165, new Set([s.aim.r * 1000 + s.aim.c])) || s.aim; b = this.ray = { ...t, heat: b ? b.heat * .85 : 0 }; }
       b.heat = Math.min(1, b.heat + dt / 3 * (1 + this.s.heat * .4)); const A = Math.atan2(b.y - s.y, b.x - s.x), d = Math.hypot(b.x - s.x, b.y - s.y); b.end = d + 50 + Math.min(90, W.beam * 3) + this.s.depth * CW;
@@ -285,18 +286,18 @@ export class Game {
   // 大招攒的是整机火力：sec 秒的火力存进 o.pot，碰到一块够打碎就当场打碎、扣掉它的血，再打下一块；不会摊成一人掉一点皮
   charge(o) { return this.might() * (1 + this.s.crit * 3) * this.s.might * AWAKE[o.id].sec(o.l); }
   crush(o, c, r, dmg) {
-    const who = o.id + '+', L = this.cur, i = r * COLS + c; if (!this.live(c, r)) return false;
+    const who = o.tag || o.id + '+', L = this.cur, i = r * COLS + c; if (!this.live(c, r)) return false;
     const need = L.hp[i] / (this.s.dmg * (1 + (this.streak || 0) * this.s.combo) * (L.soft[i] ? 2.5 : 1)) * 1.001; if (o.pot >= need) { o.pot -= need; return this.hit(c, r, need, true, who); }
     return dmg ? this.hit(c, r, dmg, false, who) : false;
   }
   act(o, dt) {
     const s = this.ship, D = WEAPONS, W = this.w, id = o.id, dmg = D[id].dmg(W[id] || 1) * this.s.might, size = AWAKE[id].size(o.l); o.t += dt; const due = n => o.n < Math.min(size, n);
     if (o.all === undefined) { o.all = this.charge(o); o.pot = this.spare[id] || 0; this.spare[id] = 0; } const fill = k => { o.pot += o.all * k; }, end = () => { this.spare[id] = Math.min(o.pot, o.all); return true; };
-    const bore = (len, wide, base) => { const seen = []; this.column(o.a, 0, len, wide, (c, r) => { seen.push([c, r]); }); let rest = null; for (const [c, r] of seen) if (!this.crush(o, c, r, base) && !rest) rest = [c, r]; if (rest && this.live(...rest)) { this.hit(rest[0], rest[1], o.pot, true, id + '+'); o.pot = 0; } }; // 从近往远钻，剩下的劲全打在挡住的那块上
+    const bore = (len, wide, base) => this.drill(o, len, wide, base, true);
     if (id === 'laser') { // 充能炮：蓄 0.8 秒，一炮钻穿；级别越高连着轰越多炮
       if (o.t < .8) { const t = s.aim; if (t) o.a = Math.atan2(t.y - s.y, t.x - s.x); return false; }
-      fill(1 / size); bore(460, 3.2, dmg * 1.6);
-      s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 3.2 * CW, len: 460 }); o.t = .35; return ++o.n >= size ? end() : false; }
+      fill(1 / size); const q = this.crater(o, 460, 1.6, dmg * 1.6);
+      s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 3.2 * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(o.a, q.len, q.rad * 1.5, q.rad); o.t = .35; return ++o.n >= size ? end() : false; }
     if (id === 'missile') { // 弹幕：一枚接一枚，各找各的
       while (due(o.t / .055)) { let t = this.find(s.x, s.y, 260, o.seen); if (!t) { o.seen.clear(); t = this.find(s.x, s.y, 260) || s.aim; } if (t) { o.seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (this.R() - .5) * 3; this.rockets.push({ x: s.x, y: s.y, a, v: 230, t, life: 2, dmg: dmg * .8, by: o, pack: o.all / size }); } if (o.n++ % 3 === 0) this.ev.push({ e: 'launch', big: 1 }); } return o.n >= size; }
     if (id === 'arc') { // 乱雷：一条电弧在矿里随机乱窜
@@ -305,16 +306,32 @@ export class Game {
       const T = 4.2, k = o.t / T; if (k >= 1) return end(); fill(dt / T); o.spin = (o.spin || 0) + dt * (4.6 - k * 2.9); o.rad = 34 + 250 * k ** .8; o.cd = (o.cd || 0) - dt; const tick = o.cd <= 0; if (tick) o.cd = .12;
       if (tick) for (let i = 0; i < size; i++) { const a = o.spin + i / size * TAU, q = cellAt(s.x + Math.cos(a) * o.rad, s.y + Math.sin(a) * o.rad); this.disc(q[0], q[1], 1, (c, r) => this.crush(o, c, r, dmg * .9)); } return false; }
     if (id === 'rail') { // 贯穿：蓄力一秒，挑方块最多的方向，一炮横穿整个画面
-      if (!o.n) { o.n = 1; o.a = this.thick(760, 3); } if (o.t < 1) return false;
-      fill(1); bore(760, size, dmg * 1.9);
-      s.vx -= Math.cos(o.a) * 260; s.vy -= Math.sin(o.a) * 260; this.ev.push({ e: 'mega', x: s.x, y: s.y, a: o.a, w: size * CW }); return end(); }
+      if (!o.n) { o.n = 1; o.a = this.way(760, size, o.pot + o.all); } if (o.t < 1) return false;
+      fill(1); const q = bore(760, size, dmg * 1.9);
+      s.vx -= Math.cos(o.a) * 260; s.vy -= Math.sin(o.a) * 260; this.ev.push({ e: 'mega', x: s.x, y: s.y, a: o.a, w: size * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(o.a, q.len, size * CW); return end(); }
     if (id === 'beam') { // 熔穿：三秒多的粗光束，慢慢扫过去，里面的方块一起烧
       if (!o.n) { o.n = 1; o.a0 = this.thick(420, size); } const T = 3.4; o.a = o.a0 + Math.sin(o.t / T * TAU) * .32; o.wide = size * Math.min(1, o.t * 4, (T - o.t) * 4); fill(dt / T); o.cd = (o.cd || 0) - dt;
-      if (o.cd <= 0) { o.cd = .1; const seen = []; this.column(o.a, 0, 420, Math.max(.5, o.wide), (c, r) => { seen.push([c, r]); }); for (const [c, r] of seen) this.crush(o, c, r, dmg * 3.8); } return o.t >= T ? end() : false; }
+      if (o.cd <= 0) { o.cd = .1; const q = this.drill(o, 420, Math.max(.5, o.wide), dmg * 3.8); o.len = q.len; o.stop = q.stop; } return o.t >= T ? end() : false; }
     if (id === 'hole') { this.cast({ t: 3.4, life: 3.4, cd: 0, dmg: dmg * 1.5, big: size, rad: 2, by: o }, size); return true; }
     return true;
   }
-  lance(a, dmg, who) { const s = this.ship, done = new Set; for (let d = 10; d < 520; d += 11) for (const o of [-13, 13, 35, -35, 57, -57].slice(0, 2 + this.s.twin * 2)) { const q = cellAt(s.x + Math.cos(a) * d - Math.sin(a) * o, s.y + Math.sin(a) * d + Math.cos(a) * o), k = q[1] * 1000 + q[0]; if (!done.has(k) && this.live(q[0], q[1])) { done.add(k); this.hit(q[0], q[1], dmg, false, who); } } this.ev.push({ e: 'rail', x: s.x, y: s.y, a }); }
+  // 光炮是一发实心弹：从近往远一块块打碎，碰到碎不动的就停在它表面，后面的一块都碰不到。dump：剩下的劲全砸在挡住的那块上
+  slug(l) { const s = this.ship; const o = { id: 'rail', tag: 'rail', pot: WEAPONS.rail.dmg(l) * SLUG * (1 + this.s.crit * 3) * (1 + this.s.twin * .6) }, wide = 1.2 * (1 + this.s.twin), a = o.a = this.way(520, wide, o.pot), q = this.drill(o, 520, wide, 0, true); this.ev.push({ e: 'rail', x: s.x, y: s.y, a, w: wide * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(a, q.len, wide * CW * 1.3); s.vx -= Math.cos(a) * 120; s.vy -= Math.sin(a) * 120; }
+  lineup(a, len, wide) { const s = this.ship, X = Math.cos(a), Y = Math.sin(a), q = []; this.column(a, 0, len, wide, (c, r) => { q.push([c, r, (cx(c, r) - s.x) * X + (cy(r) - s.y) * Y]); }); return q.sort((m, n) => m[2] - n[2]); }
+  drill(o, len, wide, base, dump) {
+    let at = 1e9, rest = null; for (const [c, r, d] of this.lineup(o.a, len, wide)) { if (d > at + CW * .8) break; if (!this.crush(o, c, r, base) && !rest && this.live(c, r)) { rest = [c, r]; at = d; if (dump) { this.hit(c, r, o.pot, true, o.tag || o.id + '+'); o.pot = 0; } } }
+    return { len: rest ? Math.max(18, at - CW * .45) : len, stop: rest ? 1 : 0 };
+  }
+  crater(o, len, wide, base) { // 充能炮：撞上第一块石头就停，以撞点为圆心炸出一个坑，劲有多大坑就有多大
+    const f = this.lineup(o.a, len, wide)[0]; if (!f) return { len, stop: 0 }; o.a = Math.atan2(cy(f[1]) - this.ship.y, cx(f[0], f[1]) - this.ship.x); const x = cx(f[0], f[1]), y = cy(f[1]), q = []; this.disc(f[0], f[1], 6, (c, r, d) => { q.push([c, r, d]); }); q.sort((m, n) => m[2] - n[2]); let far = 1.3, rest = null;
+    for (const [c, r, d] of q) { if (d > far + 1.6) break; if (this.crush(o, c, r, d < 2.2 ? base : 0)) far = Math.max(far, d); else if (!rest && this.live(c, r)) rest = [c, r]; }
+    if (rest && this.live(...rest)) { this.hit(rest[0], rest[1], o.pot, true, o.id + '+'); o.pot = 0; } return { len: Math.max(18, f[2] - CW * .45), stop: 1, rad: (far + .6) * CW };
+  }
+  slam(a, len, w, rad) { this.ev.push({ e: 'slam', x: this.ship.x + Math.cos(a) * len, y: this.ship.y + Math.sin(a) * len, a, w, rad }); }
+  way(len, wide, pot) { // 往哪个方向打，能打碎的最多；一块都碎不了，就打最接近碎的那块
+    const L = this.cur, m = this.s.dmg * (1 + (this.streak || 0) * this.s.combo); let best = -1, A = 0;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU + .01; let p = pot, n = 0, end = null; for (const [c, r] of this.lineup(a, len, wide)) { end = [c, r]; const k = r * COLS + c, need = L.hp[k] / (m * (L.soft[k] ? 2.5 : 1)); if (p < need) { n += p / need; break; } p -= need; n++; } if (n > best) { best = n; A = end ? Math.atan2(cy(end[1]) - this.ship.y, cx(...end) - this.ship.x) : a; } } return A; // 炮线正对着最后那块，撞上去才是正中
+  }
   fliers(dt) {
     this.streak = Math.max(0, (this.streak || 0) - dt * .3);
     for (let i = this.holes.length - 1; i >= 0; i--) {
