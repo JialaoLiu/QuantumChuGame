@@ -20,6 +20,13 @@
   }
   function timing(dur, delay) { return '--cl-dur:' + dur + 's;--cl-delay:' + delay + 's' }
   function anim(name, dur, delay) { return 'class="cl-anim ' + name + '" style="' + timing(dur, delay) + '"' }
+  // Figures drawn from the side stay upright. They turn round where the route turns back:
+  // half way along a loop, or at the far end of a there-and-back path.
+  function travel(path, dur, begin, art, opt) {
+    var o = opt || {}, t = 'dur="' + dur + 's" begin="' + begin + 's" repeatCount="indefinite"', a = o.left ? '-1 1' : '1 1', b = o.left ? '1 1' : '-1 1'
+    return '<animateMotion ' + t + ' rotate="0" path="' + path + '"' + (o.loop ? '' : ' calcMode="linear" keyPoints="0;1;0" keyTimes="0;.5;1"') + '/>' +
+      '<g class="cl-facing" transform="scale(' + a + ')"><animateTransform attributeName="transform" type="scale" ' + t + ' calcMode="discrete" values="' + a + ';' + b + '" keyTimes="0;.5"/>' + art + '</g>'
+  }
   function motion(path, dur, begin, extra) {
     return '<animateMotion dur="' + dur + 's" begin="' + begin + 's" repeatCount="indefinite" rotate="auto" path="' + path + '"' + (extra || '') + '/>'
   }
@@ -87,18 +94,7 @@
     '#traffic .cl-under-shadow{animation:cl-shadow-swim 28s linear infinite;opacity:.86}',
     '@keyframes cl-shadow-swim{0%{transform:translate(-210px,0px) rotate(270deg);opacity:.58}12.5%{transform:translate(-148.5px,-88.4px) rotate(315deg);opacity:.9}25%{transform:translate(0px,-125px) rotate(360deg);opacity:1}37.5%{transform:translate(148.5px,-88.4px) rotate(405deg);opacity:.86}50%{transform:translate(210px,0px) rotate(450deg);opacity:1}62.5%{transform:translate(148.5px,88.4px) rotate(495deg);opacity:.82}75%{transform:translate(0px,125px) rotate(540deg);opacity:.98}87.5%{transform:translate(-148.5px,88.4px) rotate(585deg);opacity:.84}100%{transform:translate(-210px,0px) rotate(630deg);opacity:.58}}',
     '#traffic .cl-bubble-rise{animation:cl-bubble-rise var(--cl-dur,2.3s) ease-out var(--cl-delay,0s) infinite}',
-    '@keyframes cl-bubble-rise{0%{transform:translate(0px,0px) scale(.55);opacity:0}16%{opacity:.92}72%{opacity:.72}100%{transform:translate(var(--bdx,2px),var(--bdy,-30px)) scale(1.1);opacity:0}}',
-    // Day-of sandstorm: a one-shot wall with its own travelling dust and a yellow veil.
-    '#traffic .cl-storm-veil{fill:#ffc24e;animation:cl-storm-veil 2.75s linear both}',
-    '@keyframes cl-storm-veil{0%{opacity:0}14%{opacity:.31}42%{opacity:.43}68%{opacity:.46}84%{opacity:.28}100%{opacity:0}}',
-    '#traffic .cl-storm-wall{transform-origin:0px 0px;animation:cl-storm-wall 2.75s linear both}',
-    '@keyframes cl-storm-wall{0%{transform:translate(-820px,-45px) scale(.72);opacity:0}10%{opacity:.92}24%{transform:translate(-560px,-28px) scale(.85);opacity:.96}58%{transform:translate(-120px,-8px) scale(1);opacity:.98}72%{transform:translate(0px,0px) scale(1.05);opacity:.98}82%{transform:translate(42px,4px) scale(1.14);opacity:.62}100%{transform:translate(165px,12px) scale(1.6);opacity:0}}',
-    '#traffic .cl-storm-grain{fill:#ffe2a4;animation:cl-storm-grain var(--cl-dur,1.8s) linear var(--cl-delay,0s) 1 both}',
-    '@keyframes cl-storm-grain{0%{transform:translate(-120px,0px);opacity:0}18%{opacity:.88}100%{transform:translate(var(--dx,520px),var(--dy,-26px));opacity:0}}',
-    '#traffic .cl-storm-gust{fill:none;stroke:#fff1c2;stroke-linecap:round;animation:cl-storm-gust var(--cl-dur,1.5s) linear var(--cl-delay,0s) 1 both}',
-    '@keyframes cl-storm-gust{0%{transform:translate(-160px,0px);opacity:0}24%{opacity:.78}100%{transform:translate(var(--dx,520px),var(--dy,-8px));opacity:0}}',
-    '#traffic .cl-storm-debris{transform-box:fill-box;transform-origin:center;animation:cl-storm-debris var(--cl-dur,1.4s) cubic-bezier(.2,.66,.34,1) var(--cl-delay,0s) 1 both}',
-    '@keyframes cl-storm-debris{0%{transform:translate(0px,0px) rotate(0deg);opacity:0}12%{opacity:1}72%{opacity:.9}100%{transform:translate(var(--dx,190px),var(--dy,-70px)) rotate(var(--rot,220deg));opacity:0}}'
+    '@keyframes cl-bubble-rise{0%{transform:translate(0px,0px) scale(.55);opacity:0}16%{opacity:.92}72%{opacity:.72}100%{transform:translate(var(--bdx,2px),var(--bdy,-30px)) scale(1.1);opacity:0}}'
   ].join('\n')
 
   function injectStyle() {
@@ -365,19 +361,19 @@
     var items = []
     // Three camels form one slow caravan looping the left dune garden.
     var camelColors = ['#ffcf75', '#ef8f68', '#f6ddac']
-    for (var c = 0; c < 3; c++) items.push({ kind: 'camel', low: c !== 1, html: '<g class="cl-camel-caravan" data-life="camel-' + (c + 1) + '">' + motion(D_CAMEL_PATH, 52, -(18 + c * 1.7)) + dubaiCamel() + '</g>' })
+    for (var c = 0; c < 3; c++) items.push({ kind: 'camel', low: c !== 1, html: '<g class="cl-camel-caravan" data-life="camel-' + (c + 1) + '">' + travel(D_CAMEL_PATH, 76, -(18 + c * 2.6), '<g class="cl-walk" style="' + timing(0, -c * .37) + '">' + dubaiCamel() + '</g>', { loop: true }) + '</g>' })
     for (var p = 0; p < D_PALMS.length; p++) items.push({ kind: 'palm', low: p < 2, html: dubaiPalm(D_PALMS[p], p) })
     for (var i = 0; i < 4; i++) items.push({ kind: 'car', low: i % 2 === 0, html: dubaiCar(i) })
     // Basin traffic: two dhows and two launches, all staying inside the blue bowl.
     var sailPaths = ['M305 901 C350 878 412 874 487 880', 'M482 891 C420 886 356 887 314 904']
-    for (var a = 0; a < 2; a++) items.push({ kind: 'sailboat', low: a === 0, html: '<g class="cl-sailboat-move" data-life="dhow-' + (a + 1) + '">' + motion(sailPaths[a], a ? 43 : 38, a ? -17 : -5) + sailboat(a) + '</g>' })
+    for (var a = 0; a < 2; a++) items.push({ kind: 'sailboat', low: a === 0, html: '<g class="cl-sailboat-move" data-life="dhow-' + (a + 1) + '">' + travel(sailPaths[a], a ? 86 : 76, a ? -17 : -5, sailboat(a), { left: a === 1 }) + '</g>' })
     var speedPaths = ['M299 925 C351 931 413 926 480 916', 'M497 922 C440 921 388 927 324 923']
-    for (var b = 0; b < 2; b++) items.push({ kind: 'speedboat', low: b === 0, html: '<g class="cl-speedboat-move" data-life="speedboat-' + (b + 1) + '">' + motion(speedPaths[b], b ? 28 : 23, b ? -15 : -4) + speedboat(b) + '</g>' })
+    for (var b = 0; b < 2; b++) items.push({ kind: 'speedboat', low: b === 0, html: '<g class="cl-speedboat-move" data-life="speedboat-' + (b + 1) + '">' + travel(speedPaths[b], b ? 56 : 46, b ? -15 : -4, speedboat(b), { left: b === 1 }) + '</g>' })
     items.push({ kind: 'fountain', low: true, html: dubaiFountain() })
     items.push({ kind: 'helicopter', low: false, html: dubaiHeli() })
     items.push({ kind: 'crane', low: false, html: dubaiCraneArm() })
     var peoples = [['#ef6f6c', '#f7cfa0', '#372c3e'], ['#45bfb5', '#f0c096', '#633f37'], ['#ffd068', '#edb98b', '#423248']]
-    for (var q = 0; q < 3; q++) items.push({ kind: 'pedestrian', low: q === 0, html: '<g class="cl-walker" data-life="walker-' + (q + 1) + '"><animateMotion dur="' + [27, 32, 24][q] + 's" begin="' + [-2, -11, -19][q] + 's" repeatCount="indefinite" rotate="0" path="' + D_PROM + '"/><g class="cl-anim cl-walk" style="' + timing(0, -q * .29) + '">' + dubaiWalker(peoples[q][0], peoples[q][1], peoples[q][2]) + '</g></g>' })
+    for (var q = 0; q < 3; q++) items.push({ kind: 'pedestrian', low: q === 0, html: '<g class="cl-walker" data-life="walker-' + (q + 1) + '">' + travel(D_PROM, [54, 64, 48][q], [-2, -41, -19][q], '<g class="cl-anim cl-walk" style="' + timing(0, -q * .29) + '">' + dubaiWalker(peoples[q][0], peoples[q][1], peoples[q][2]) + '</g>') + '</g>' })
     return items
   }
   // =====================================================================
@@ -505,7 +501,7 @@
   }
   function veniceGondola(styleIndex) {
     var seats = ['#ef7167', '#f2a250', '#dc6a75', '#f3c85f'], seat = seats[styleIndex % 4]
-    var s = '<g class="cl-gondola-move" data-life="gondola-' + (styleIndex + 1) + '">' + motion(V_RING, 44, -(2 + styleIndex * 10.2)) + '<g transform="scale(.68)">'
+    var s = '<g transform="scale(.68)">'
     s += '<ellipse cx="0" cy="5.6" rx="34" ry="5.6" fill="#063f59" opacity=".42"/>'
     s += '<path d="M-33 -4 Q-24 8 0 7 Q22 7 34 -9 Q23 -2 4 -2 Q-15 -2 -33 -4Z" fill="#19294e" stroke="#0c1933" stroke-width="1.7" stroke-linejoin="round"/>'
     s += '<path d="M-27 -1 Q0 7 29 -5" fill="none" stroke="#ffd36b" stroke-width="1.9" stroke-linecap="round"/><path d="M-22 5 Q0 10 19 5" fill="none" stroke="#0d1b36" stroke-width="1.4" stroke-linecap="round"/>'
@@ -520,12 +516,11 @@
     s += '<path d="M-11 -20 Q-8 -17 -7 -14" fill="none" stroke="#fff3da" stroke-width="3" stroke-linecap="round"/><circle cx="-7" cy="-14" r="1.9" fill="#edbd91"/>'
     // The oar rotates around the gondolier's hand at (-7,-14); CSS transform only.
     s += '<g transform="translate(-7 -14)"><g ' + anim('cl-oar', 2.8 + styleIndex * .17, -.5 - styleIndex * .31) + '><path d="M0 0 L14 20" fill="none" stroke="#e0ba80" stroke-width="1.9" stroke-linecap="round"/><path d="M12 18 Q20 22 17 30 Q9 25 9 20Z" fill="#c58d58" stroke="#684b48" stroke-width="1"/></g></g>'
-    s += '</g></g>'
-    return s
+    return '<g class="cl-gondola-move" data-life="gondola-' + (styleIndex + 1) + '">' + travel(V_RING, 44, -(2 + styleIndex * 10.2), s + '</g>', { loop: true }) + '</g>'
   }
   function veniceBus(variant) {
     var roof = variant ? '#3f9b9e' : '#d8934f', accent = variant ? '#6fd4c8' : '#ffd47d'
-    var s = '<g class="cl-vaporetto-move" data-life="vaporetto-' + (variant + 1) + '">' + motion(V_OUTER, variant ? 58 : 52, variant ? -31 : -6) + '<g transform="scale(.6)">'
+    var s = '<g transform="scale(.6)">'
     s += '<path d="M-48 5 Q-67 9 -88 3 M-45 9 Q-65 15 -96 9 M-42 13 Q-58 20 -80 16" fill="none" stroke="#d2f3ef" stroke-width="2.5" stroke-linecap="round" opacity=".72"/>'
     s += '<ellipse cx="0" cy="8" rx="49" ry="6.5" fill="#063f59" opacity=".4"/>'
     s += '<path d="M-49 -4 Q-47 8 23 8 Q46 8 55 -4 L50 4 Q35 12 8 12 H-33 Q-45 11 -49 -4Z" fill="#1a395d" stroke="#10233f" stroke-width="1.7" stroke-linejoin="round"/>'
@@ -536,8 +531,7 @@
     s += '<path d="M-31 -5 H30" stroke="' + accent + '" stroke-width="1.8"/><rect x="-39" y="-15" width="4" height="10" rx="1.5" fill="' + accent + '"/>'
     s += '<circle cx="34" cy="-1" r="3.2" fill="none" stroke="#ff8368" stroke-width="2"/><circle cx="-26" cy="2" r="2.3" fill="none" stroke="#ffe7ad" stroke-width="1.5"/><circle cx="-14" cy="2" r="2.3" fill="none" stroke="#ffe7ad" stroke-width="1.5"/>'
     s += '<path d="M-52 -9 V-28 H-56 M-45 -25 V-11" stroke="#d1a05c" stroke-width="1.8" stroke-linecap="round"/><circle cx="50" cy="-4" r="2.1" fill="#fff1a6"/>'
-    s += '</g></g>'
-    return s
+    return '<g class="cl-vaporetto-move" data-life="vaporetto-' + (variant + 1) + '">' + travel(V_OUTER, variant ? 58 : 52, variant ? -31 : -6, s + '</g>', { loop: true }) + '</g>'
   }
   function venicePigeon(kind, dur, delay, x, y) {
     var cls = kind === 0 ? 'cl-pigeon' : kind === 1 ? 'cl-pigeon cl-pigeon-b' : 'cl-pigeon cl-pigeon-c'
@@ -650,10 +644,10 @@
   }
 
   // =====================================================================
-  // Optional weather storytelling. Nodes exist only while a countdown or storm is active.
+  // Optional weather storytelling. Nodes exist only while a countdown is active; the event itself is in weather-show.js.
   // All of it is CSS transform/opacity inside #traffic; no JavaScript runs per frame.
   // =====================================================================
-  var W_LIMITS = { restCamels: 3, grains2: 8, gusts2: 4, grains1: 16, gusts1: 6, ripples: 4, bubbles: 8, stormGrains: 24, stormGusts: 8 }
+  var W_LIMITS = { restCamels: 3, grains2: 8, gusts2: 4, grains1: 16, gusts1: 6, ripples: 4, bubbles: 8 }
   function rng(seed) { var s = seed >>> 0; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 } }
   function dubaiRestingCamel(x, y, flip, tone) {
     var c = tone ? '#a55d42' : '#99533c', dark = tone ? '#713d36' : '#66312d', saddle = tone ? '#e5b45e' : '#f0b24f'
@@ -722,38 +716,6 @@
     }
     return s + '</g>'
   }
-  function sandstormShow(h, low) {
-    var p = P[h.zoom] || { x: 0, y: 576 }, tx = n(p.x), ty = n(p.y)
-    var s = '<g class="cl-weather cl-storm-show" pointer-events="none" aria-hidden="true" transform="translate(' + tx + ' ' + ty + ')">'
-    s += '<rect class="cl-storm-veil" x="-1500" y="-900" width="3200" height="2200"/>'
-    s += '<g class="cl-storm-wall">'
-    s += '<path d="M-196 54 C-220 4 -185 -35 -154 -39 C-176 -94 -120 -130 -77 -111 C-77 -160 -17 -183 17 -147 C42 -199 111 -177 117 -125 C165 -142 197 -91 174 -44 C213 -40 217 15 184 54Z" fill="#bb7548" opacity=".92"/>'
-    s += '<path d="M-168 54 C-186 8 -146 -22 -116 -27 C-128 -80 -75 -109 -38 -84 C-21 -140 41 -133 54 -92 C88 -140 151 -113 143 -61 C184 -66 191 -17 166 24 L157 54Z" fill="#dd9a55"/>'
-    s += '<ellipse cx="-111" cy="-10" rx="55" ry="57" fill="#e9af66"/><ellipse cx="-48" cy="-55" rx="54" ry="58" fill="#f1bd74"/><ellipse cx="25" cy="-46" rx="62" ry="69" fill="#edb56d"/><ellipse cx="92" cy="-18" rx="54" ry="57" fill="#e2a15e"/><ellipse cx="10" cy="11" rx="100" ry="48" fill="#f4c987"/><ellipse cx="-110" cy="22" rx="62" ry="33" fill="#d99758"/><ellipse cx="115" cy="19" rx="46" ry="36" fill="#d79557"/>'
-    s += '<path d="M-190 41 Q-110 7 -36 30 Q35 -4 110 26 Q154 13 187 39 L202 64 Q100 42 4 61 Q-94 43 -195 65Z" fill="#f8d493" opacity=".92"/>'
-    s += '<path d="M-140 -72 Q-118 -101 -84 -95 M-25 -115 Q4 -141 36 -117 M76 -98 Q108 -117 130 -83 M-147 19 Q-128 3 -103 14 M54 0 Q77 -20 105 -3" fill="none" stroke="#ffe0a2" stroke-width="3.1" stroke-linecap="round" opacity=".63"/>'
-    s += '<path d="M-151 31 L-183 48 -146 44 M-85 43 L-112 60 -76 52 M29 46 L15 66 45 55 M125 30 L145 53 150 31" fill="#f4cd87" opacity=".76"/>'
-    s += '</g>'
-    var ng = low ? 12 : W_LIMITS.stormGrains, nu = low ? 4 : W_LIMITS.stormGusts, i, r = rng(50123)
-    for (i = 0; i < ng; i++) {
-      var gx = -1000 + r() * 1310, gy = -170 + r() * 330, rr = 1 + r() * 2.9
-      var style = '--dx:' + n(430 + r() * 470) + 'px;--dy:' + n(-55 + r() * 90) + 'px;--cl-dur:' + n(1.25 + r() * 1.15) + 's;--cl-delay:-' + n(r() * .72) + 's'
-      s += '<circle class="cl-storm-grain" cx="' + n(gx) + '" cy="' + n(gy) + '" r="' + n(rr) + '" fill="' + (i % 3 === 0 ? '#fff1c4' : i % 3 === 1 ? '#f8d287' : '#ffe6ae') + '" style="' + style + '"/>'
-    }
-    var gustPaths = ['M0 0 Q32 -10 62 -2 Q97 5 130 -3 Q151 -6 170 -1', 'M0 1 Q40 -8 80 -1 Q116 4 150 -3 Q168 -4 184 0', 'M0 -1 Q28 -9 52 -2 Q77 2 100 -1 Q128 0 148 3']
-    for (i = 0; i < nu; i++) {
-      var wx = -940 + r() * 850, wy = -120 + r() * 250
-      var wstyle = '--dx:' + n(520 + r() * 420) + 'px;--dy:' + n(-28 + r() * 44) + 'px;--cl-dur:' + n(1.15 + r() * .9) + 's;--cl-delay:-' + n(.06 + r() * .52) + 's'
-      s += '<g transform="translate(' + n(wx) + ' ' + n(wy) + ')"><path class="cl-storm-gust" d="' + gustPaths[i % gustPaths.length] + '" stroke-width="' + n(1.4 + r() * 1.5) + '" style="' + wstyle + '"/></g>'
-    }
-    var nd = low ? 7 : 14, shards = ['#d47d5d', '#f6d69a', '#8f514d', '#ffd36e', '#b85f54', '#e9b67b']
-    for (i = 0; i < nd; i++) {
-      var sx = -30 + r() * 60, sy = -90 + r() * 74
-      var dstyle = '--dx:' + n(150 + r() * 300) + 'px;--dy:' + n(-115 + r() * 125) + 'px;--rot:' + n(170 + r() * 470) + 'deg;--cl-dur:' + n(1.05 + r() * .62) + 's;--cl-delay:' + n(.8 + r() * .16) + 's'
-      s += '<rect class="cl-storm-debris" x="' + n(sx) + '" y="' + n(sy) + '" width="' + n(4 + r() * 5) + '" height="' + n(3 + r() * 4) + '" rx="1" fill="' + shards[i % shards.length] + '" style="' + dstyle + '"/>'
-    }
-    return s + '</g>'
-  }
   function updateWeather(snap, h) {
     var traffic = document.getElementById('traffic'), live = traffic && traffic.querySelector('.cl-live')
     if (!live || (state.key !== 'dubai' && state.key !== 'venice')) return null
@@ -772,18 +734,8 @@
     if (storm) live.dataset.storm = '1'; else delete live.dataset.storm
     var markup = ''
     if (watch) markup = state.key === 'dubai' ? dubaiWatch(watch, state.low) : veniceWatch(watch, state.low, target || { x: -560, y: 176 })
-    else if (storm === 'sand') markup = sandstormShow(h, state.low)
     if (markup) {
       live.insertAdjacentHTML('afterbegin', markup)
-      if (storm === 'sand' && h && typeof h.start === 'number' && typeof h.end === 'number') {
-        var elapsed = Math.max(0, Math.min(h.end - h.start, Date.now() + (typeof offset === 'number' ? offset : 0) - h.start))
-        try {
-          var overlay = live.querySelector('.cl-storm-show')
-          if (overlay) overlay.getAnimations({ subtree: true }).forEach(function (a) {
-            if (a.animationName && a.animationName.indexOf('cl-storm') === 0) a.currentTime = elapsed
-          })
-        } catch (e) {}
-      }
       setPaused(document.hidden)
     }
     return info()

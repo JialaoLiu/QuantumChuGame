@@ -219,15 +219,17 @@
       s += isoBridge(b[0], b[1], cn.bridge.slope, cn.bridge.k, cn.id)
     })
     // gondolas / small boats with lead lamps
+    // A left-facing boat is mirrored, so hull and lamp stay the right way up.
+    const heel = (b) => (Math.cos(b.angle * Math.PI / 180) < 0 ? { left: true, tilt: b.angle - 180 } : { left: false, tilt: b.angle })
     BOATS.forEach((b, i) => {
       const p = G2(b.c, b.r)
       if (!b.anim) {
-        s += G('translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ') rotate(' + b.angle + ') scale(' + b.k + ')', gondolaInner({ hull: '#18244a', trim: GLOW, seat: RED_D, lamp: true, lampColor: GLOW }), { class: 'v-boat-venice', 'data-canal': b.canal })
+        s += G('translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ') rotate(' + heel(b).tilt.toFixed(2) + ') scale(' + (heel(b).left ? -b.k : b.k) + ' ' + b.k + ')', gondolaInner({ hull: '#18244a', trim: GLOW, seat: RED_D, lamp: true, lampColor: GLOW }), { class: 'v-boat-venice', 'data-canal': b.canal })
       } else {
         const q = G2(b.endC, b.endR)
         const path = 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1)
         const inner = gondolaInner({ hull: '#18244a', trim: GLOW, seat: RED_D, lamp: true, lampColor: GLOW })
-        s += '<g class="v-boat-venice v-boat-move" data-canal="' + b.canal + '"><g>' + animate('opacity', '.82;1;.82', 6.4) + '<animateMotion dur="30s" begin="-4s" repeatCount="indefinite" rotate="0" path="' + path + '"/>' + G('rotate(' + b.angle + ') scale(' + b.k + ')', inner) + '</g></g>'
+        s += '<g class="v-boat-venice v-boat-move" data-canal="' + b.canal + '"><g>' + animate('opacity', '.82;1;.82', 6.4) + '<animateMotion dur="60s" begin="-4s" repeatCount="indefinite" rotate="0" calcMode="linear" keyPoints="0;1;0" keyTimes="0;.5;1" path="' + path + '"/>' + G('rotate(' + heel(b).tilt.toFixed(2) + ') scale(' + b.k + ')', '<g transform="scale(' + (heel(b).left ? '-1 1' : '1 1') + ')"><animateTransform attributeName="transform" type="scale" dur="60s" begin="-4s" repeatCount="indefinite" calcMode="discrete" values="' + (heel(b).left ? '-1 1;1 1' : '1 1;-1 1') + '" keyTimes="0;.5"/>' + inner + '</g>') + '</g></g>'
       }
     })
     // tiny bow-lamp glints on the canal surface (static, no halo/ellipse): only for moored boats

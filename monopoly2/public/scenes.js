@@ -332,7 +332,7 @@ function changingLot(h,g,prev){
   fxText(tag,L[h.zoom].name,18,'#fff6e1',13)
   const caption=fxText(tag,'',35,'#ffdf79',12)
   const label=row=>row[0]<0?'待售 '+money(current[3]):(row[1]?row[1]+'级':'地皮')+' · '+(row[5]==='商业中心'?'底租':'租金')+money(row[2])
-  const split=h.scene==='monster'?.42:h.scene==='coup'?.65:.51
+  const split=h.scene==='monster'?.42:h.scene==='coup'?.65:h.weather==='水怪'?.77:cityShows[h.weather]?.72:.51
   return u=>{
     const next=label(u<split?old:current)
     if(caption.textContent!==next)caption.textContent=next
@@ -413,6 +413,7 @@ function propertyScene(h, g, prev) {
   const base = fxGroup(g)
   if (t.owner >= 0) building(base, t)
   else if(t.rubble)groundLot(base,t,null,flag)
+  if(cityShows[h.weather])return cityShows[h.weather](h,g,prop,base)
   const motion=h.scene==='monster'?collapseMotion(g,prop,base,original):h.scene!=='coup'&&floorMotion(g,prop,base,h.scene==='build',!t.level)
   if(h.weather)return weatherEffect(g,h,motion,prop)
   if(h.scene==='build'||h.scene==='demolish')return motion
@@ -506,10 +507,11 @@ function playScene(h, prev) {
     Object.assign(aim, { x: origin.x + x, y: origin.y + y - 34 + (h.scene === 'rent' ? (innerHeight - top - bottom) / (2 * k) : 0), w: innerWidth / k, h: innerHeight / k })
     for (const key in cam) cam[key] = mixAt(start[key], aim[key], a)
     if(property){
-      const zoom=Math.min(k,room/196,innerWidth/235)
-      const enter=smooth(span(u,short?.125:0,.24))
+      const show=cityShows[h.weather]
+      const zoom=show?Math.min(k*z,room/196,innerWidth/235)/z:Math.min(k,room/196,innerWidth/235)
+      const enter=smooth(span(u,short?.125:0,show?.13:.24))
       const leave=smooth(span(u,short?.74:.82,short?.875:1))
-      const weight=h.weather==='沙尘暴'?enter:enter*(1-leave)
+      const weight=show?enter:enter*(1-leave)
       const focus={x:origin.x+x,y:origin.y-39+(innerHeight-top-bottom)/(2*zoom),w:innerWidth/zoom,h:innerHeight/zoom}
       if(h.weather==='红色激光')laserView(focus,origin,u,top,bottom)
       for(const key in cam)cam[key]=aim[key]=mixAt(start[key],focus[key],weight)
