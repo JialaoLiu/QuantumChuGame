@@ -406,3 +406,51 @@ function sfx(event, delay = 0, volume = 1, variant) {
     source.start(Math.max(due, ctx.currentTime), at + late, length - late)
   })
 }
+// Wind, water and the monster's voice are shaped from noise, on the scene's own clock.
+let noiseBuffer
+function weatherSound(h){
+  if(tablePaused || !ctx || ctx.state!=='running' || !effectsOn || document.hidden)return
+  const total=(h.end-h.start)/1000,passed=(Date.now()+offset-h.start)/1000
+  if(passed>.6)return
+  const zero=ctx.currentTime-passed,at=u=>Math.max(ctx.currentTime,zero+u*total)
+  if(!noiseBuffer){
+    noiseBuffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+    const data=noiseBuffer.getChannelData(0)
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+  }
+  const layer=(source,type,q,tones,volumes)=>{
+    const filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+    filter.type=type
+    filter.Q.value=q
+    tones.forEach(([u,v],i)=>i?filter.frequency.exponentialRampToValueAtTime(v,at(u)):filter.frequency.setValueAtTime(v,at(u)))
+    gain.gain.setValueAtTime(0,ctx.currentTime)
+    volumes.forEach(([u,v])=>gain.gain.linearRampToValueAtTime(v,at(u)))
+    source.connect(filter).connect(gain).connect(tableGain)
+    source.onended=()=>voices.delete(source)
+    voices.add(source)
+    source.start(at(volumes[0][0]))
+    source.stop(at(volumes.at(-1)[0])+.05)
+  }
+  const noise=()=>{const s=ctx.createBufferSource();s.buffer=noiseBuffer;s.loop=true;return s}
+  if(h.weather==='沙尘暴'){
+    layer(noise(),'bandpass',.8,[[0,260],[.45,900],[.62,1500],[1,300]],[[0,0],[.3,.22],[.55,.5],[.76,.42],[1,0]])
+    layer(noise(),'bandpass',9,[[0,380],[.22,620],[.36,450],[.55,1050],[.68,720],[.8,980],[1,350]],[[0,0],[.25,.3],[.55,.75],[.78,.5],[1,0]])
+    layer(noise(),'lowpass',1,[[0,90],[.5,170],[1,80]],[[0,0],[.4,.7],[.7,.7],[.95,0]])
+    layer(noise(),'lowpass',.7,[[.205,420],[.4,70]],[[.2,0],[.215,.8],[.3,.25],[.42,0]])
+  }else if(h.weather==='水怪'){
+    layer(noise(),'lowpass',2,[[0,70],[.23,190],[.35,90]],[[0,0],[.19,.75],[.26,.9],[.35,0]])
+    for(const [u,v] of [[.232,.55],[.893,.45]])
+      layer(noise(),'bandpass',.5,[[u,2400],[Math.min(1,u+.13),600]],[[u,0],[u+.013,v],[u+.05,v*.45],[Math.min(1,u+.14),0]])
+    // Voice: a cracked bellow, then a satisfied burp.
+    for(const [a,b,tones,v] of [[.345,.46,[62,132,50],.55],[.868,.893,[96,58,44],.5]]){
+      const mid=a+(b-a)*.35,throat=ctx.createOscillator()
+      throat.type='sawtooth'
+      tones.forEach((hz,k)=>k?throat.frequency.linearRampToValueAtTime(hz,at([a,mid,b][k])):throat.frequency.setValueAtTime(hz,at(a)))
+      layer(throat,'lowpass',5,[[a,240],[mid,900],[b,180]],[[a,0],[a+.015,v],[mid+.01,v*.8],[b,0]])
+      layer(noise(),'bandpass',2,[[a,300],[mid,820],[b,220]],[[a,0],[a+.015,v*.6],[mid+.01,v*.45],[b,0]])
+    }
+  }else return
+  const cue=(u,key,volume)=>{const wait=u*total-passed;if(wait>=0)sfx(key,wait,volume)}
+  if(h.weather==='沙尘暴'){cue(.5,'monster',.8);cue(.61,'wood',.7)}
+  else{cue(.596,'wood',.9);cue(.645,'monster',1);cue(.77,'wood',.8);cue(.825,'slide',.4)}
+}

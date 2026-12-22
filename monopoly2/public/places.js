@@ -266,41 +266,6 @@ function weatherEffect(g,h,motion,prop){
    burst(span(u,.405,.75),0,-25,100)
   }
  }
- if(h.weather==='水怪'){
-  const splash=fxGroup(art,'<ellipse rx="60" ry="14" fill="#2298be" stroke="#92f3ee" stroke-width="4"/>')
-  const beast=fxGroup(art,'<g stroke="#193752" stroke-width="3" stroke-linejoin="round"><path d="M-30 -52L-54 -78 -42 -42 -61 -45 -38 -14Z" fill="#f6ac45"/><path d="M-37 1Q-30 -30 -38 -51Q-49 -93 -1 -89Q44 -91 40 -48Q37 -28 13 -28L26 1Z" fill="#32b5a7"/><path d="M-27 -81l-8 -22 20 16M8 -88l19 -16 -4 22" fill="#ffe082"/><path d="M-17 0Q-35 -34 -11 -47Q-1 -55 29 -48Q44 -44 34 -34Q3 -23 14 0" fill="#f8dc93"/><path d="M-7 -41Q13 -36 30 -44" fill="none"/><path d="M1 -39l5 10 5 -10M18 -40l6 8 3 -11" fill="white"/><circle cx="-9" cy="-62" r="11" fill="white"/><circle cx="24" cy="-62" r="9" fill="white"/><path d="M-24 -77L1 -69M17 -70l16 -9" stroke-width="5"/><circle cx="-5" cy="-60" r="5"/><circle cx="27" cy="-60" r="4"/><path d="M-22 -29Q-57 -49 -48 -14L-20 -8" fill="#56d1b5"/></g>')
-  const paw=fxGroup(art,'<path d="M-3 9Q27 12 61 9Q85 11 78 -2L71 -4Q84 -18 63 -17Q36 -20 0 -9" stroke="#153c56" stroke-width="4" fill="#49cfaf"/><path d="M60 -5l17 9M58 4l9 9" stroke="#ecffff" stroke-width="4"/>')
-  return u=>{
-   motion(u)
-   const rise=smooth(span(u,.06,.29))*(1-smooth(span(u,.67,.91)))
-   fxMove(splash,-67,-3,rise)
-   fxMove(beast,-67,26-33*rise,.88*rise,4+Math.sin(u*20)*5)
-   fxMove(paw,-57,-42,rise,-68+83*smooth(span(u,.32,.438))-56*smooth(span(u,.49,.65)))
-   burst(span(u,.42,.74),0,-25,80)
-  }
- }
- if(h.weather==='沙尘暴'){
-  // The one-shot wall, sand, yellow veil and flying shards live in #traffic (CityLife.weather).
-  // Here only the scene camera tracks the wall and the old building facade is carried off.
-  const roof=prop.cloneNode(true)
-  roof.querySelectorAll('[data-flag]').forEach(n=>n.remove())
-  roof.style.pointerEvents='none'
-  art.append(roof)
-  fxMove(roof,0,0,1,0,0)
-  const keys=[[0,-820,-45],[.24,-560,-28],[.58,-120,-8],[.72,0,0]]
-  const camAt=u=>{
-   let i=0;while(i<keys.length-2&&u>keys[i+1][0])i++
-   const a=keys[i],b=keys[i+1],t=clamp((u-a[0])/(b[0]-a[0]),0,1)
-   return {x:Math.min(0,mixAt(a[1],b[1],t)),y:Math.min(0,mixAt(a[2],b[2],t))}
-  }
-  return u=>{
-   motion(u)
-   const v=span(u,.56,.86),lift=smooth(span(v,0,.74)),a=span(v,0,.1)*(1-span(v,.72,1))
-   fxMove(roof,18*v+128*v*v,-15*lift-72*lift+19*v,1-.28*v,-8+235*v,a)
-   const c=camAt(u)
-   return [c.x,c.y,1]
-  }
- }
  const curls=Array.from({length:10},(_,j)=>S('path',{d:'M-61 2Q-10 22 62 0Q-4 10 -42 -10',fill:j%2?'#e59640':'#ffdb8e',stroke:'#ffd687','stroke-width':2},art))
  const roof=prop.cloneNode(true)
  roof.querySelectorAll('[data-flag]').forEach(n=>n.remove())

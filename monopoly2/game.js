@@ -866,7 +866,7 @@ export class Game {
     Object.assign(t,{level:0,owner:-1,costs:[],rubble:true,building:null})
     this.trackLandmarks()
     const title=(weather||'怪兽')+' · '+this.players[owner].name+' 失去了'+t.name+'（第'+(zoom+1)+'格）'
-    await this.show('result',title,weather?2750:3000,{
+    await this.show('result',title,weather==='水怪'?5400:weather?4600:3000,{
       scene:weather?'demolish':'monster',weather,zoom,owner,floors,lost,title,note:'地契作废 · 空地待售',
     })
   }

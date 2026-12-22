@@ -833,6 +833,7 @@ function playPhase(h, prev) {
     coup: 'build',
   }[h.scene]
   if(h.scene==='build')sfx('build',.36,.74)
+  if(cityShows[h.weather])weatherSound(h)
   if(h.scene==='visit'){sfx('tap',.25,.7);sfx('wood',.38,.55)}
   if (cue) sfx(cue, h.scene === 'monster' ? 0.55 : 0)
   if (h.kind === 'dice') {
