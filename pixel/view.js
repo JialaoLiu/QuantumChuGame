@@ -228,9 +228,9 @@ export class View {
       if (o.k === 'rail' && rails++ < 6) this.rings(g, o.x, o.y, o.a, o.len, o.w, k, 9 * o.len / 520); if (o.k === 'slam') this.slam(g, o, k);
     }
   }
-  mill(g, dt) { // 精炼台：平时白色、几乎不动；一开炼就顺时针转，越转越快、越来越红；炼完慢下来，凉回白色
+  mill(g, dt) { // 精炼台：平时白色、几乎不动；一开炼就顺时针转，越转越快、越来越红；炼完倒着转（逆时针），边转边慢下来，凉回白色
     const G = this.g, b = G.base, on = G.vat[0] > 0, w = this.red = (this.red || 0) + ((G.warm || 0) - (this.red || 0)) * Math.min(1, dt * 5);
-    this.pace = (this.pace || 0) + ((on ? 1.1 + w * 2.6 : .06) - (this.pace || 0)) * Math.min(1, dt * 1.3); const a = this.gear = (this.gear || 0) + dt * this.pace;
+    this.pace = (this.pace || 0) + ((on ? 1.1 + w * 2.6 : -.05 - w * 3) - (this.pace || 0)) * Math.min(1, dt * 1.3); const a = this.gear = (this.gear || 0) + dt * this.pace;
     const H = 42 - w * 40, hot = (l, k) => `hsla(${H},${Math.min(92, w * 260)}%,${l}%,${k})`, R = 46 + w * 62; // 白 → 暖黄 → 橙 → 红
     const six = (m, t) => { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(b.x + Math.cos(t + i * TAU / 6) * m, b.y + Math.sin(t + i * TAU / 6) * m); g.closePath(); };
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = .2 * (1 - w); g.drawImage(this.glow(200, 20), b.x - 56, b.y - 56, 112, 112); g.globalAlpha = Math.min(1, w * 1.1) * (.86 + Math.sin(this.t * 5) * .08); g.drawImage(this.glow(Math.max(0, Math.round(H / 6) * 6), 95), b.x - R, b.y - R, R * 2, R * 2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.lineJoin = 'round'; g.lineCap = 'round';

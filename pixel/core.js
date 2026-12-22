@@ -171,7 +171,7 @@ export class Game {
     if (!M) {
       if (this.focus < 0) { let b = 1e9; for (const [p, [e]] of near) { const v = L.list[p].rank; if (v < b) { b = v; this.focus = p; } } } // 按排好的顺序，露了头的里面挑最靠前的
       const g = near.get(this.focus); goal = D?.one >= 0 ? dig : g ? g[1] : dig; if (goal < 0) for (const [, [e, i]] of near) if (e < best) { best = e; goal = i; }
-      if (!this.drones.length) { let b = 19; for (let i = 0; i < this.p.n; i++) if (this.p.k[i] && this.p.age[i] > 1) { const q = cellAt(this.p.x[i], this.p.y[i]), k = q[1] * COLS + q[0]; if (F[k] !== -2 && W[k] < b) { b = W[k]; goal = k; this.fetch = 1; } } } // 还没有收集无人机：附近掉了晶体，飞机自己拐过去捡
+      if (!this.drones.length) this.tidy(F, W, k => { goal = k; this.fetch = 1; }); // 还没有收集无人机：飞机自己去捡
       if (this.focus >= 0) this.hue = L.list[this.focus].hue;
     }
     this.path = []; for (let k = goal; k >= 0; k = F[k]) this.path.push([cx(k % COLS, Math.floor(k / COLS)), cy(Math.floor(k / COLS))]); this.path.reverse();
@@ -184,7 +184,7 @@ export class Game {
     }
     const px = s.x, py = s.y;
     while (this.freeing <= 0 && this.path.length > 1 && Math.hypot(this.path[0][0] - s.x, this.path[0][1] - s.y) < 24) this.path.shift();
-    let ax = 0, ay = 0, hover = false; const speed = this.s.speed * (this.boost > 0 ? 1.45 : 1) * (this.haul ? 2 : 1), n = this.path.length;
+    let ax = 0, ay = 0, hover = false; const speed = this.s.speed * (this.boost > 0 ? 1.45 : 1) * (this.haul ? 2 : this.fetch ? 1.5 : 1), n = this.path.length;
     if (n) { const [tx, ty] = this.path[0], dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1, stay = n < 3 && !this.manual && !this.haul ? Math.min(1, d / 40) * .45 : Math.min(1, d / 16); ax = dx / d * speed * stay; ay = dy / d * speed * stay; }
     if (n && n < 9 && !this.manual && !this.haul && !this.fetch && this.freeing <= 0) { // 远程武器：离要打的地方约四格就停下，旁边的墙太近就往空处让
       const [gx, gy] = this.path[n - 1], far = Math.max(0, Math.min(1, (Math.hypot(gx - s.x, gy - s.y) - AWAY) / 45)); let ux = 0, uy = 0; const [c, r] = cellAt(s.x, s.y); for (let j = r - 5; j <= r + 5; j++) for (let i = c - 5; i <= c + 5; i++) if (!this.open(i, j)) { const X = s.x - cx(i, j), Y = s.y - cy(j), d = Math.hypot(X, Y) || 1; if (d < AWAY) { const w = (1 - d / AWAY) ** 2 / d; ux += X * w; uy += Y * w; } }
@@ -294,10 +294,10 @@ export class Game {
     const s = this.ship, D = WEAPONS, W = this.w, id = o.id, dmg = D[id].dmg(W[id] || 1) * this.s.might, size = AWAKE[id].size(o.l); o.t += dt; const due = n => o.n < Math.min(size, n);
     if (o.all === undefined) { o.all = this.charge(o); o.pot = this.spare[id] || 0; this.spare[id] = 0; } const fill = k => { o.pot += o.all * k; }, end = () => { this.spare[id] = Math.min(o.pot, o.all); return true; };
     const bore = (len, wide, base) => this.drill(o, len, wide, base, true);
-    if (id === 'laser') { // 充能炮：蓄 0.8 秒，一炮钻穿；级别越高连着轰越多炮
+    if (id === 'laser') { // 充能炮：蓄 0.8 秒，先钻进去再炸开；级别越高威力越大
       if (o.t < .8) { const t = s.aim; if (t) o.a = Math.atan2(t.y - s.y, t.x - s.x); return false; }
-      fill(1 / size); const q = this.crater(o, 460, 1.6, dmg * 1.6);
-      s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 3.2 * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(o.a, q.len, q.rad * 1.5, q.rad); o.t = .35; return ++o.n >= size ? end() : false; }
+      fill(1 / size); const q = this.crater(o, 640, 1.2, dmg * 1.6);
+      s.vx -= Math.cos(o.a) * 170; s.vy -= Math.sin(o.a) * 170; this.ev.push({ e: 'pulse', x: s.x, y: s.y, a: o.a, w: 1.9 * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(o.a, q.len, q.rad * 1.5, q.rad); o.t = .35; return ++o.n >= size ? end() : false; }
     if (id === 'missile') { // 弹幕：一枚接一枚，各找各的
       while (due(o.t / .055)) { let t = this.find(s.x, s.y, 260, o.seen); if (!t) { o.seen.clear(); t = this.find(s.x, s.y, 260) || s.aim; } if (t) { o.seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (this.R() - .5) * 3; this.rockets.push({ x: s.x, y: s.y, a, v: 230, t, life: 2, dmg: dmg * .8, by: o, pack: o.all / size }); } if (o.n++ % 3 === 0) this.ev.push({ e: 'launch', big: 1 }); } return o.n >= size; }
     if (id === 'arc') { // 乱雷：一条电弧在矿里随机乱窜
@@ -306,8 +306,8 @@ export class Game {
       const T = 4.2, k = o.t / T; if (k >= 1) return end(); fill(dt / T); o.spin = (o.spin || 0) + dt * (4.6 - k * 2.9); o.rad = 34 + 250 * k ** .8; o.cd = (o.cd || 0) - dt; const tick = o.cd <= 0; if (tick) o.cd = .12;
       if (tick) for (let i = 0; i < size; i++) { const a = o.spin + i / size * TAU, q = cellAt(s.x + Math.cos(a) * o.rad, s.y + Math.sin(a) * o.rad); this.disc(q[0], q[1], 1, (c, r) => this.crush(o, c, r, dmg * .9)); } return false; }
     if (id === 'rail') { // 贯穿：蓄力一秒，挑方块最多的方向，一炮横穿整个画面
-      if (!o.n) { o.n = 1; o.a = this.way(760, size, o.pot + o.all); } if (o.t < 1) return false;
-      fill(1); const q = bore(760, size, dmg * 1.9);
+      if (!o.n) { o.n = 1; o.a = this.way(900, size, o.pot + o.all); } if (o.t < 1) return false;
+      fill(1); const q = bore(900, size, dmg * 1.9);
       s.vx -= Math.cos(o.a) * 260; s.vy -= Math.sin(o.a) * 260; this.ev.push({ e: 'mega', x: s.x, y: s.y, a: o.a, w: size * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(o.a, q.len, size * CW); return end(); }
     if (id === 'beam') { // 熔穿：三秒多的粗光束，慢慢扫过去，里面的方块一起烧
       if (!o.n) { o.n = 1; o.a0 = this.thick(420, size); } const T = 3.4; o.a = o.a0 + Math.sin(o.t / T * TAU) * .32; o.wide = size * Math.min(1, o.t * 4, (T - o.t) * 4); fill(dt / T); o.cd = (o.cd || 0) - dt;
@@ -316,21 +316,22 @@ export class Game {
     return true;
   }
   // 光炮是一发实心弹：从近往远一块块打碎，碰到碎不动的就停在它表面，后面的一块都碰不到。dump：剩下的劲全砸在挡住的那块上
-  slug(l) { const s = this.ship; const o = { id: 'rail', tag: 'rail', pot: WEAPONS.rail.dmg(l) * SLUG * (1 + this.s.crit * 3) * (1 + this.s.twin * .6) }, wide = 1.2 * (1 + this.s.twin), a = o.a = this.way(520, wide, o.pot), q = this.drill(o, 520, wide, 0, true); this.ev.push({ e: 'rail', x: s.x, y: s.y, a, w: wide * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(a, q.len, wide * CW * 1.3); s.vx -= Math.cos(a) * 120; s.vy -= Math.sin(a) * 120; }
+  slug(l) { const s = this.ship; const o = { id: 'rail', tag: 'rail', pot: WEAPONS.rail.dmg(l) * SLUG * (1 + this.s.crit * 3) * (1 + this.s.twin * .6) }, wide = 1.2 * (1 + this.s.twin), a = o.a = this.way(680, wide, o.pot), q = this.drill(o, 680, wide, 0, true); this.ev.push({ e: 'rail', x: s.x, y: s.y, a, w: wide * CW, len: q.len, stop: q.stop }); if (q.stop) this.slam(a, q.len, wide * CW * 1.3); s.vx -= Math.cos(a) * 120; s.vy -= Math.sin(a) * 120; }
   lineup(a, len, wide) { const s = this.ship, X = Math.cos(a), Y = Math.sin(a), q = []; this.column(a, 0, len, wide, (c, r) => { q.push([c, r, (cx(c, r) - s.x) * X + (cy(r) - s.y) * Y]); }); return q.sort((m, n) => m[2] - n[2]); }
   drill(o, len, wide, base, dump) {
     let at = 1e9, rest = null; for (const [c, r, d] of this.lineup(o.a, len, wide)) { if (d > at + CW * .8) break; if (!this.crush(o, c, r, base) && !rest && this.live(c, r)) { rest = [c, r]; at = d; if (dump) { this.hit(c, r, o.pot, true, o.tag || o.id + '+'); o.pot = 0; } } }
-    return { len: rest ? Math.max(18, at - CW * .45) : len, stop: rest ? 1 : 0 };
+    return { len: rest ? Math.max(18, at - CW * .45) : len, stop: rest ? 1 : 0, rest };
   }
-  crater(o, len, wide, base) { // 充能炮：撞上第一块石头就停，以撞点为圆心炸出一个坑，劲有多大坑就有多大
-    const f = this.lineup(o.a, len, wide)[0]; if (!f) return { len, stop: 0 }; o.a = Math.atan2(cy(f[1]) - this.ship.y, cx(f[0], f[1]) - this.ship.x); const x = cx(f[0], f[1]), y = cy(f[1]), q = []; this.disc(f[0], f[1], 6, (c, r, d) => { q.push([c, r, d]); }); q.sort((m, n) => m[2] - n[2]); let far = 1.3, rest = null;
+  crater(o, len, wide, base) { // 充能炮：先用一半的劲往里钻，钻不动的地方炸出一个坑，劲有多大坑就有多大
+    const near = this.lineup(o.a, len, wide)[0]; if (!near) return { len, stop: 0 }; o.a = Math.atan2(cy(near[1]) - this.ship.y, cx(near[0], near[1]) - this.ship.x);
+    const keep = o.pot * .5; o.pot -= keep; const t = this.drill(o, len, wide, base, false); o.pot += keep; if (!t.stop) return t; const f = t.rest, q = []; this.disc(f[0], f[1], 6, (c, r, d) => { q.push([c, r, d]); }); q.sort((m, n) => m[2] - n[2]); let far = 1.3, rest = null;
     for (const [c, r, d] of q) { if (d > far + 1.6) break; if (this.crush(o, c, r, d < 2.2 ? base : 0)) far = Math.max(far, d); else if (!rest && this.live(c, r)) rest = [c, r]; }
-    if (rest && this.live(...rest)) { this.hit(rest[0], rest[1], o.pot, true, o.id + '+'); o.pot = 0; } return { len: Math.max(18, f[2] - CW * .45), stop: 1, rad: (far + .6) * CW };
+    if (rest && this.live(...rest)) { this.hit(rest[0], rest[1], o.pot, true, o.id + '+'); o.pot = 0; } return { len: t.len, stop: 1, rad: (far + .6) * CW };
   }
   slam(a, len, w, rad) { this.ev.push({ e: 'slam', x: this.ship.x + Math.cos(a) * len, y: this.ship.y + Math.sin(a) * len, a, w, rad }); }
   way(len, wide, pot) { // 往哪个方向打，能打碎的最多；一块都碎不了，就打最接近碎的那块
     const L = this.cur, m = this.s.dmg * (1 + (this.streak || 0) * this.s.combo); let best = -1, A = 0;
-    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU + .01; let p = pot, n = 0, end = null; for (const [c, r] of this.lineup(a, len, wide)) { end = [c, r]; const k = r * COLS + c, need = L.hp[k] / (m * (L.soft[k] ? 2.5 : 1)); if (p < need) { n += p / need; break; } p -= need; n++; } if (n > best) { best = n; A = end ? Math.atan2(cy(end[1]) - this.ship.y, cx(...end) - this.ship.x) : a; } } return A; // 炮线正对着最后那块，撞上去才是正中
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU + .01; let p = pot, n = 0, end = null, deep = 0; for (const [c, r, d] of this.lineup(a, len, wide)) { end = [c, r]; deep = d; const k = r * COLS + c, need = L.hp[k] / (m * (L.soft[k] ? 2.5 : 1)); if (p < need) { n += p / need; break; } p -= need; n++; } n += deep * .003; if (n > best) { best = n; A = end ? Math.atan2(cy(end[1]) - this.ship.y, cx(...end) - this.ship.x) : a; } } return A; // 炮线正对着最后那块，撞上去才是正中
   }
   fliers(dt) {
     this.streak = Math.max(0, (this.streak || 0) - dt * .3);
@@ -377,6 +378,11 @@ export class Game {
   room() { return this.size() - this.ore[0]; }
   send() { if (!this.ore[0] || this.clear || this.done) return false; this.haul = 40; this.manual = null; this.think = 0; return true; } // 飞回去卸货，最多飞 40 秒
   tip(q) { this.vat[0] += q[0]; this.vat[1] += q[1]; this.ev.push({ e: 'tip', x: this.base.x, y: this.base.y, n: q[0] }); }
+  // 掉在远处的像素和晶体攒多了，飞机就挑又多又近的一堆飞过去，捡得差不多了再回去挖
+  tidy(F, W, go) {
+    const p = this.p, s = this.ship, m2 = this.s.mag ** 2, heap = new Map; let n = 0; for (let i = 0; i < p.n; i++) { if (p.age[i] < 1 || p.pull[i] || (p.x[i] - s.x) ** 2 + (p.y[i] - s.y) ** 2 < m2) continue; const [c, r] = cellAt(p.x[i], p.y[i]), k = r * COLS + c; if (F[k] === -2 || W[k] > 45) continue; const v = p.k[i] ? 12 : 1, id = (r >> 2) * COLS + (c >> 2), q = heap.get(id); n += v; if (q) { q[0] += v; if (W[k] < W[q[1]]) q[1] = k; } else heap.set(id, [v, k]); }
+    this.busy = n > (this.busy ? 10 : 50); if (!this.busy) return; let best = 0, k = -1; for (const [v, q] of heap.values()) { const e = Math.min(v, 60) / (W[q] + 5); if (e > best) { best = e; k = q; } } if (k >= 0) go(k);
+  }
   tow(dt) { // 飞机用一根松松的绳子拖着台子：近了不动，绳子绷直了才慢慢跟上来，顺着挖空的路走
     const b = this.base, s = this.ship, F = this.from; if (!F) return; const at = (x, y) => { const q = cellAt(x, y); return q[1] * COLS + q[0]; }, mid = k => [cx(k % COLS, Math.floor(k / COLS)), cy(Math.floor(k / COLS))], k0 = at(b.x, b.y);
     let tx = s.x, ty = s.y, v = 0; if (F[k0] !== -2) { const far = this.steps[k0] - ROPE; if (far > 0 && !this.haul) { let k = k0; for (let i = 0; i < 2 && F[k] >= 0; i++) k = F[k]; [tx, ty] = mid(k); v = Math.min(this.s.speed * 1.5, far * CW * .55); } this.lost = 0; } else if ((this.lost = (this.lost || 0) + dt) > 1.2) v = 60; // 刚挖开的格子还没算进路线，等一下；真丢了才直接飘过去
@@ -391,17 +397,17 @@ export class Game {
   works(dt) {
     const b = this.base, s = this.ship; this.tow(dt);
     if (this.haul && (this.haul = Math.max(0, this.haul - dt)) === 0) this.think = 0;
-    if (!this.haul && !this.manual && this.room() <= 0 && this.drones.length < 2 && (this.fed = (this.fed || 0) - dt) <= 0 && this.send()) this.fed = 3; // 舱满了自己飞回去；有两架无人机后由它们来接
+    if (!this.haul && !this.manual && this.room() <= 0 && !this.drones.length && (this.fed = (this.fed || 0) - dt) <= 0 && this.send()) this.fed = 3; // 舱满了自己飞回去；有了收集无人机就全交给它们
     if (this.ore[0] && Math.hypot(b.x - s.x, b.y - s.y) < 70) { this.tip(this.ore); this.ore = [0, 0]; this.haul = 0; this.think = 0; } // 路过也会顺手卸货
     const v = this.vat; this.batch = v[0] > 0 ? Math.max(this.batch || 0, v[0]) : 0; if (!(v[0] > 0)) this.warm = Math.max(0, (this.warm || 0) - dt / 6); // batch 这一炉总共多少；warm 炉温：炼到哪红到哪，炼完六秒慢慢凉回白色
     if (v[0] > 0) { const n = Math.min(v[0], Math.max(MILL.speed(this.mill), v[0] * .05) * this.s.smelt * dt), g = v[1] * n / v[0]; this.warm = Math.min(1, (this.warm || 0) + n / this.batch); v[0] -= n; v[1] -= g; if (v[0] < 1e-6) v[0] = v[1] = 0; this.cook = (this.cook || 0) + g * MILL.rate(this.mill) * this.s.gem; const w = Math.floor(this.cook); if (w) { this.cook -= w; this.cr += w; this.milled = (this.milled || 0) + w; } }
   }
-  // 收集无人机的运货活：机舱有货就来接，一次只派一半的无人机
+  // 收集无人机的运货活：机舱有货就来接，一次只派一半的无人机；只有一架时攒到七成再一趟运完，省得顾不上捡像素
   carry(o) {
     const s = this.ship, b = this.base; if (o.load) { o.tx = b.x; o.ty = b.y; if (Math.hypot(o.x - b.x, o.y - b.y) < 26) { this.tip(o.load); o.load = null; o.job = 0; o.think = 0; } return true; }
-    if (!o.job && this.drones.length > 1 && this.ore[0] >= 6 && !this.haul && this.drones.filter(d => d.job).length < Math.ceil(this.drones.length / 2)) o.job = 1;
+    if (!o.job && this.ore[0] >= (this.drones.length > 1 ? 6 : this.size() * .7) && !this.haul && this.drones.filter(d => d.job).length < Math.ceil(this.drones.length / 2)) o.job = 1;
     if (o.job && !this.ore[0]) o.job = 0; if (!o.job) return false; o.tx = s.x; o.ty = s.y;
-    if (Math.hypot(o.x - s.x, o.y - s.y) < 34) { const n = Math.min(this.ore[0], 12 + this.s.cargo * 8), v = this.ore[1] * n / this.ore[0]; o.load = [n, v]; this.ore[0] -= n; this.ore[1] -= v; if (!this.ore[0]) this.ore[1] = 0; } return true;
+    if (Math.hypot(o.x - s.x, o.y - s.y) < 34) { const n = Math.min(this.ore[0], (this.drones.length > 1 ? 12 : 30) + this.s.cargo * 8), v = this.ore[1] * n / this.ore[0]; o.load = [n, v]; this.ore[0] -= n; this.ore[1] -= v; if (!this.ore[0]) this.ore[1] = 0; } return true;
   }
   techPrice(id) { const c = TECH[id].cost, l = this.tech[id] || 0; return typeof c === 'function' ? Math.round(c(l)) : c[l]; }
   ready(id) { const { need, gun } = TECH[id]; return !!this.tech[id] || (!need || !!this.tech[need]) && (!gun || !!this.w[gun]); }

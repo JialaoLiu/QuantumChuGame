@@ -11,7 +11,7 @@ while (!g.done && t < 17000) {
   if ((wait -= D) <= 0) { wait = 1.2;
     let b = null, bv = 0; for (const id in WEAPONS) { const l = g.w[id] || 0, v = (dps(id, l + 1) - dps(id, l)) / g.price(id) * (l ? 1 : 3); if ((g.w[id] || g.offer() === id) && (l || g.price(id) < g.px * 1.01) && v > bv) { bv = v; b = id; } } if (b && g.buy(b)) { buys++; bg = Math.max(bg, gap); gap = 0; }
     const c = Object.keys(TECH).filter(k => g.ready(k) && (g.tech[k] || 0) < TECH[k].max).sort((a, b) => g.techPrice(a) * (1 + (T[a] ?? 5) * .08) - g.techPrice(b) * (1 + (T[b] ?? 5) * .08))[0]; if (c && g.learn(c)) buys++;
-    if (Dt.MILL.price(g.mill) < g.px * .15) g.tune(); if (g.s.drones < 2 && g.room() <= 0 && !g.haul) { g.send(); trips++; }
+    if (Dt.MILL.price(g.mill) < g.px * .15) g.tune(); if (!g.s.drones && g.room() <= 0 && !g.haul) { g.send(); trips++; }
     for (const k of Object.keys(WEAPONS)) if (g.canAwake(k) && (g.awake[k] || 0) < 3 && g.wake(k)) buys++;
     for (const k of ['auto', 'dmg', 'val', 'start', 'keep', 'recall']) g.buyPerm(k); g.overload();
     // 不给 goals 就像真人那样：这一段磨了三分钟以上、换到的白光又够多，就重生
