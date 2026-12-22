@@ -62,7 +62,7 @@ export const TECH = {
   depth: { name: '熔深', at: [3, 6], tier: 4, need: 'heat', gun: 'beam', max: 3, cost: [18, 40, 80], icon: 'beam', tip: '聚能光束更粗，烧得更深', val: l => `深 +${l} 格` },
   mass: { name: '引力', at: [3, 7], tier: 4, need: 'horizon', gun: 'hole', max: 3, cost: [20, 44, 88], icon: 'mag', tip: '黑洞更大', val: l => `半径 +${(l * .5).toFixed(1)} 格` },
   shatter: { name: '碎弹', at: [3, 8], tier: 4, need: 'pierce', gun: 'ball', max: 3, cost: [14, 32, 68], icon: 'splash', tip: '弹球撞上去会震到旁边的方块', val: l => `震到 ${l} 块` },
-  drone: { name: '收集无人机', at: [4, 1], tier: 1, need: 'core', max: 4, cost: [2, 18, 30, 50], icon: 'drone', tip: '自己去捡远处的像素。有 2 架后还会把原矿运到精炼台', val: l => `${l} 架` },
+  drone: { name: '收集无人机', at: [4, 1], tier: 1, need: 'core', max: 4, cost: [2, 18, 30, 50], icon: 'drone', tip: '捡像素、运原矿都交给它，飞机专心挖', val: l => `${l} 架` },
   mag: { name: '磁场', at: [4, 2], tier: 2, need: 'drone', max: 4, cost: [3, 6, 13, 27], icon: 'mag', tip: '飞机和无人机都吸得更远 +35%', val: l => `范围 ×${(1.35 ** l).toFixed(2)}` },
   value: { name: '提纯', at: [4, 3], tier: 2, need: 'mag', max: 5, cost: [4, 6, 13, 27, 54], icon: 'value', tip: '像素价值 +25%', val: l => `价值 ×${(1.25 ** l).toFixed(2)}` },
   speed: { name: '推进器', at: [4, 5], tier: 3, need: 'cargo', max: 4, cost: [5, 8, 16, 34], icon: 'speed', tip: '飞得更快 +20%', val: l => `速度 ×${(1.2 ** l).toFixed(2)}` },
@@ -88,7 +88,7 @@ for (const k in TECH) if (Array.isArray(TECH[k].cost)) TECH[k].cost = TECH[k].co
 export const AWAKE_AT = 12; // 武器到多少级能觉醒
 // sec：一次放出整机多少秒的火力，全用来当场打碎方块
 export const AWAKE = {
-  laser:   { name: '充能炮', cost: [1, 2, 4], every: l => 17 - l, sec: l => 7 + l * 4, size: l => l, tip: '蓄力，一炮钻穿', val: l => `连轰 ${l} 炮` },
+  laser:   { name: '充能炮', cost: [1, 2, 4], every: l => 17 - l, sec: l => 6 + l * 5, size: () => 1, tip: '蓄力一炮，钻进去再炸开', val: l => `威力 ${6 + l * 5}` },
   missile: { name: '弹幕', cost: [1, 2, 4], every: l => 25 - l, sec: l => 5 + l * 3, size: l => 12 + l * 4, tip: '一串导弹', val: l => `${12 + l * 4} 枚` },
   arc:     { name: '乱雷', cost: [2, 4, 8], every: l => 23 - l, sec: l => 5 + l * 3, size: l => 20 + l * 10, tip: '电弧乱窜，劈到就碎', val: l => `跳 ${20 + l * 10} 下` },
   ball:    { name: '星环', cost: [2, 4, 8], every: l => 27 - l, sec: l => 6 + l * 3, size: l => 4 + l * 2, tip: '星体绕圈往外碾', val: l => `${4 + l * 2} 颗` },
