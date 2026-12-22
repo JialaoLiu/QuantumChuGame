@@ -4,13 +4,24 @@
 
 ## 部署
 
-把这个文件夹里的文件放到站点根路径 `/`，替换原来的导航页。
+用这个文件夹替换站点根路径 `/` 的旧导航页。
 
-- `index.html` 对应 `/`，其余文件对应 `/portal.css`、`/portal.js`、`/projects.js`、`/img/…`、`/fonts/…`。
-- 各项目的路径（`/monopoly2/`、`/spy/` 等）保持不变。
-- 响应类型要对：`.webp` 用 `image/webp`，`.svg` 用 `image/svg+xml`，`.woff2` 用 `font/woff2`。
-- 页面会对每个项目发一次 `HEAD` 请求，返回 2xx 算在线，其他情况会把图标变暗并写“现在连不上”。
-- `index.html`、`.js`、`.css` 请返回 `Cache-Control: no-cache`，这样更新后大家刷新就能看到。
+1. 先备份现在的旧导航页，方便随时换回去。
+2. 在仓库目录 `git pull`。
+3. 把 `portal/` 里的全部文件放到根路径：`index.html` 对应 `/`，其余对应 `/portal.css`、`/portal.js`、`/projects.js`、`/previews.js`、`/img/…`、`/fonts/…`。
+4. 各项目的路径和服务都不要改，也不用重启：`/stock/` `/cinema/` `/monopoly2/` `/foundry/` `/mindustry/` `/spy/` `/club/` `/files/`。
+5. 响应类型：`.webp` 用 `image/webp`，`.svg` 用 `image/svg+xml`，`.woff2` 用 `font/woff2`。
+6. `index.html`、`.js`、`.css` 返回 `Cache-Control: no-cache`，这样更新后大家刷新就能看到。
+7. 上面 8 个路径要能响应 `HEAD` 请求并返回 2xx，否则页面会把图标变暗并写“现在连不上”。
+
+换好后检查：
+
+- 打开 `/`，标题是“Portal 项目导航”，8 个图标和背景都能显示，控制台没有 404。
+- 8 个项目都能点进去，再返回导航页也正常。
+- 手机上左右拨动图标，选中项和背景会跟着切换。
+
+不要在服务器上直接改这里的代码，有问题就反馈，改好后会更新到仓库。
+以后更新：`git pull`，再重新同步这个文件夹。
 
 ## 加一个项目
 
