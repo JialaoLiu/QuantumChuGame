@@ -9,7 +9,7 @@ export class Game {
     this.m = Math.max(0, Math.min(MACHINES.length - 1, Math.floor(n('m')))); this.ups = Object.fromEntries(KEYS.map(k => [k, Math.max(0, Math.min(UPS[k].max, Math.floor(s.ups?.[k] || 0)))])); this.tech = Object.fromEntries(TK.map(k => [k, Math.max(0, Math.min(TREE[k].max, Math.floor(s.tech?.[k] ?? (k === 'buy' ? s.tech?.lever : k === 'midas' ? s.tech?.slow : 0) ?? 0) || 0))])); this.cd = Object.fromEntries(ACT.map(k => [k, Math.max(0, +s.cd?.[k] || 0)])); this.fx = {}; this.titled = !!s.titled; this.kept = !!s.kept;
     this.sum = 0; this.tick = 0; this.next = 1.2; this.ring = 0; this.dry = 0; this.spins = 0; const { rush, ren } = this; this.setup(); this.rush = rush; this.ren = ren; if (s.fever?.all) this.fever = { ...s.fever }; this.base = Array.isArray(s.base) ? s.base.map(Number) : [0, 0];
   }
-  setup() { this.b = board(this.m); this.pin(); this.balls.length = 0; this.reel = { on: false, t: 0, r: [3, 5, 7], hold: [] }; this.inside = []; this.fever = null; this.rush = 0; this.ren = 0; this.chu = 0; this.flap = 0; this.fx = {}; }
+  setup() { this.shows = []; this.now = null; this.b = board(this.m); this.pin(); this.balls.length = 0; this.reel = { on: false, t: 0, r: [3, 5, 7], hold: [] }; this.inside = []; this.fever = null; this.rush = 0; this.ren = 0; this.chu = 0; this.flap = 0; this.fx = {}; }
   /* 把学会的钉子插到盘上 */
   pin() { const h = this.b.hot, at = { gold: 0, split: 1, again: 2, bolt: 3 }; for (const n of h) n.p = null; this.pegs = []; let used = new Set; for (const k in at) for (let i = 0; i < this.tech[k]; i++) { let j = at[k] + i * 4; while (used.has(j % h.length)) j++; j %= h.length; used.add(j); this.pegs.push(h[j].p = { k, x: h[j][0], y: h[j][1], cd: 0, v: 0, i }); } }
   hue(p) { return HUE[Math.floor(this.time / 1.7 + p.i * .75) % 3]; }
@@ -24,7 +24,7 @@ export class Game {
   /* 科技树 */
   get top() { return this.loop ? 3 : this.m; }
   can(k) { const t = TREE[k]; return t.era <= this.top && this.tech[k] < t.max && (!t.need || this.tech[t.need] > 0); }
-  learn(k) { const c = price(k, this.tech[k]); if (!this.can(k) || this.feel < c) return false; this.feel -= c; this.tech[k]++; if (PEG[k]) this.pin(); this.ev.push({ e: 'learn', k }); return true; }
+  learn(k) { const c = price(k, this.tech[k]); if (!this.can(k) || this.feel < c) return false; this.feel -= c; this.tech[k]++; if (PEG[k]) this.pin(); this.ev.push({ e: 'learn', k }); this.shows.push({ k, i: this.tech[k] - 1 }); return true; }
   get quota() { return this.M.quota; } get empty() { return this.out >= this.quota; } get right() { return this.rush > 0; }
   fresh() { this.base = [this.fired, this.back]; this.px = 28 * this.bet; this.tray = 12; this.out = 0; this.rate = 0; this.stay = 0; this.idle = 0; this.ring = 0; this.hits = 0; this.turn = 0; this.hist = []; for (const k of ACT) this.cd[k] = 0; this.setup(); }
   /* 明天再来：换下一台。钱揣走（他以为的），手艺留下 */
@@ -56,8 +56,16 @@ export class Game {
     else { this.fx[k] = k === 'midas' ? 1 + l : 4 + l * 1.5; if (k === 'midas') for (const o of this.balls) if (!o.dead) o.gold = true; } // 点金：场上的一起变金，这几秒新打出来的也是金的
     this.ev.push({ e: 'cast', k }); return true;
   }
+  /* 学会一样就演给他看：光飞过去，落下的那一刻起作用。钉子是钉进去再掉一颗珠子撞它。科技树挡着盘面时（hide）先等着 */
+  waiting(p) { const n = this.now; return this.shows.some(q => q.k === p.k && q.i === p.i) || !!n && !n.hit && n.k === p.k && n.i === p.i; }
+  show(dt) {
+    const n = this.now; if (n?.p) { const p = this.pegs.find(p => p.k === n.k && p.i === n.i); if (p && p !== n.p) { n.p = p; if (p.x !== n.x || p.y !== n.y) { n.x = p.x; n.y = p.y; if (!n.hit) this.ev.push({ e: 'aim', x: p.x, y: p.y }); } } } // 演到一半又学了别的，钉子会重排，跟着换位置
+    if (!n) { if (!this.shows.length || this.hide) return; const q = this.now = { ...this.shows.shift(), t: 0 }, p = PEG[q.k] && this.pegs.find(p => p.k === q.k && p.i === q.i); if (p) { q.p = p; q.x = p.x; q.y = p.y; } this.ev.push({ e: 'show', k: q.k, x: q.x, y: q.y }); return; }
+    n.t += dt * (1 + Math.min(2, this.shows.length * .5)); if (!n.hit && n.t > .62) { n.hit = true; this.ev.push({ e: 'land', k: n.k, x: n.x, y: n.y }); const drop = (x, y) => this.balls.push({ x, y, vx: 0, vy: -20, slow: 0, t: 0, lane: false, free: true }); if (n.p) { n.p.v = 1.5; n.p.cd = 0; if (n.k === 'bolt') for (const s of [-1, 1]) drop(n.x + s * 34, n.y + 26); } else if (n.k === 'twin') { this.launch({ free: true }); this.twin = .09; } }
+    if (n.p && !n.drop && n.t > 1) { n.drop = true; this.balls.push({ x: n.x + (this.rnd() - .5), y: n.y + 15, vx: 0, vy: -30, slow: 0, t: 0, lane: false, free: n.k !== 'split' }); /* 送的珠子不会再分裂，演示分裂钉要用正经珠子 */ if (n.k === 'split') this.fired++; } if (n.t > 1.15) this.now = null;
+  }
   step(dt) {
-    if (this.stop) return; if (this.spare > 0 && (this.spare -= dt) <= 0) { this.combo = 0; } this.time += dt; this.stay += dt; this.tick += dt; if (this.tick >= 1) { this.rate += (this.sum / this.tick - this.rate) * (this.stay < 30 ? .15 : .035); this.sum = 0; this.tick = 0; }
+    if (this.stop) return; this.show(dt); if (this.spare > 0 && (this.spare -= dt) <= 0) { this.combo = 0; } this.time += dt; this.stay += dt; this.tick += dt; if (this.tick >= 1) { this.rate += (this.sum / this.tick - this.rate) * (this.stay < 30 ? .15 : .035); this.sum = 0; this.tick = 0; }
     for (const k of ACT) { if (this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k] - dt); if (this.tech.auto && this.tech[k] && !this.cd[k] && this.stay > 5 && !(k === 'open' && this.fever)) this.cast(k); } for (const k in this.fx) if ((this.fx[k] -= dt) <= 0) delete this.fx[k];
     if (!this.fever) this.thirst = (this.thirst || 0) + dt;
     if (this.held && (this.rep -= dt) <= 0) { this.rep += HOLDT[1]; this.press(); }
@@ -98,7 +106,7 @@ export class Game {
   hit(o, cx, cy, r, e, kick = 22) { const dx = o.x - cx, dy = o.y - cy, m = r + BALL, q = dx * dx + dy * dy; if (q >= m * m) return 0; const d = Math.sqrt(q) || .01, nx = dx / d, ny = dy / d, v = o.vx * nx + o.vy * ny; o.x = cx + nx * m; o.y = cy + ny * m; if (v >= 0) return 0; o.vx -= (1 + e) * v * nx; o.vy -= (1 + e) * v * ny; if (v < -30) o.vx += (this.rnd() - .5) * kick; return -v; }
   /* 珠子碰到亮着的特殊钉子 */
   ping(p, o) {
-    if (p.k !== 'again' && o.free && p.k === 'split') return; const k = p.k === 'again' ? this.hue(p) : p.k; if (k === 'gold' && o.gold) return; p.cd = PEG[p.k]; p.v = 1; this.ev.push({ e: 'peg', k, x: p.x, y: p.y });
+    if (p.k !== 'again' && o.free && p.k === 'split' || !this.hide && this.waiting(p)) return; const k = p.k === 'again' ? this.hue(p) : p.k; if (k === 'gold' && o.gold) return; p.cd = PEG[p.k]; p.v = 1; this.ev.push({ e: 'peg', k, x: p.x, y: p.y });
     if (k === 'gold') o.gold = true; else if (k === 'home') { o.home = 0; o.hx = o.x; o.hy = o.y; }
     else if (k === 'split') for (const s of [-1, 1]) { if (this.balls.length < CAP) this.balls.push({ x: o.x + s * 7, y: o.y + 5, vx: s * 110, vy: 90, slow: 0, t: 0, lane: false, free: true, gold: o.gold }); }
     else { const to = []; for (const b of this.balls) { if (b === o || b.lane || b.up > 0 || b.home >= 0 || b.dead || Math.hypot(b.x - p.x, b.y - p.y) > 120) continue; to.push([b.x, b.y]); b.dead = true; this.give(PAY.side, { k: 'side', x: b.x, y: b.y }, { ...b, free: true }); } this.ev.push({ e: 'bolt', x: p.x, y: p.y, to }); }
