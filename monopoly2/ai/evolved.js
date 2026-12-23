@@ -5,6 +5,7 @@ import { createRanker } from './ranker.js'
 import { NeuralPolicy } from './network.js'
 import { buildDecision } from './features.js'
 import { widePick } from './wide.js'
+import { generalPick, loadGeneral } from './general.js'
 import { rememberChoice } from './seat-memory.js'
 
 class PromptRetryGuard {
@@ -43,15 +44,20 @@ class PromptRetryGuard {
   }
 }
 
+// Which policy plays which map. Swapping a policy only touches this file and ai/models.
+const maps = JSON.parse(fs.readFileSync(new URL('./models/maps.json', import.meta.url), 'utf8'))
 const policies = new Map()
 const sessions = new WeakMap()
 
 function policyFor(mode) {
   let policy = policies.get(mode)
   if (!policy) {
-    const file = new URL(`./models/${mode}.json`, import.meta.url)
-    const model = JSON.parse(fs.readFileSync(file, 'utf8'))
-    policy = model.wp ? { wide: model } : model.layers ? { model } : { network: new NeuralPolicy(model) }
+    const file = new URL('./models/' + maps[mode].file, import.meta.url)
+    if (file.pathname.endsWith('.bin')) policy = { general: loadGeneral(file) }
+    else {
+      const model = JSON.parse(fs.readFileSync(file, 'utf8'))
+      policy = model.wp ? { wide: model } : model.layers ? { model } : { network: new NeuralPolicy(model) }
+    }
     policies.set(mode, policy)
   }
   return policy
@@ -65,7 +71,7 @@ function seatState(game, player) {
   }
   if (!seats.has(player.i)) {
     const policy = policyFor(game.mode)
-    seats.set(player.i, { guard: new PromptRetryGuard(), rank: policy.model ? createRanker(policy.model) : null })
+    seats.set(player.i, { guard: new PromptRetryGuard(), walk: {}, rank: policy.model ? createRanker(policy.model) : null })
   }
   return seats.get(player.i)
 }
@@ -78,8 +84,10 @@ export function evolvedChoice(game, player, options, bot, data, context = {}, te
   const state = seatState(game, player)
   state.guard.resetTurn(game.round + ':' + game.turn)
   const allowed = state.guard.allowed(text, legal)
-  const wide = policyFor(game.mode).wide
-  const value = wide
+  const { wide, general } = policyFor(game.mode)
+  const value = general
+    ? generalPick(general, game, player, text, legal, options, bot, data, context, allowed.indices, state.walk)
+    : wide
     ? widePick(wide, game, player.i, text, legal, data, context, allowed.indices)
     : state.rank
     ? state.rank(game, player.i, text, legal, options, data, context, allowed.indices)
@@ -90,7 +98,8 @@ export function evolvedChoice(game, player, options, bot, data, context = {}, te
   return value
 }
 
-// Every seat's public choice feeds the wide policy, whoever made it.
+// Every seat's public choice feeds the wide and general policies, whoever made it.
 export function noteChoice(game, actor, text, options, data, value) {
-  if (policyFor(game.mode).wide && !data.cards) rememberChoice(game, actor, text, options, data, value)
+  const { wide, general } = policyFor(game.mode)
+  if ((wide || general) && !data.cards) rememberChoice(game, actor, text, options, data, value)
 }
