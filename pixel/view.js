@@ -1,6 +1,6 @@
 // 只负责画。地形画在小块画布上缓存，碎了哪块才重画哪块。
 import { CW, CH, COLS, MAPW, ROWS, cx, cy, neigh } from './core.js';
-import { AWAKE, HUES, ELEMENTS } from './data.js';
+import { AWAKE, HUES, ELEMENTS, MILL } from './data.js';
 const TAU = Math.PI * 2, BW = CW * 8, BH = CH * 8, R = CW / Math.sqrt(3);
 const hue = n => HUES[(Math.max(1, n) - 1) % HUES.length], SAT = .5, hsl = (h, s, l, a = 1) => `hsla(${h},${s * SAT}%,${l}%,${a})`; // 整体收一半饱和度，画面以白灰为主，颜色只是提示
 const V = [[0, -1], [.866, -.5], [.866, .5], [0, 1], [-.866, .5], [-.866, -.5]].map(([x, y]) => [x * R, y * R]);
@@ -156,6 +156,7 @@ export class View {
     }
   }
   say(text) { if (this.nums) this.texts.push({ x: this.g.ship.x + (Math.random() - .5) * 26, y: this.g.ship.y - 20, s: text, t: 0, life: .9, h: hue(this.g.hue + 1)[1], sat: hue(this.g.hue + 1)[2] }); }
+  spot(x, y) { return [this.ox + (x - this.cam.x) * this.z, this.oy + (y - this.cam.y) * this.z]; }
   world(px, py) { return [this.cam.x + (px - this.ox) / this.z, this.cam.y + (py - this.oy) / this.z]; }
 
   // 面板收放时画面跟着平移：时长和曲线跟面板的 CSS 动画一致，两边一起到位
@@ -220,7 +221,7 @@ export class View {
     g.restore();
   }
   charge(g, s, o) { // 贯穿蓄力：炮线上几道光圈由远到近一个个亮起来、往里收紧，光点吸到机头
-    const k = o.t, R = AWAKE.rail.size(o.l) * 13, e = k * k * (3 - 2 * k); g.save(); g.translate(s.x, s.y); g.rotate(o.a); const L = 60 + e * 640, q = g.createLinearGradient(14, 0, L, 0); q.addColorStop(0, `rgba(210,238,255,${.75 * e})`); q.addColorStop(1, 'rgba(210,238,255,0)'); g.strokeStyle = q; g.lineWidth = 1 + e; g.beginPath(); g.moveTo(14, 0); g.lineTo(L, 0); g.stroke();
+    const k = o.t, R = AWAKE.beam.size(o.l) * 13, e = k * k * (3 - 2 * k); g.save(); g.translate(s.x, s.y); g.rotate(o.a); const L = 60 + e * 640, q = g.createLinearGradient(14, 0, L, 0); q.addColorStop(0, `rgba(210,238,255,${.75 * e})`); q.addColorStop(1, 'rgba(210,238,255,0)'); g.strokeStyle = q; g.lineWidth = 1 + e; g.beginPath(); g.moveTo(14, 0); g.lineTo(L, 0); g.stroke();
     for (let i = 0; i < 4; i++) { const u = Math.min(1, Math.max(0, k * 2.2 - (3 - i) * .32)); if (!u) continue; const z = 1 - (1 - u) ** 3, X = 30 + i * 30, r = (R * .55 + i * R * .12) * (1.7 - z * (.7 + e * .45)); for (const [W, b] of [[6, .13], [1.6, .9]]) { g.strokeStyle = `rgba(200,234,255,${b * z})`; g.lineWidth = W; g.beginPath(); g.ellipse(X, 0, r * .22, r, 0, 0, TAU); g.stroke(); } }
     g.lineCap = 'round'; for (let i = 0; i < 16; i++) { const u = (k * 2.4 + i * .618) % 1, A = i * 2.4, d = (1 - u) ** 1.6 * 85, D = d + 12 * (1 - u) + 2; g.strokeStyle = `rgba(214,240,255,${u * e})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(16 + Math.cos(A) * d, Math.sin(A) * d); g.lineTo(16 + Math.cos(A) * D, Math.sin(A) * D); g.stroke(); } const m = 12 + e * 26; g.globalAlpha = e * .9; g.drawImage(this.glow(204, 80), 16 - m, -m, m * 2, m * 2); g.restore(); g.globalAlpha = 1;
   }
@@ -236,9 +237,8 @@ export class View {
     for (const b of G.rockets) { const c = Math.cos(b.a), n = Math.sin(b.a), l = 16 + Math.random() * 8; g.strokeStyle = 'hsla(26,52%,60%,.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(b.x - c * 4, b.y - n * 4); g.lineTo(b.x - c * l, b.y - n * l); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(b.x - c * 4, b.y - n * 4); g.lineTo(b.x + c * 4, b.y + n * 4); g.stroke(); }
     const r = G.ray; if (r && s.aim && !G.clear) { const k = r.heat, w = 5 + k * 7 + Math.sin(this.t * 24) * .8, hh = 200 - k * 180, A = Math.atan2(r.y - s.y, r.x - s.x), L = r.end || 60; this.shaft(g, s.x, s.y, A, L, w, hh, .8); g.globalAlpha = .4 + k * .5; const m = 26 + k * 22; g.drawImage(this.glow(Math.round(hh / 20) * 20, 100), r.x - m, r.y - m, m * 2, m * 2); g.globalAlpha = 1; }
     for (const o of G.acts) {
-      if (o.id === 'rail' && o.t < 1) this.charge(g, s, o);
-      if (o.id === 'beam' && o.wide) { o.show = (o.show ?? 30) + ((o.len ?? 420) - (o.show ?? 30)) * (o.len < o.show ? 1 : .3); const w = o.wide * 26 * (1 + Math.sin(this.t * 30) * .04), c = Math.cos(o.a), n = Math.sin(o.a), X = s.x + c * o.show, Y = s.y + n * o.show; this.jet(g, s.x, s.y, o.a, o.show + (o.stop ? 6 : 0), w, ['235,70,16', '255,150,48', '255,240,205'], 1, o.stop); if (o.stop) { const m = Math.min(74, 26 + w * .4) * (.94 + Math.random() * .12); g.globalAlpha = .5; g.drawImage(this.glow(24, 95), X - m, Y - m, m * 2, m * 2); g.globalAlpha = 1; for (let i = 0; i < 9; i++) { const f = (this.t * 3.2 + i * .37) % 1, b = o.a + Math.PI + Math.sin(i * 7.3 + Math.floor(this.t * 3.2 + i * .37) * 2.1) * 1.25, d = f * (30 + w * .8), z = 4 * (1 - f) + 1; g.fillStyle = hsl(38 - f * 24, 100, 86 - f * 26, 1 - f); g.fillRect(X + Math.cos(b) * d - z / 2, Y + Math.sin(b) * d - z / 2, z, z); } } }
-      if (o.id === 'laser' && o.t < .8) { const k = Math.max(0, o.t / .8), x = s.x + Math.cos(o.a) * 20, y = s.y + Math.sin(o.a) * 20, m = 10 + k * 40; g.globalAlpha = .4 + k * .6; g.drawImage(this.glow(196, 95), x - m, y - m, m * 2, m * 2); g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 1 + k * 8 + Math.sin(this.t * 50) * k, 0, TAU); g.fill(); for (let i = 0; i < 8; i++) { const f = (k * 2.5 + i / 8) % 1, z = i * 2.4, d = (1 - f) * 48 + 8; g.fillStyle = `rgba(200,236,250,${f * k})`; g.fillRect(x + Math.cos(z) * d - 1.5, y + Math.sin(z) * d - 1.5, 3, 3); } }
+      if (o.id === 'beam' && o.t < 1) this.charge(g, s, o);
+      if (o.id === 'rail' && o.t < .8) { const k = Math.max(0, o.t / .8), x = s.x + Math.cos(o.a) * 20, y = s.y + Math.sin(o.a) * 20, m = 10 + k * 40; g.globalAlpha = .4 + k * .6; g.drawImage(this.glow(196, 95), x - m, y - m, m * 2, m * 2); g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 1 + k * 8 + Math.sin(this.t * 50) * k, 0, TAU); g.fill(); for (let i = 0; i < 8; i++) { const f = (k * 2.5 + i / 8) % 1, z = i * 2.4, d = (1 - f) * 48 + 8; g.fillStyle = `rgba(200,236,250,${f * k})`; g.fillRect(x + Math.cos(z) * d - 1.5, y + Math.sin(z) * d - 1.5, 3, 3); } }
     }
     for (const o of G.balls) this.moon(g, o, o.x, o.y, 6.5, o.run / 12);
     for (const o of G.acts) if (o.id === 'ball' && o.b) this.dash(g, o); this.gear2(g);
@@ -307,6 +307,7 @@ g.lineCap = 'butt'; for (const [w, b] of [[2.1, .1], [1, .22], [.34, .8]]) for (
     six(28, a); g.fillStyle = '#0c1115'; g.fill(); g.fillStyle = hot(48, w * .5); g.fill(); g.lineWidth = 2.4; g.strokeStyle = hot(92 - w * 30, 1); g.stroke();
     for (let i = 0; i < 6; i++) { const z = a + i * TAU / 6, c = Math.cos(z), n = Math.sin(z); g.lineWidth = 1.6; g.strokeStyle = hot(84 - w * 22, .75); g.beginPath(); g.moveTo(b.x + c * 28, b.y + n * 28); g.lineTo(b.x + Math.cos(z + .5) * 15, b.y + Math.sin(z + .5) * 15); g.stroke(); } // 六根斜叶片，转起来才看得出方向
     six(12, a * 1.6); g.fillStyle = hot(94 - w * 30, .22 + w * .75); g.fill(); g.lineWidth = 1.5; g.strokeStyle = hot(95 - w * 20, 1); g.stroke();
+    if (G.seen.ore && G.px >= MILL.price(G.mill)) { const y = b.y - 40 - Math.abs(Math.sin(this.t * 2.6)) * 4; g.strokeStyle = '#f2e3bd'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(b.x - 6, y + 5); g.lineTo(b.x, y - 1); g.lineTo(b.x + 6, y + 5); g.stroke(); } // 买得起升级：头上一个小箭头
     if ((this.told = (this.told || 0) - dt) <= 0 && G.milled) { if (this.nums) this.texts.push({ x: b.x, y: b.y - 44, s: `+${G.milled} 晶体`, t: 0, life: 1.1, h: 190 }); G.milled = 0; this.told = .8; }
   }
   crew(g, dt, h, sat) {
