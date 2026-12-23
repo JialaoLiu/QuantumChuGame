@@ -125,7 +125,8 @@ export class View {
         this.touch(e.c, e.r); this.scout(e.c, e.r, 1); if (this.flash.length < 120) this.flash.push([e.x, e.y, .2, e.crit ? 1 : .8]); if (e.crit && !cap) this.fx.push({ k: 'ring', x: e.x, y: e.y, rad: 30, t: 0, life: .3, h: 48, s: 95 }); this.shake = Math.min(3, this.shake + .16); }
       else if (e.e === 'spark') { if (spark++ < 6 && !cap) this.fx.push({ k: 'spark', x: e.x, y: e.y, t: 0, life: .12 }); }
       else if (e.e === 'boom') { this.fx.push({ k: 'boom', dim: this.fx.filter(o => o.k === 'boom').length > 5, x: e.x, y: e.y, rad: e.rad, t: 0, life: .42, h: 28, s: 95 }); this.shake = Math.min(6, this.shake + 1.4); }
-      else if (e.e === 'bolt' || e.e === 'zap') { if (!cap || e.big || e.long) { const p = [], n = 6, dx = e.x2 - e.x, dy = e.y2 - e.y, l = Math.hypot(dx, dy) || 1, j = e.e === 'zap' ? 0 : Math.min(9, l * .16); for (let i = 0; i <= n; i++) { const o = i && i < n ? (Math.random() - .5) * 2 * j : 0; p.push([e.x + dx * i / n - dy / l * o, e.y + dy * i / n + dx / l * o]); } this.fx.push({ k: 'bolt', p, t: -(e.wait || 0), life: e.long ? .75 : e.big ? .42 : .3, big: e.big, long: e.long, zap: e.e === 'zap' }); } }
+      else if (e.e === 'zap') { if (!cap) this.fx.push({ k: 'zap', p: [[e.x, e.y], [e.x2, e.y2]], t: 0, life: .3 }); }
+      else if (e.e === 'bolt') { this.fx.push({ k: 'bolt', x: e.x, y: e.y, u: e.x2, v: e.y2, sd: Math.random() * 99, t: -(e.wait || 0), life: e.long ? .95 : .6, big: e.big, long: e.long }); if (e.long) this.shake = Math.min(4, this.shake + .5); }
       else if (e.e === 'rail') { this.fx.push({ k: 'rail', x: e.x, y: e.y, a: e.a, w: e.w, len: e.len, t: 0, life: .5 }); this.shake = 9; this.kick = 1; }
       else if (e.e === 'bounce') { if (this.fx.length < (e.small ? 40 : 90)) this.fx.push({ k: 'ring', x: e.x, y: e.y, rad: 15, t: 0, life: .22, h: 160, s: 60 }); }
       else if (e.e === 'pulse') { const c = Math.cos(e.a), n = Math.sin(e.a); this.fx.push({ k: 'pulse', x: e.x, y: e.y, a: e.a, w: e.w, len: e.len, stop: e.stop, t: 0, life: .42 }, { k: 'ring', x: e.x + c * 20, y: e.y + n * 20, rad: 54, t: 0, life: .3, h: 196, s: 60 }); this.shake = 10; }
@@ -265,6 +266,16 @@ g.lineCap = 'butt'; for (const [w, b] of [[2.1, .1], [1, .22], [.34, .8]]) for (
   ball(g, x, y, m, heat) { // 发光的球：里面半透明，一圈亮边，外面泛光；越撞越烫就从冷白变橙
     const id = 'm' + Math.round(Math.min(1, heat) * 5), C = this.moons || (this.moons = {}); let c = C[id]; if (!c) { c = C[id] = document.createElement('canvas'); c.width = c.height = 128; const z = c.getContext('2d'), k = Math.min(1, heat), h = 205 - k * 180, S = 60 + k * 120, q = z.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [p, l, a] of [[0, 90, .34], [.24, 86, .3], [.36, 90, .75], [.41, 98, 1], [.45, 92, .8], [.53, 78, .3], [.72, 68, .09], [1, 60, 0]]) q.addColorStop(p, hsl(h, S, l, a)); z.fillStyle = q; z.fillRect(0, 0, 128, 128); }
     const r = m * 3; g.drawImage(c, x - r, y - r, r * 2, r * 2); }
+  /* 一段电：先窜过去，亮着抖一阵，再一点点断开 */
+  arc(g, o, k) {
+    const dx = o.u - o.x, dy = o.v - o.y, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, go = Math.min(1, o.t / .05), S = o.long ? 1.5 : o.big ? 1.25 : 1, seed = o.sd + Math.floor(o.t * 26) * 7.3, R = i => { const s = Math.sin((i + seed) * 127.1) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }, n = Math.max(4, Math.min(12, Math.round(l / 11))), amp = Math.min(13, 3 + l * .13) * (1 + k * .6), P = [];
+    for (let i = 0; i <= n; i++) { const f = i / n; if (f > go) break; const w = i && i < n ? R(i) * amp * (.5 + Math.sin(f * Math.PI) * .5) : 0; P.push([o.x + dx * f + nx * w, o.y + dy * f + ny * w]); } if (P.length < 2) P.push([o.x + dx * go, o.y + dy * go]);
+    const a = Math.min(1, (k < .45 ? 1 : 1 - (k - .45) / .55) * (.78 + .22 * Math.abs(R(40)))) * this.lum, hue = o.big ? 50 : 200, br = [];
+    for (let i = 1; i < P.length - 1; i++) if (R(i * 3 + 9) > (o.long ? .2 : .45)) { const s = Math.sign(R(i * 5)), m = (10 + 15 * Math.abs(R(i * 7))) * S; br.push([P[i], [P[i][0] + dx / l * m * .7 + nx * s * m * .5, P[i][1] + dy / l * m * .7 + ny * s * m * .5], [P[i][0] + dx / l * m * 1.1 + nx * s * m, P[i][1] + dy / l * m * 1.1 + ny * s * m]]); }
+    g.lineJoin = g.lineCap = 'round'; const draw = (w, c, b) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); if (b) { g.lineWidth = w * .5; g.beginPath(); for (const q of br) { g.moveTo(...q[0]); g.lineTo(...q[1]); g.lineTo(...q[2]); } g.stroke(); } };
+    draw(15 * S, hsl(o.big ? 40 : 224, 100, 60, a * .13)); draw(6.5 * S, hsl(hue, 100, 64, a * .42), 1); draw(2.3 * S * (1 - k * .5), hsl(hue, 100, 95, a), 1); g.lineCap = 'butt'; g.lineJoin = 'miter';
+    if (go >= 1) { const q = Math.max(0, 1 - (o.t - .05) / .28), m = (12 + 24 * q) * S; g.globalAlpha = a * (.35 + .65 * q); g.drawImage(this.glow(hue, 100), o.u - m, o.v - m, m * 2, m * 2); g.globalAlpha = 1; if (q > 0) { g.strokeStyle = hsl(hue, 100, 90, q * a); g.lineWidth = 1.4 * S; g.beginPath(); for (let i = 0; i < 5; i++) { const b = o.sd + i * 1.257, d = (6 + 18 * (1 - q)) * S; g.moveTo(o.u + Math.cos(b) * d * .5, o.v + Math.sin(b) * d * .5); g.lineTo(o.u + Math.cos(b) * d, o.v + Math.sin(b) * d); } g.stroke(); } } g.lineWidth = 1;
+  }
   effects(g, dt) {
     let lit = 0, rails = 0;
     for (let i = this.fx.length - 1; i >= 0; i--) {
@@ -282,7 +293,8 @@ g.lineCap = 'butt'; for (const [w, b] of [[2.1, .1], [1, .22], [.34, .8]]) for (
       if (o.k === 'wave') { for (const [w, b] of [[46, .08], [18, .16], [3, .8]]) { g.strokeStyle = hsl(o.h, o.s, 80, b * a); g.lineWidth = w; g.beginPath(); g.arc(o.x, o.y, o.rad * out + .1, 0, TAU); g.stroke(); } }
       if (o.k === 'pulse') this.jet(g, o.x, o.y, o.a, o.len * Math.min(1, k * 8 + .3), o.w * 1.15 * (1 - k) ** .7 + .1, ['60,150,225', '140,220,250', '255,255,255'], a, o.stop);
       if (o.k === 'mega') { this.pierce(g, o, k); }
-      if (o.k === 'bolt') { g.beginPath(); for (const p of o.p) g.lineTo(p[0], p[1]); const c = o.zap ? 140 : o.big ? 50 : 200; g.strokeStyle = hsl(c, 100, 65, a * .4); g.lineWidth = o.long ? 11 : o.big ? 9 : o.zap ? 3 : 6; g.stroke(); g.strokeStyle = hsl(c, 100, 93, a); g.lineWidth = o.long ? 3 : o.big ? 2.6 : o.zap ? 1 : 1.7; g.stroke(); }
+      if (o.k === 'zap') { g.beginPath(); for (const p of o.p) g.lineTo(p[0], p[1]); g.strokeStyle = hsl(140, 100, 65, a * .4); g.lineWidth = 3; g.stroke(); g.strokeStyle = hsl(140, 100, 93, a); g.lineWidth = 1; g.stroke(); }
+      if (o.k === 'bolt') this.arc(g, o, k);
       if (o.k === 'rail' && rails++ < 6) this.rings(g, o.x, o.y, o.a, o.len, o.w, k, 9 * o.len / 520); if (o.k === 'slam') this.slam(g, o, k);
     }
   }

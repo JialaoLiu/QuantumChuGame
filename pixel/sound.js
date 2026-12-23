@@ -40,7 +40,7 @@ export class Sound {
     if (k === 'fold') { this.tone(300, .5, .26, { to: 60 }); this.hush(.4, .14, { f: 900, to: 100 }); }
     if (k === 'tick') { this.tone(150 + Math.random() * 20, .05, .16, { to: 85, attack: .003 }); } // 打在方块上：闷闷的一下
     if (k === 'awake') { this.tone(74, .5, .34, { to: 148, attack: .02 }); this.tone(note(7), .5, .12, { wait: .05 }); }
-    if (k === 'long') { for (let i = 0; i < 22; i++) this.hush(.035, .3 * (1 - i / 30), { f: 1500 - (i % 5) * 220, to: 260, wait: i * .026 + Math.random() * .014, attack: .002 }); this.tone(96, .75, .28, { to: 58, attack: .01 }); this.tone(145, .6, .1, { to: 82, attack: .01 }); } // 长链：一长串“滋啦”
+    if (k === 'long') { for (let i = 0; i < 34; i++) this.hush(.035, .3 * (1 - i / 46), { f: 1500 - (i % 5) * 220, to: 260, wait: i * .05 + Math.random() * .014, attack: .002 }); this.tone(96, 1.7, .26, { to: 58, attack: .01 }); this.tone(145, 1.4, .1, { to: 82, attack: .01 }); } // 长链：一长串“滋啦”
     if (k === 'bounce') this.tone(note(2 + Math.floor(Math.random() * 3) * 2), .13, .1, { to: 150 });
     if (k === 'charge') { this.tone(55, 1, .24, { to: 170, attack: .5 }); this.hush(1, .08, { f: 140, to: 700, attack: .7 }); }
     if (k === 'mega') { this.tone(120, 1.1, .5, { to: 26 }); this.hush(1, .28, { f: 700, to: 60 }); }
