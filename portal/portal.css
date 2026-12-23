@@ -49,7 +49,6 @@ main{position:absolute;top:0;left:0;right:0;bottom:0;touch-action:pan-y}
 
 #info{position:absolute;z-index:2;left:var(--pad);bottom:calc(11vh + env(safe-area-inset-bottom,0px));width:min(760px,56vw)}
 h2{font-size:clamp(56px,min(7.4vw,15vh),148px);line-height:1.05;white-space:nowrap;margin-left:-.03em}
-#line{margin-top:14px;font-size:clamp(16px,1.4vw,24px);max-width:27em;opacity:.92;text-wrap:balance}
 #go{display:flex;align-items:center;justify-content:center;width:clamp(220px,17.3vw,340px);height:clamp(54px,6.6vh,74px);margin-top:4.6vh;border-radius:37px;background:rgba(255,255,255,.17);font-size:clamp(18px,1.45vw,27px);font-weight:600;transition:background-color .12s,color .12s,transform .18s var(--ease)}
 #go:active{transform:scale(.96)}
 @media (hover:hover){#go:hover{background:#fff;color:#0b0d14}}
@@ -57,7 +56,7 @@ h2{font-size:clamp(56px,min(7.4vw,15vh),148px);line-height:1.05;white-space:nowr
 #meta span{margin-left:14px;padding:0 18px;border-radius:12px;background:rgba(9,10,16,.78);font-size:clamp(15px,1.1vw,20px);line-height:2.5}
 #meta .down{color:#ffb9a8}
 .swap #info>*{animation:rise .34s var(--ease) backwards}
-.swap #line{animation-delay:.03s!important}.swap #go{animation-delay:.05s!important}
+.swap #go{animation-delay:.05s!important}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 
 #host{position:absolute;z-index:1;right:7vw;bottom:calc(var(--fig)*-.13);width:var(--fig);height:var(--fig);padding:0;border:0;background:none;cursor:pointer;border-radius:40px}
@@ -90,7 +89,6 @@ h2{font-size:clamp(56px,min(7.4vw,15vh),148px);line-height:1.05;white-space:nowr
   .tile span{left:calc(var(--t)*var(--k) + 12px);font-size:17px}
   #info{right:var(--pad);width:auto;bottom:calc(22px + env(safe-area-inset-bottom,0px))}
   h2{font-size:min(17vw,120px)}
-  #line{margin-top:6px;font-size:16px;line-height:1.5;min-height:3em}
   #go{width:100%;height:58px;margin-top:56px;font-size:19px;background:rgba(255,255,255,.2)}
   #meta{left:var(--pad);right:auto;bottom:calc(92px + env(safe-area-inset-bottom,0px))}#meta span{margin:0 8px 0 0;padding:0 12px;border-radius:9px;background:rgba(255,255,255,.13);font-size:14px;line-height:2.1}
   #host{right:50%;margin-right:calc(var(--fig)/-2);bottom:calc(258px + env(safe-area-inset-bottom,0px) - var(--fig)*.13)}
@@ -101,14 +99,14 @@ h2{font-size:clamp(56px,min(7.4vw,15vh),148px);line-height:1.05;white-space:nowr
 /* Tablets held upright */
 @media (max-aspect-ratio:4/5) and (min-width:600px){
   :root{--pad:44px;--edge:44px;--t:104px;--k:1.6;--top:92px;--fig:min(calc(100vh - 520px),84vw)}
-  h1{font-size:24px}#line{font-size:20px;min-height:0}#go{width:320px;height:66px;margin-top:72px;font-size:22px}#meta{bottom:calc(106px + env(safe-area-inset-bottom,0px))}#meta span{font-size:16px}.tile span{font-size:22px}
+  h1{font-size:24px}#go{width:320px;height:66px;margin-top:72px;font-size:22px}#meta{bottom:calc(106px + env(safe-area-inset-bottom,0px))}#meta span{font-size:16px}.tile span{font-size:22px}
 }
 /* Upright but short: small phones, or a browser with its bars showing */
 @media (max-aspect-ratio:4/5) and (max-height:740px){
   :root{--t:66px;--k:1.42;--top:56px;--fig:min(calc(100vh - 350px),92vw)}
   header{top:calc(8px + env(safe-area-inset-top,0px))}h1{font-size:17px}#clock{font-size:17px}
   #info{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
-  h2{font-size:15vw}#line{margin-top:2px;font-size:14.5px;line-height:1.4;min-height:2.8em}
+  h2{font-size:15vw}
   #go{height:50px;margin-top:44px;font-size:17px}
   #meta{bottom:calc(72px + env(safe-area-inset-bottom,0px))}#meta span{font-size:13px}
   #host{bottom:calc(206px + env(safe-area-inset-bottom,0px) - var(--fig)*.13)}
@@ -123,7 +121,7 @@ h2{font-size:clamp(56px,min(7.4vw,15vh),148px);line-height:1.05;white-space:nowr
   header{top:6px;height:40px}h1{font-size:17px}h1 span{margin-left:10px}#clock{font-size:17px}#face{font-size:14px}
   .tile.split{margin-left:21px}.tile.split::before{left:-15px}.tile span{font-size:15px;left:calc(var(--t)*var(--k) + 10px)}
   #info,#meta{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
-  h2{font-size:min(8vw,15vh)}#line{margin-top:2px;font-size:14px;line-height:1.4}
+  h2{font-size:min(8vw,15vh)}
   #go{height:42px;width:170px;margin-top:10px;font-size:16px}
   #meta span{font-size:13px;padding:0 12px;margin-left:8px;border-radius:9px;line-height:2.2}
 }

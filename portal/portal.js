@@ -38,7 +38,7 @@
     // The row slides so the chosen tile sits at the left edge. Never under a mouse: tiles would run away from it.
     if (!mouse) slide(i, instant);
     try { localStorage.setItem('portal', p.id); } catch (e) {}
-    $('name').textContent = p.name; $('line').textContent = p.line; go.textContent = p.go || '进去'; go.href = p.url; meta();
+    $('name').textContent = p.name; go.textContent = p.go || '进去'; go.href = p.url; meta();
     if (!instant) { document.body.classList.remove('swap'); void document.body.offsetWidth; document.body.classList.add('swap'); }
     stand(p); clearTimeout(wait);
     if (instant) paint(me); else { away(); wait = setTimeout(function () { paint(me); }, 45); }
@@ -88,7 +88,6 @@
 
   function meta() {
     var p = list[cur], box = $('meta'); box.textContent = '';
-    (p.meta || []).forEach(function (t) { el('span', '', box).textContent = t; });
     if (state[p.id] === false) { var s = el('span', 'down', box); s.textContent = '现在连不上'; }
   }
 
