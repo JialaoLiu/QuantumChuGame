@@ -19,6 +19,7 @@ export function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13
 
 const BALL = 2.6; // 球少了、慢了，每撞一下就重得多
 const SLUG = 24; // 轨道炮一发顶多少下普通伤害
+const HOP = .05; // 电弧跳一下的秒数，眼睛刚好跟得上
 export class Game {
   constructor(save, opt = {}) {
     this.max = opt.pixels || 1600; this.ev = []; this.R = rng(opt.seed || 7);
@@ -35,7 +36,7 @@ export class Game {
   begin() {
     this.p.n = 0; this.stats(); this.cur = this.make(); this.n = 1; this.done = false; this.hue = 0; this.sweep = null; this.intro = 0; this.home = null; this.start = this.time; this.mill = 0; this.ore = [0, 0]; this.vat = [0, 0]; this.batch = 0; this.brew = 0; this.chill = 0; this.warm = 0; this.haul = 0; this.place(MX, MY); this.from = null; // ore 机舱里的原矿 [块数, 值多少晶体]，vat 台子上还没炼的
     this.ship = { x: MX, y: MY, vx: 0, vy: 0, a: Math.PI / 2, aim: null };
-    this.wings = []; this.hunters = []; this.drones = []; this.bots = []; this.mines = []; this.embers = []; this.fires = new Map; this.load = null; this.shots = []; this.rockets = []; this.holes = []; this.ray = null; this.balls = []; this.queue = []; this.acts = []; this.rest = {}; this.spare = {}; this.calm = 0; this.cd = {}; this.spin = 0;
+    this.wings = []; this.hunters = []; this.drones = []; this.bots = []; this.mines = []; this.embers = []; this.fires = new Map; this.load = null; this.shots = []; this.rockets = []; this.holes = []; this.ray = null; this.balls = []; this.queue = []; this.acts = []; this.arcs = []; this.rest = {}; this.spare = {}; this.calm = 0; this.cd = {}; this.spin = 0;
     this.path = []; this.think = 0; this.manual = null; this.jam = 0; this.freeing = 0; this.clear = 0; this.boost = 0; this.wait = 0; this.gold = 0; this.gain = 0; this.crew();
   }
   part() { return 1 - this.cur.left / this.cur.total; }              // 全图清掉多少
@@ -279,7 +280,9 @@ export class Game {
     if (!s.aim) { this.ray = null; for (const k in this.cd) this.cd[k] = k === 'hole' ? this.cd[k] - dt : Math.max(0, this.cd[k] - dt * fast); return; } // 赶路时没东西打：球照样飞，冷却照样走
     if (go('laser', D.laser.every(W.laser) / this.s.focus)) { shoot(s, s.aim, D.laser.dmg(W.laser), 'laser'); for (let i = 0; i < this.s.split; i++) { const A = Math.atan2(s.aim.y - s.y, s.aim.x - s.x) + (i % 2 ? -.24 : .24); shoot(s, { x: s.x + Math.cos(A) * 90, y: s.y + Math.sin(A) * 90 }, D.laser.dmg(W.laser) * .6, 'laser'); } this.ev.push({ e: 'shot' }); }
     if (W.missile && go('missile', D.missile.every())) { this.ev.push({ e: 'launch' }); const seen = new Set; for (let i = 0; i < D.missile.count(W.missile) + this.s.salvo; i++) { const t = this.find(s.x, s.y, 210, seen) || s.aim; for (const [dx, dy] of neigh(t.r)) seen.add((t.r + dy) * 1000 + t.c + dx); seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (i - 1.5) * .5; this.rockets.push({ x: s.x, y: s.y, a, v: 150, t, life: 2, dmg: D.missile.dmg(W.missile) }); } }
-    if (W.arc && go('arc', D.arc.every() * this.s.storm)) { let o = { x: s.x, y: s.y }; const seen = new Set; for (let i = 0; i < D.arc.count(W.arc) + this.s.conduct * 3; i++) { const t = this.stray(o.x, o.y, i ? 100 : 175, seen); if (!t) break; seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x, y: o.y, x2: t.x, y2: t.y, wait: i * .018 }); this.hit(t.c, t.r, D.arc.dmg(W.arc), false, 'arc'); o = t; } }
+    if (W.arc && go('arc', D.arc.every() * this.s.storm)) this.arcs.push({ x: s.x, y: s.y, n: 0, all: D.arc.count(W.arc) + this.s.conduct * 3, t: 0, seen: new Set });
+    // 一下一下往前窜：走到哪块，哪块才挨打。跳得多就窜快一点，下一发之前走完
+    for (let i = this.arcs.length - 1; i >= 0; i--) { const o = this.arcs[i], gap = Math.min(HOP, .9 / o.all); o.t += dt; while (o.n < o.all && o.t >= o.n * gap) { const t = this.stray(o.x, o.y, o.n ? 100 : 175, o.seen); if (!t) { o.n = o.all; break; } o.seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x, y: o.y, x2: t.x, y2: t.y }); this.hit(t.c, t.r, D.arc.dmg(W.arc), false, 'arc'); o.x = t.x; o.y = t.y; o.n++; } if (o.n >= o.all) this.arcs.splice(i, 1); }
     if (W.rail && go('rail', D.rail.every(W.rail) * this.s.rapid)) this.aim();
     if (W.beam) { // 换目标就从头热起，三秒到三倍
       let b = this.ray; if (!b || !this.live(b.c, b.r) || Math.hypot(b.x - s.x, b.y - s.y) > 175) { const t = this.find(s.x, s.y, 165, new Set([s.aim.r * 1000 + s.aim.c])) || s.aim; b = this.ray = { ...t, heat: b ? b.heat * .85 : 0 }; }
@@ -337,7 +340,7 @@ export class Game {
     if (id === 'missile') { // 弹幕：一枚接一枚，各找各的
       while (due(o.t / .055)) { let t = this.find(s.x, s.y, 260, o.seen); if (!t) { o.seen.clear(); t = this.find(s.x, s.y, 260) || s.aim; } if (t) { o.seen.add(t.r * 1000 + t.c); const a = s.a + Math.PI + (this.R() - .5) * 3; this.rockets.push({ x: s.x, y: s.y, a, v: 230, t, life: 2, dmg: dmg * .8, by: o, pack: o.all / size }); } if (o.n++ % 3 === 0) this.ev.push({ e: 'launch', big: 1 }); } return o.n >= size; }
     if (id === 'arc') { // 乱雷：一条电弧在矿里随机乱窜
-      o.x0 ??= [s.x, s.y]; while (due(o.t / .016)) { o.n++; fill(1 / size); const t = this.stray(o.x0[0], o.x0[1], o.n > 1 ? 150 : 250, o.seen); if (!t) return end(); o.seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x0[0], y: o.x0[1], x2: t.x, y2: t.y, long: 1 }); this.crush(o, t.c, t.r, dmg * 3); o.x0 = [t.x, t.y]; } return o.n >= size ? end() : false; }
+      o.x0 ??= [s.x, s.y]; while (due(o.t / HOP)) { o.n++; fill(1 / size); const t = this.stray(o.x0[0], o.x0[1], o.n > 1 ? 150 : 250, o.seen); if (!t) return end(); o.seen.add(t.r * 1000 + t.c); this.ev.push({ e: 'bolt', x: o.x0[0], y: o.x0[1], x2: t.x, y2: t.y, long: 1 }); this.crush(o, t.c, t.r, dmg * 3); o.x0 = [t.x, t.y]; } return o.n >= size ? end() : false; }
     if (id === 'ball') { // 闪击：几颗超高速的球走笔直的线，撞在矿的表面就弹开，满地图跑；路上攒着力，撞一下崩掉一片
       const T = 6, V = 2300; if (o.t >= T) return end(); const L = this.cur;
       const ray = (x, y, a) => { const X = Math.cos(a) * 14, Y = Math.sin(a) * 14; for (let k = 1; k < 420; k++) { const q = cellAt(x + X * k, y + Y * k); if (!this.open(...q)) return [k * 14, this.live(...q) ? q : null]; } return [5900, null]; };
@@ -429,7 +432,7 @@ export class Game {
   step(dt) {
     if (this.intro > 0) { const s = this.ship, t0 = 1 - this.intro / 1.7; this.home ||= [s.x, s.y]; this.intro -= dt; const t = Math.min(1, 1 - this.intro / 1.7), e = 1 - (1 - t) ** 3, p = 1 - (1 - t0) ** 3, X = k => this.home[0] - 560 * (1 - k) + Math.sin(k * 3.14) * 90, Y = k => this.home[1] - 760 * (1 - k); s.x = X(e); s.y = Y(e); if (t < 1) s.a = Math.atan2(Y(e) - Y(p), X(e) - X(p)); s.vx = s.vy = 0; this.wings.forEach((w, i) => { w.x = s.x - Math.cos(s.a + (i % 2 ? .5 : -.5)) * (26 + 12 * i); w.y = s.y - Math.sin(s.a + (i % 2 ? .5 : -.5)) * (26 + 12 * i); w.a = s.a; }); for (const o of [...this.drones, ...this.hunters, ...this.bots]) { o.x = s.x; o.y = s.y; } if (this.intro <= 0) { [s.x, s.y] = this.home; this.home = null; this.ev.push({ e: 'arrive', x: s.x, y: s.y }); } return; }
     this.time += dt; this.boost = Math.max(0, this.boost - dt); this.wait = Math.max(0, this.wait - dt); this.gold = Math.max(0, this.gold - dt); if (this.s.auto && !this.clear && !this.done) this.overload();
-    this.fly(dt); if (!this.clear && !this.done) { this.fire(dt); this.ults(dt); } else { this.ray = null; this.ship.aim = null; this.acts = []; this.balls = []; this.mines = []; this.embers = []; this.fires.clear(); this.load = null; for (const o of this.bots) { o.on = 0; o.x += (this.ship.x - o.x) * dt; o.y += (this.ship.y - 40 - o.y) * dt; } } this.fliers(dt); this.sparks(dt);
+    this.fly(dt); if (!this.clear && !this.done) { this.fire(dt); this.ults(dt); } else { this.ray = null; this.ship.aim = null; this.acts = []; this.arcs = []; this.balls = []; this.mines = []; this.embers = []; this.fires.clear(); this.load = null; for (const o of this.bots) { o.on = 0; o.x += (this.ship.x - o.x) * dt; o.y += (this.ship.y - 40 - o.y) * dt; } } this.fliers(dt); this.sparks(dt);
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.wait -= dt) <= 0) { this.queue.splice(i, 1); this.hit(q.c, q.r, q.dmg, true, q.who); } }
     this.pixels(dt); this.spend(dt); this.tutor(dt); this.works(dt);
     if (this.clear) { if (this.clear < 3.5) this.p.pull.fill(1, 0, this.p.n); if ((this.clear -= dt) <= 0) { this.clear = 0; this.done = true; this.won ||= this.time; this.ev.push({ e: 'won', took: this.time - this.start }); } }
