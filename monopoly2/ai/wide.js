@@ -5,7 +5,7 @@ import { promptOnly, seatMenu, buildPublic, hints } from './public-view.js'
 const keys=['block','slow','reverse','steal','free','pardon','remote','redirect','revenge','ally','equal','coup','frame','monster'];
 const clip=(x,n=4)=>Math.max(-n,Math.min(n,Number.isFinite(x)?x:0));
 function bucket(s,n){return createHash('sha256').update(String(s)).digest()[0]%n;}
-function observe(g,id,text,options,view){
+export function observe(g,id,text,options,view){
  const p=g.players[id],players=g.players,counts=Array.from({length:players.length},()=>[0,0,0]);
  let plots=0,empty=0;
  const seen=new Set();

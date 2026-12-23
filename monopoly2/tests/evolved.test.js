@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { Game } from '../game.js'
 import { evolvedChoice, noteChoice } from '../ai/evolved.js'
 
@@ -53,4 +54,40 @@ test('the wide policy remembers public choices of every seat and stays legal', (
   g.players[0].items = ['block']
   for (let i = 0; i < 12; i++) noteChoice(g, 1, '准备出发', [['掷骰子', 'roll']], {}, 'roll')
   assert.ok(['roll', 'block'].includes(evolvedChoice(g, g.players[0], menu, 'roll', {}, {}, '准备出发')))
+})
+
+test('every map names a policy that exists and plays a full table without falling back', async () => {
+  const maps = JSON.parse(fs.readFileSync(new URL('../ai/models/maps.json', import.meta.url), 'utf8'))
+  assert.deepEqual(Object.keys(maps).sort(), ['dubai', 'fast', 'std', 'venice'])
+  for (const mode of Object.keys(maps)) {
+    let picks = 0
+    const g = new Game(mode, ['A', 'B', 'C'], {
+      rate: 1, online: () => false, bot: () => false, pilot: () => true, publish() {}, decided: noteChoice,
+      choosePolicy(game, p, options, bot, data, context, text) {
+        picks++
+        return evolvedChoice(game, p, options, bot, data, context, text)
+      },
+    })
+    g.show = async (kind, text, _ms, data = {}, decision = null) => {
+      g.phase = { kind, id: ++g.seq, end: Infinity, ...data }
+      if (g.round > 12) throw new Error('enough')
+      return decision ? decision.auto : undefined
+    }
+    await assert.rejects(g.start(), /enough/)
+    assert.ok(picks > 60, mode + ' ' + picks)
+  }
+})
+
+test('a nickname never changes a general policy choice', () => {
+  let first
+  for (const names of [['A', 'B'], ['盖房遥控', '3 步']]) {
+    const g = new Game('std', names, { rate: 1, online: () => true, pilot: i => i === 0, publish() {} })
+    const lots = g.lots.filter(t => t.type === 'prop').slice(0, 3)
+    lots.forEach(t => { t.owner = 1; t.level = 1; t.costs = [2000] })
+    const menu = lots.map(t => [t.name + '·' + (t.i + 1) + '号 1级 · ' + names[1], t.i])
+    g.players[0].items = ['monster']
+    const pick = evolvedChoice(g, g.players[0], [...menu, ['取消', -1]], -1, {}, { card: 'monster' }, '怪兽 · 拆光建筑，地块归公')
+    first ??= pick
+    assert.equal(pick, first)
+  }
 })

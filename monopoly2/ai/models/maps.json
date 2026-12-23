@@ -1,0 +1,6 @@
+{
+  "std": { "file": "vj.bin", "name": "VJ 998889" },
+  "dubai": { "file": "vj.bin", "name": "VJ 998889" },
+  "venice": { "file": "vj.bin", "name": "VJ 998889" },
+  "fast": { "file": "vm.bin", "name": "VM 998889" }
+}

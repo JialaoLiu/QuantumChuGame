@@ -160,6 +160,8 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
   const income = (path) =>
     path.reduce((n, i) => n + (g.lot(i).type === 'bank' ? g.bankAward : !i ? g.bonus : 0), 0)
   const caps = new Map()
+  // `blind` leaves rival hands out of the advice.
+  const holds = (q, ...cards) => !context.blind && q.items.some((k) => cards.includes(k))
   const waiver = p.items.includes('free')
   const redirect = p.items.includes('redirect')
   const controlNext = p.items.includes('block') || p.items.includes('slow')
@@ -295,14 +297,14 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
     if (home && risk() && !p.items.includes('free')) return home
     const strikes = []
     for (const q of eligible) {
-      if (q === p || !allowed(q) || q.items.includes('free') || g.allied(p, q)) continue
+      if (q === p || !allowed(q) || holds(q, 'free') || g.allied(p, q)) continue
       const paths = exits(q)
       const amount = Math.min(
         ...paths.map((i) => {
           const t = g.lot(i)
           if (t.owner !== p.i) return 0
           const due = g.collectibleRent(q, g.rent(t, 1))
-          return due >= g.highRent && q.items.includes('redirect') ? 0 : due
+          return due >= g.highRent && holds(q, 'redirect') ? 0 : due
         }),
       )
       if (!amount) continue
@@ -330,6 +332,7 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
         : -1
     }
     if (k === 'steal') {
+      if (context.blind) return best(eligible.filter((q) => q !== p), (q) => q.cash)?.i ?? -1
       const desired = (key) => ['coup', 'reverse', 'remote', 'free', 'equal'].includes(key) || rank[key] >= 85
       return (
         best(
@@ -346,7 +349,7 @@ export function pilotChoice(g, p, options, bot, data, context = {}) {
               q !== p &&
               !q.skip &&
               !g.allied(p, q) &&
-              !q.items.some((x) => ['pardon', 'redirect', 'revenge'].includes(x)),
+              !holds(q, 'pardon', 'redirect', 'revenge'),
           ),
           (q) => g.worth(q),
         )?.i ?? -1
