@@ -71,7 +71,7 @@ export class Sound {
   }
   events(list) {
     if (!this.on || !this.ctx) return; for (const { e, t, crit, who, id, big, long } of list) {
-      if (e === 'awake') { this.play('awake'); const s = { arc: 'long', beam: 'melt', rail: 'charge', laser: 'wind' }[id]; if (s) this.play(s); continue; } if (big && (e === 'shot' || e === 'launch')) this.last[e] = -9; if (e === 'bolt' && long) continue;
+      if (e === 'awake') { this.play('awake'); const s = { arc: 'long', beam: 'charge', rail: 'wind' }[id]; if (s) this.play(s); continue; } if (big && (e === 'shot' || e === 'launch')) this.last[e] = -9; if (e === 'bolt' && long) continue;
       if (e === 'tip') { this.play('gem'); continue; }
       if (e === 'patch' || e === 'core') { this.play('found'); continue; }
       if (e === 'spark') { if (who === 'laser') this.play('tick'); continue; }
