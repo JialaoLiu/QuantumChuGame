@@ -1,0 +1,20 @@
+// 最后一道：灯会晕开、四角压暗、一点胶片颗粒。机器和店从同一卷胶片里洗出来
+import * as T from './vendor/three.module.min.js'; import { film } from './keep.js';
+const VS = 'varying vec2 u; void main(){ u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
+export class Post {
+  constructor(r) {
+    this.r = r; this.s = new T.Scene; this.c = new T.Camera; const g = new T.BufferGeometry; g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); this.q = new T.Mesh(g); this.q.frustumCulled = false; this.s.add(this.q); const v = x => ({ value: x }), M = (fs, u) => new T.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: 'precision highp float; varying vec2 u;' + fs, depthTest: false, depthWrite: false, toneMapped: false }), rt = () => new T.WebGLRenderTarget(4, 4, { depthBuffer: false, type: T.UnsignedByteType });
+    this.a = [rt(), rt(), rt()]; this.b = [rt(), rt(), rt()]; this.down = M('uniform sampler2D m; uniform vec2 px; uniform float cut; void main(){ vec3 c = vec3(0.); for (int i = 0; i < 4; i++) c += texture2D(m, u + px * vec2(i & 1, i >> 1) * 2. - px).rgb; c *= .25; float l = max(c.r, max(c.g, c.b)), w = min(c.r, min(c.g, c.b)); gl_FragColor = vec4(c * mix(1., smoothstep(.72, 1., l) * (.45 + .55 * smoothstep(0., .4, l - w)), cut), 1.); }', { m: v(null), px: v(new T.Vector2), cut: v(1) });
+    this.blur = M('uniform sampler2D m; uniform vec2 px; void main(){ vec3 c = texture2D(m, u).rgb * .204; c += (texture2D(m, u + px * 1.4).rgb + texture2D(m, u - px * 1.4).rgb) * .304; c += (texture2D(m, u + px * 3.3).rgb + texture2D(m, u - px * 3.3).rgb) * .094; gl_FragColor = vec4(c, 1.); }', { m: v(null), px: v(new T.Vector2) });
+    this.out = M('uniform sampler2D m, x, y, z; uniform float t, hot, on, as; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main(){ vec3 c = texture2D(m, u).rgb, b = texture2D(x, u).rgb * .3 + texture2D(y, u).rgb * .4 + texture2D(z, u).rgb * vec3(.62, .42, .5); c = 1. - (1. - c) * (1. - b * (.46 + .2 * hot)); c = mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1.06); vec2 q = (u - .5) * vec2(min(as, 1.5), 1.); float d = length(q); c = mix(c, c * vec3(.42, .3, .5), smoothstep(.42, 1.02, d) * (.72 - .4 * hot)); c += (h(gl_FragCoord.xy + fract(t) * 61.) - .5) * .022 * on; gl_FragColor = vec4(c, 1.); }', { m: v(null), x: v(this.a[0].texture), y: v(this.a[1].texture), z: v(this.a[2].texture), t: v(0), hot: v(0), on: v(1), as: v(1) });
+  }
+  size(w, h) { this.n = 0; w = Math.floor(w); h = Math.floor(h); this.w = w; this.h = h; for (const t of [this.r0, this.r4]) t?.dispose(); this.r0 = film(w, h); this.r4 = film(w, h, { samples: 4 }); this.use(0); [4, 8, 16].forEach((k, i) => { for (const q of [this.a[i], this.b[i]]) q.setSize(Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k))); }); }
+  /* 镜头在动：整张重画，要四倍采样；镜头不动：边已经磨好了，不用再磨 */
+  use(n) { this.rt = n ? this.r4 : this.r0; this.f = this.rt.texture; return this.rt; }
+  pass(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
+  draw(V, hot) {
+    const r = this.r; if (!this.f) this.size(r.domElement.width, r.domElement.height); const au = r.autoClear; r.autoClear = false; let src = this.f, sw = this.w, sh = this.h;
+    this.n = (this.n || 0) + 1; if (this.n < 3 || this.n & 1) for (let i = 0; i < 3; i++) { const a = this.a[i], b = this.b[i]; this.down.uniforms.m.value = src; this.down.uniforms.px.value.set(1 / sw, 1 / sh); this.down.uniforms.cut.value = i ? 0 : 1; this.pass(this.down, a); for (const [f, to, x, y] of [[a, b, 1, 0], [b, a, 0, 1]]) { this.blur.uniforms.m.value = f.texture; this.blur.uniforms.px.value.set(x / a.width, y / a.height); this.pass(this.blur, to); } src = a.texture; sw = a.width; sh = a.height; }
+    const o = this.out.uniforms; o.m.value = this.f; o.t.value = V.now / 1000 % 10; this.hot = (this.hot || 0) + (hot - (this.hot || 0)) * .05; o.hot.value = this.hot; o.on.value = V.on; o.as.value = this.w / this.h; this.pass(this.out, null); r.autoClear = au;
+  }
+}
