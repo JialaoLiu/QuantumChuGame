@@ -1,4 +1,5 @@
 // 火和风实时合成（跟着火势变）；动作音是真实录音（snd/fx.m4a）；配乐是自己谱的（snd/*.m4a，tools/music.py）
+import { asset } from './asset.js';
 import FX from './fx.js';
 const LEN = { room: [63, 128], village: [88, 144], wild: [50, 96], fight: [116, 80], tense: [56, 40], space: [76, 128], end: [54, 68] }, LOUD = { room: .62, village: .60, wild: .78, fight: .70, tense: .72, space: .78, end: .74 };
 const R = Math.random, rr = (a, b) => a + R() * (b - a);
@@ -7,12 +8,14 @@ const HZ = 48000, made = {}, raw = (sec, brown) => { const n = HZ * sec | 0, d =
 const echo = (hz) => [0, 1].map(() => { const n = hz * .7 | 0, d = new Float32Array(n); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += ((R() * 2 - 1) - lp) * (.65 - .5 * t); d[i] = lp * Math.pow(1 - t, 3.2); } return d; });
 const early = () => { made.white ||= raw(3, 0); made.brown ||= raw(7, 1); made.echo ||= echo(HZ); };
 export class Sound {
-  constructor() { early(); this.vol = 1; this.ctx = null; this.level = 0; this.next = 0; }
+  constructor() { early(); this.vol = this.vMusic = this.vFx = 1; this.ctx = null; this.level = 0; this.next = 0; }
+  // 建声音设备要占住画面几百毫秒：趁加载时先建好停着，第一次点的时候只管放
+  prime() { try { const c = new (window.AudioContext || window.webkitAudioContext)(); if (c.state === 'running') c.suspend(); this.spare = c; } catch { /* 到点击时再建 */ } }
   start(ctx) {
     if (this.ctx) { if (this.ctx.state !== 'running' && this.vol && !document.hidden) this.wake().catch(() => 0); return; } if (!this.vol && !ctx) return;
-    const c = this.ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const c = this.ctx = ctx || this.spare || new (window.AudioContext || window.webkitAudioContext)(); this.spare = null;
     this.woke = performance.now(); if (c.resume && !ctx) c.resume();
-    const out = c.createGain(); out.gain.value = .8 * this.vol; this.master = out; this.out = c.createGain(); this.muffle = c.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.out.connect(this.muffle); this.muffle.connect(out); this.air = c.createGain(); this.air.connect(out);
+    const out = c.createGain(); out.gain.value = .8 * this.vol; this.master = out; this.out = c.createGain(); this.muffle = c.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.out.connect(this.muffle); this.sfx = c.createGain(); this.sfx.gain.value = this.vFx; this.sfx.connect(out); this.muffle.connect(this.sfx); this.air = c.createGain(); this.air.connect(this.sfx);
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3.5; comp.attack.value = .002; comp.release.value = .16;
     out.connect(comp); comp.connect(c.destination);
     // 小木屋里很短的混响
@@ -23,15 +26,17 @@ export class Sound {
     this.roar = this.loop(this.brown, [['lowpass', 260, .5]], 0);
     this.body = this.loop(this.brown, [['bandpass', 520, .55]], 0, 1.31);
     this.hiss = this.loop(this.white, [['bandpass', 4200, .35], ['highpass', 1500, .3]], 0, .9);
-    this.next = c.currentTime + .2; this.bus = c.createGain(); this.bus.gain.value = 1; this.bus.connect(out); this.fxOut = c.createGain(); this.fxOut.connect(out); this.fxWet = c.createGain(); this.fxWet.gain.value = .25; this.fxWet.connect(conv);
+    this.next = c.currentTime + .2; this.bus = c.createGain(); this.bus.gain.value = this.vMusic; this.bus.connect(out); this.fxOut = c.createGain(); this.fxOut.connect(this.sfx); this.fxWet = c.createGain(); this.fxWet.gain.value = .25; this.fxWet.connect(conv);
     this.load('fx').then((b) => { const d = b.getChannelData(0), n = b.sampleRate * .6 | 0; let i = 0; while (i < n && Math.abs(d[i]) < .01) i++; this.shift = i < n ? Math.max(-.02, Math.min(.12, i / b.sampleRate - .252)) : 0; this.sheet = b; }).catch(() => 0); if (this.want) { const w = this.want; this.want = null; this.music(w); }
   }
   wake() { if (this.ctx.state !== 'running' && this.ctx.state !== this.asked) { this.woke = performance.now(); this.asked = this.ctx.state; } const p = this.ctx.resume(); p.then(() => { this.asked = null; }, () => 0); return p; }
+  // 配乐一路，火、风和动作音一路
+  mix(music, fx) { this.vMusic = music; this.vFx = fx; if (!this.ctx) return; const t = this.ctx.currentTime; this.bus.gain.setTargetAtTime(music, t, .06); this.sfx.gain.setTargetAtTime(fx, t, .06); }
   volume(v) { this.vol = v; if (!this.ctx) { if (v && navigator.userActivation?.isActive) this.start(); return; } if (v && !document.hidden) this.wake(); this.master.gain.setTargetAtTime(.8 * v, this.ctx.currentTime, .08); if (!v) setTimeout(() => { if (!this.vol) this.ctx.suspend(); }, 500); }
-  load(n) { return fetch(`./snd/${n}.m4a`).then((q) => { if (!q.ok) throw new Error(n); return q.arrayBuffer(); }).then((b) => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))); }
+  load(n) { return fetch(asset(`./snd/${n}.m4a`)).then((q) => { if (!q.ok) throw new Error(n); return q.arrayBuffer(); }).then((b) => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))); }
   // 放一段真实录音：fx('hammer', 音量, { 延迟, 音高, 左右 })
   fx(name, v = 1, { at = 0, rate = 1, pan = 0, i, wet = 1 } = {}) {
-    if (!this.sheet || !this.vol || this.ctx.state !== 'running') return; const L = FX[name]; if (!L) return; let k = i ?? (R() * L.length | 0); if (i === undefined && L.length > 1 && k === (this.lastFx ||= {})[name]) k = (k + 1) % L.length; (this.lastFx ||= {})[name] = k; const [o, d] = L[k % L.length], c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.sheet; s.playbackRate.value = rate * rr(.96, 1.04); g.gain.value = v * 1.5; s.connect(g); let n = g; if (pan && c.createStereoPanner) { n = c.createStereoPanner(); n.pan.value = pan; g.connect(n); } n.connect(this.fxOut); if (wet) n.connect(this.fxWet); s.start(c.currentTime + at, Math.max(0, o + (this.shift || 0) - .004), d + .02);
+    if (!this.sheet || !this.vol || !this.vFx || this.ctx.state !== 'running') return; const L = FX[name]; if (!L) return; let k = i ?? (R() * L.length | 0); if (i === undefined && L.length > 1 && k === (this.lastFx ||= {})[name]) k = (k + 1) % L.length; (this.lastFx ||= {})[name] = k; const [o, d] = L[k % L.length], c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.sheet; s.playbackRate.value = rate * rr(.96, 1.04); g.gain.value = v * 1.5; s.connect(g); let n = g; if (pan && c.createStereoPanner) { n = c.createStereoPanner(); n.pan.value = pan; g.connect(n); } n.connect(this.fxOut); if (wet) n.connect(this.fxWet); s.start(c.currentTime + at, Math.max(0, o + (this.shift || 0) - .004), d + .02);
   }
   // 配乐：换场景时慢慢换曲，只留正在放的那首在内存里
   music(name, over) {

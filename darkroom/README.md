@@ -9,7 +9,7 @@
 静态服务器要做到：
 
 - `.js` 返回 `text/javascript`，`.css` 返回 `text/css`，`.webp` 返回 `image/webp`。
-- `index.html`、`.js`、`.css` 返回 `Cache-Control: no-cache`，这样更新后大家刷新就能看到。
+- 缓存不用特别设置：页面每次打开都会先问 `version.json` 现在是哪一版，再按内容编号取文件，更新后普通刷新就是新版。
 - 建议给 `.js` 开 gzip。
 
 需要支持 WebGL 2 的浏览器。

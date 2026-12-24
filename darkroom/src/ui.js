@@ -13,7 +13,7 @@ const PANELS = [
 export class UI {
   constructor({ thumb }) {
     this.thumb = thumb; this.dirty = true; this.bar = make(''); this.bar.id = 'hands'; q('#wrapper').append(this.bar);
-    for (const b of document.querySelectorAll('.menu > .menuBtn')) if (!['restart.', 'save.'].some((k) => b.textContent === _(k)) && !b.classList.contains('volume')) b.remove();
+    for (const b of document.querySelectorAll('.menu > .menuBtn')) if (!['restart.', 'save.'].some((k) => b.textContent === _(k)) && !b.classList.contains('volume') && !b.classList.contains('dev')) b.remove();
     $.Dispatch('stateUpdate').subscribe(() => { this.dirty = true; });
     new MutationObserver(() => { this.dirty = true; }).observe(q('#wrapper'), { childList: true, subtree: true });
     on('view', () => this.show(null));
@@ -30,7 +30,7 @@ export class UI {
   // 每帧问一次，有变化才动
   refresh() {
     if (!this.dirty) return; this.dirty = false;
-    const v = q('.menu .volume'), loud = !!$SM.get('config.soundOn'); if (v) { v.classList.toggle('off', !loud); v.setAttribute('role', 'button'); v.setAttribute('aria-label', loud ? '关掉声音' : '打开声音'); }
+    const v = q('.menu .volume'), loud = !!$SM.get('config.soundOn'); if (v) { v.classList.toggle('off', !loud); v.setAttribute('role', 'button'); v.setAttribute('aria-label', '声音设置'); }
     // 常用的都在同一排，屋里村里一样点，不用来回切
     for (const id of ['lightButton', 'stokeButton', 'gatherButton', 'trapsButton']) { const b = document.getElementById(id); if (b && b.parentNode !== this.bar) this.bar.append(b); }
     for (const p of PANELS) {

@@ -133,7 +133,7 @@ const fHead = /* glsl */`
 uniform highp sampler2D heatTex; uniform sampler2D tBark,tWood,tChar,tBarkN,tWoodN,tCharN; uniform float time; varying vec3 vInfo; varying vec2 vU; varying vec3 vObj; ${NOISE}
 vec4 seg(float t,float slot){ float x=clamp(t*${SEG}.-.5,0.,${SEG - 1}.); int i=int(floor(x)); int j=min(i+1,${SEG - 1});
   return mix(texelFetch(heatTex,ivec2(i,int(slot+.5)),0),texelFetch(heatTex,ivec2(j,int(slot+.5)),0),fract(x)); }
-vec4 gH; float gChar; vec3 gK; vec2 gU;`;
+vec4 gH; float gChar; vec3 gK; vec2 gU,gC;`;
 
 // 从来不烧的木头（墙、门、凳子）：看起来和 woodMaterial 里没烧过的一样，省掉炭和火星的计算
 export function plainWood(tex) {
@@ -166,23 +166,23 @@ export function woodMaterial(tex, heatTex, time, snow = false) {
         vec4 tb=texture2D(tBark,gU), tw=texture2D(tWood,isEnd>.5?vec2(length(vU)*.55+.03*vn(vU*3.),.3+.02*vn(vU*5.)):gU);
         vec3 c=mix(tb.rgb,tw.rgb,step(.5,vInfo.x));
         if(isEnd>.5){ float rr=length(vU); c*=.62+.5*vn(vU*9.); c*=.8+.25*sin(rr*42.+2.*vn(vU*4.)); c=mix(c,c*.35,smoothstep(.86,.95,rr)); }
-        vec2 cu=gU*2.7+.05*vec2(vn(gU*9.),vn(gU*9.+7.)); gK=texture2D(tChar,cu).rgb; float cn=vn3(vObj*17.)*.6+vn3(vObj*46.)*.4;
+        gC=gU*2.7+.05*vec2(vn(gU*9.),vn(gU*9.+7.)); gK=texture2D(tChar,gC).rgb; gChar=0.; if(gH.b>0.){ float cn=vn3(vObj*17.)*.6+vn3(vObj*46.)*.4;
         gChar=smoothstep(cn*.75,cn*.75+.28,gH.b);
-        c=mix(c,c*vec3(.42,.30,.22),smoothstep(.0,.35,gH.b)*(1.-gChar)*.85);
+        c=mix(c,c*vec3(.42,.30,.22),smoothstep(.0,.35,gH.b)*(1.-gChar)*.85); }
         c=mix(c,vec3(.017,.015,.014)*(.6+gK.b),gChar);
         // 烧透以后表面挂白灰
-        float ash=smoothstep(.52,.12,gH.g)*smoothstep(.35,.62,vn3(vObj*23.)*.6+gK.b*.5)*gChar;
-        c=mix(c,vec3(.36,.335,.31)*(.6+.6*gK.b),ash*.85);
+        if(gChar>0.&&gH.g<.52){ float ash=smoothstep(.52,.12,gH.g)*smoothstep(.35,.62,vn3(vObj*23.)*.6+gK.b*.5)*gChar;
+        c=mix(c,vec3(.36,.335,.31)*(.6+.6*gK.b),ash*.85); }
         ${snow ? 'diffuseColor.rgb=mix(c,vec3(.62,.68,.78),smoothstep(.35,.75,inverseTransformDirection(normalize(vNormal),viewMatrix).y+.5*vn3(vWs*6.)-.25));' : 'diffuseColor.rgb=c;'}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.92,.78,gChar);')
       .replace('#include <normal_fragment_maps>', /* glsl */`
         { vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(gU),s1=dFdy(gU);
           vec3 q1p=cross(q1,normal),q0p=cross(normal,q0); vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y;
           float dd=max(dot(T,T),dot(B,B)); float k=dd==0.?0.:faceDirection*inversesqrt(dd);
-          vec3 nb=texture2D(tBarkN,gU).xyz*2.-1.,nw=texture2D(tWoodN,gU).xyz*2.-1.,nc=texture2D(tCharN,gU*2.7+.05*vec2(vn(gU*9.),vn(gU*9.+7.))).xyz*2.-1.;
+          vec3 nb=texture2D(tBarkN,gU).xyz*2.-1.,nw=texture2D(tWoodN,gU).xyz*2.-1.,nc=texture2D(tCharN,gC).xyz*2.-1.;
           vec3 n=mix(vInfo.x<.5?nb:nw,nc,gChar); normal=normalize(T*k*n.x+B*k*n.y+normal*max(n.z,.2)); }`)
       .replace('#include <emissivemap_fragment>', /* glsl */`
-        { float h=smoothstep(.26,1.,gH.r); float fl=.55+.9*vn3(vObj*7.+vec3(0.,time*.55,time*.3))*(.7+.6*vn3(vObj*31.+time*.8));
+        if(gChar>0.&&gH.r>.26){ float h=smoothstep(.26,1.,gH.r); float fl=.55+.9*vn3(vObj*7.+vec3(0.,time*.55,time*.3))*(.7+.6*vn3(vObj*31.+time*.8));
           float crack=gK.r*.95+gK.g*.42, patchy=smoothstep(.45,.95,h*.8+.5*vn3(vObj*13.+3.)-.12);
           vec3 wn=inverseTransformDirection(normal,viewMatrix); float under=smoothstep(.55,-.65,wn.y); float reg=smoothstep(.42,.80,vn3(vObj*6.5+11.)*.62+vn3(vObj*19.)*.22+.20*under+.10*h); float e=(crack*crack*(.012+.85*reg)+patchy*reg*(.06+.30*under))*gChar*fl;
                     vec3 em=mix(vec3(1.,.085,.006),vec3(1.,.30,.05),clamp(h*e*.9,0.,1.));

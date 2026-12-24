@@ -74,24 +74,24 @@ export class WorldMap {
     World.drawMap = () => { if (!$('#map').length) $('<div>').attr('id', 'map').appendTo('#worldOuter'); this.dirty = true; };
   }
   build() {
-    if (this.me) return; const paper = parchment(N); paper.className = 'paper'; this.sheet.style.width = this.sheet.style.height = N + 'px'; this.wash = canvas(N); this.ink = canvas(N); this.sheet.append(paper, this.wash, this.ink);
+    if (this.me) return; const paper = parchment(N); paper.className = 'paper'; this.sheet.style.width = this.sheet.style.height = N + 'px'; this.paper = paper; this.wash = canvas(N); this.ink = canvas(N); this.top = canvas(N); this.top.className = 'top'; { const m = 80, q = (N >> 1) + m * 2, s = canvas(q), d = s.getContext('2d'); d.shadowColor = '#000c'; d.shadowBlur = 22; d.shadowOffsetX = q; d.shadowOffsetY = 7; d.drawImage(paper, m - q, m, N >> 1, N >> 1); s.className = 'shade'; s.style.cssText = `left:${-m * 2}px;top:${-m * 2}px;width:${q * 2}px;height:${q * 2}px`; this.sheet.append(s, this.top); }
     const c = paper.getContext('2d'), p = new Pen(c), m = PAD * T * .62; // 边框和罗盘
     for (const [k, w] of [[m, 2.2], [m + 7, 1]]) p.at(0, 0, 1, 3).line([[k, k], [N - k, k], [N - k, N - k], [k, N - k]], { close: true, w, color: '#3a2413a0' });
     p.at(N - PAD * T * 1.9, N - PAD * T * 1.9, T * 2.1, 8); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, L = i % 2 ? .55 : 1; p.line([[Math.cos(a - .3) * .2, Math.sin(a - .3) * .2], [Math.cos(a) * L, Math.sin(a) * L], [Math.cos(a + .3) * .2, Math.sin(a + .3) * .2]], { fill: i % 2 ? null : '#3a241350', color: '#3a2413a0' }); } c.font = `${T * .9}px KaiTi,STKaiti,serif`; c.fillStyle = '#3a2413c0'; c.textAlign = 'center'; c.fillText('北', p.x, p.y - T * 2.35);
-    this.path = canvas(N); this.sheet.append(this.path); this.me = el('me', this.sheet); this.me.append(el('dot')); this.sheet.append(el('sheen'));
+    this.path = canvas(N); this.me = el('me', this.sheet); this.me.append(el('dot')); this.sheet.append(el('sheen'));
   }
   px(i) { return (i + PAD + .5) * T; }
   show(on) {
     this.on = on; this.root.classList.toggle('on', on); if (!on) { clearInterval(this.hold); return; }
-    this.build(); for (const c of [this.wash, this.ink, this.path]) c.getContext('2d').clearRect(0, 0, N, N); this.known = new Map(); this.trail = []; this.x = this.tx = World.curPos[0]; this.y = this.ty = World.curPos[1]; this.zoom = 1; this.z = this.fit(); this.cx = this.cy = this.px(R); this.dirty = true;
+    this.build(); for (const c of [this.wash, this.ink, this.path]) c.getContext('2d').clearRect(0, 0, N, N); this.known = new Map(); this.all = true; this.trail = []; this.x = this.tx = World.curPos[0]; this.y = this.ty = World.curPos[1]; this.zoom = 1; this.z = this.fit(); this.cx = this.cy = this.px(R); this.dirty = true;
   }
   fit() { return Math.min(innerWidth, innerHeight - 40) / N; }
   draw() {
     this.dirty = false; if (!World.state) return; const { map, mask } = World.state, w = this.wash.getContext('2d'), c = this.ink.getContext('2d'), p = new Pen(c), big = [], kind = (i, j) => map[i][j] + (map[i][j] === 'P' && World.outpostUsed(i, j) ? 'u' : '');
-    let redo = false; for (const [q, v] of this.known) if (kind(Math.floor(q / 99), q % 99) !== v) { redo = true; break; } if (redo) c.clearRect(0, 0, N, N); // 地标和名字会伸出格子，变了就整张重画
+    let redo = false; for (const [q, v] of this.known) if (kind(Math.floor(q / 99), q % 99) !== v) { redo = true; break; } if (redo) { c.clearRect(0, 0, N, N); this.all = true; } const box = [N, N, 0, 0], grow = (x, y) => { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }; // 地标和名字会伸出格子，变了就整张重画
     for (let i = 0; i < SIDE; i++) for (let j = 0; j < SIDE; j++) {
       if (!mask[i][j]) continue; const key = kind(i, j); if (!redo && this.known.get(i * 99 + j) === key) continue; const fresh = !this.known.has(i * 99 + j); this.known.set(i * 99 + j, key);
-      const t = map[i][j], k = t[0], x = this.px(i), y = this.px(j), r = rnd(i * 733 + j * 31 + 7);
+      const t = map[i][j], k = t[0], x = this.px(i), y = this.px(j), r = rnd(i * 733 + j * 31 + 7); grow(x, y);
       if (fresh) { const col = { ';': '70,88,48', ',': '150,120,48', '.': '120,104,84', '#': '120,104,84' }[k] || '130,90,50', g = w.createRadialGradient(x, y, 0, x, y, T * 1.15); g.addColorStop(0, `rgba(${col},${k === ';' ? .30 : .17})`); g.addColorStop(1, `rgba(${col},0)`); w.fillStyle = g; w.fillRect(x - T * 1.2, y - T * 1.2, T * 2.4, T * 2.4); }
       if (ICON[k]) { big.push([i, j]); continue; }
       if (k === ';') for (let q = 0; q < 2; q++) { const s = T * (.40 + r() * .16); p.at(x + (q ? .24 : -.22) * T + (r() - .5) * 5, y + (q ? .16 : -.12) * T + (r() - .5) * 5, s, r() * 1e6 | 0); p.line([[0, .75], [0, .4]]).line([[-.5, .45], [0, -.95], [.5, .45]], { close: true, fill: '#8d8c55', w: 1.2 }).hatch(.06, -.4, .22, .3, 3, .1, .1); }
@@ -103,7 +103,9 @@ export class WorldMap {
       const t = map[i][j], k = t[0], x = this.px(i), y = this.px(j), done = t.length > 1 || (k === 'P' && World.outpostUsed(i, j)); c.save(); if (done) c.globalAlpha = .45; p.at(x, y, T * (k === 'A' ? .95 : k === 'P' ? .55 : .85), i * 91 + j); ICON[k](p);
       const name = k === 'A' ? '村庄' : k === 'P' ? '' : LABEL(World.LANDMARKS[k]?.label || ''); if (name) { c.font = `${T * .46}px KaiTi,STKaiti,"Kaiti SC",serif`; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#dcc597b0'; c.strokeText(name, x, y + T * 1.22); c.fillStyle = INK; c.fillText(name, x, y + T * 1.22); }
       if (t.length > 1) p.line([[-.8, .75], [.8, -.75]], { color: '#8a2a1a', w: 2.4 }); c.restore(); }
-    const [a, b] = World.curPos; if (a !== this.tx || b !== this.ty) { const q = this.path.getContext('2d'); q.strokeStyle = '#8a2a1a90'; q.lineWidth = 2.2 * T / 36; q.setLineDash([4, 5]); q.beginPath(); q.moveTo(this.px(this.tx), this.px(this.ty)); q.lineTo(this.px(a), this.px(b)); q.stroke(); this.me.classList.toggle('flip', a < this.tx); this.tx = a; this.ty = b; }
+    const [a, b] = World.curPos; if (a !== this.tx || b !== this.ty) { const q = this.path.getContext('2d'); q.strokeStyle = '#8a2a1a90'; q.lineWidth = 2.2 * T / 36; q.setLineDash([4, 5]); q.beginPath(); q.moveTo(this.px(this.tx), this.px(this.ty)); q.lineTo(this.px(a), this.px(b)); q.stroke(); this.me.classList.toggle('flip', a < this.tx); grow(this.px(this.tx), this.px(this.ty)); grow(this.px(a), this.px(b)); this.tx = a; this.ty = b; }
+    // 纸、水彩、墨线、脚印合成一张，只重画变了的那一块
+    if (this.all) { box[0] = box[1] = 0; box[2] = box[3] = N; this.all = false; } if (box[2] < box[0]) return; const o = this.top.getContext('2d'), m = T * 4, X = Math.max(0, Math.floor(box[0] - m)), Y = Math.max(0, Math.floor(box[1] - m)), W = Math.min(N, Math.ceil(box[2] + m)) - X, H = Math.min(N, Math.ceil(box[3] + m)) - Y; o.clearRect(X, Y, W, H); for (const [q, how] of [[this.paper, 'source-over'], [this.wash, 'multiply'], [this.ink, 'source-over'], [this.path, 'source-over']]) { o.globalCompositeOperation = how; o.drawImage(q, X, Y, W, H, X, Y, W, H); } o.globalCompositeOperation = 'source-over';
   }
   step(dt, t) {
     if (!this.on || !this.me) return; if (this.dirty) this.draw(); const k = 1 - Math.exp(-dt * 11), s = 1 - Math.exp(-dt * 4);
