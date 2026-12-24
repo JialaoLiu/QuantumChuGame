@@ -16,6 +16,7 @@ import { WorldMap } from './map.js';
 import { dev } from './dev.js';
 import { asset } from './asset.js';
 import { Mix } from './mix.js';
+import { menu } from './menu.js';
 import { ground, stones, coals, wall, Door, Sparks } from './props.js';
 import { Stock } from './stock.js';
 import { Still, size as bench, weigh } from './still.js';
@@ -31,8 +32,9 @@ const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: '
 r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setClearColor(0, 1);
 canvas.addEventListener('webglcontextrestored', () => { try { bakeTextures(r, tex); out.dirty = 3; r.shadowMap.needsUpdate = true; resize(); } catch { /* 还没搭好，后面自己会烘 */ } }); // 平板会回收后台网页的显存：原地重烘，不刷新页面，探险途中也不丢东西
 r.debug.checkShaderErrors = args.has('debug') && !args.has('fast'); // 正式玩时不逐个查着色程序，省掉等待
-// 不动的东西存成底图，每帧只画会动的（eco=0 是老画法，只留着对比用）。核显、平板再把火的格子和抗锯齿放低一档
-const heft = weigh(r), weak = args.has('weak') ? args.get('weak') !== '0' : touch || heft > 2.4; let eco = args.get('eco') !== '0';
+// 画质三档：2 高，什么都实时画，树摇、星闪、云飘、镜头轻晃都在；1 中，房子和地面存成底图，树、雪、天照样实时动；0 低，只画人、雪和火。自动时先掂量显卡再挑
+const heft = weigh(r); let want = args.get('tier') ?? (args.get('eco') === '0' ? '2' : null); if (want === null) try { want = localStorage.getItem('darkroom-quality'); } catch { /* 用自动 */ }
+want = /^[012]$/.test(want) ? +want : 'auto'; const guess = () => (touch || heft > 5 ? 0 : heft > 1.8 ? 1 : 2); let tier = want === 'auto' ? guess() : want, weak = tier === 0, eco = tier < 2;
 const Q = QS[/^[012]$/.test(args.get('q')) ? +args.get('q') : weak ? 0 : 1];
 r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
 
@@ -74,10 +76,10 @@ const spot = { sit: [-1.5, -.75], stand: [-1.28, -.62] };
 let camZ = 3.5; const game0 = {};
 function resize() {
   const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, pr = Math.min(dpr, Q.pr) * scaleQ; const cr = Math.min(Math.max(dpr, 1), 2); if (canvas.width !== Math.floor(w * cr) || canvas.height !== Math.floor(h * cr)) { r.setPixelRatio(cr); r.setSize(w, h, false); } // 大小没变就别动画布，不然会闪一下黑
-  bench(Math.round(w * pr), Math.round(h * pr)); cam.aspect = w / h; camZ = cam.aspect > 1 ? 3.3 : lerp(4.5, 3.3, clamp((cam.aspect - .46) / .54, 0, 1)); post.resize(Math.round(w * pr), Math.round(h * pr), eco ? ECO_AA : Q.msaa); cam.updateProjectionMatrix(); outCam.aspect = cam.aspect; outCam.updateProjectionMatrix(); out.snow.material.uniforms.px.value = h * pr; game0.arena?.resize(w, h, pr); game0.flight?.resize(w, h, pr);
+  bench(Math.round(w * pr), Math.round(h * pr)); cam.aspect = w / h; camZ = cam.aspect > 1 ? 3.3 : lerp(4.5, 3.3, clamp((cam.aspect - .46) / .54, 0, 1)); post.resize(Math.round(w * pr), Math.round(h * pr), [0, 2, 4][tier]); cam.updateProjectionMatrix(); outCam.aspect = cam.aspect; outCam.updateProjectionMatrix(); out.snow.material.uniforms.px.value = h * pr; game0.arena?.resize(w, h, pr); game0.flight?.resize(w, h, pr);
   const n = clamp((cam.aspect - .46) / 1.1, 0, 1); for (const [k, a, b] of ROOMY) store.move(k, a.map((v, i) => lerp(v, b[i], n))); spot.sit = [lerp(-.62, -1.5, n), lerp(-1.35, -.78, n)]; spot.stand = [lerp(-.62, -1.30, n), lerp(-1.3, -.66, n)];
 }
-const ECO_AA = +(args.get('aa') ?? (weak ? 0 : 4)); let simT = 0; let scaleQ = 1, calm = false, rest = 0, nap = 7500; const floorQ = Math.min(1, Q.low / Math.min(devicePixelRatio || 1, Q.pr)); scaleQ = Math.max(scaleQ, floorQ); addEventListener('resize', resize); resize();
+let simT = 0, showQ = null; let scaleQ = 1; const calm = false; addEventListener('resize', resize); resize();
 
 // ---------- 规则 ----------
 const see = args.get('see');
@@ -234,7 +236,7 @@ function frame(dt) {
     r.setRenderTarget(post.scene); r.clear(); r.render(out.scene, outCam); post.settle(); post.run(expo, t); canvas.style.cursor = 'default'; return;
   }
   stranger.step(dt, t, g.builder, spot); store.step(dt);
-  simT += dt; if (simT > .0155 || !eco) { const turn = Q.lite && (eco || touch) ? +beat : undefined; renderSources(turn); fluid.step(Math.min(simT, 1 / 40), t, wind + door.open * 1.1, turn); simT = 0; beat = !beat; } // 火每秒算六十次就够，屏幕刷新再快也不多算
+  simT += dt; if (simT > .0155) { const turn = weak ? +beat : undefined; renderSources(turn); fluid.step(Math.min(simT, 1 / 40), t, wind + door.open * 1.1, turn); simT = 0; beat = !beat; } // 火每秒算六十次就够，屏幕刷新再快也不多算
   // 火光：强度跟着火势，抖动幅度小火大、大火小
   const amp = lerp(.42, .20, clamp(P, 0, 1)); flick = lerp(flick, (n1(t * 9.5) * .5 + n1(t * 21 + 7) * .3 + n1(t * 3.1 + 3) * .5 - .65) * 2, .5); const f = 1 + amp * flick;
   const c = fire.center, lum = Math.pow(Math.min(P, 3.2), .82);
@@ -258,23 +260,20 @@ let prev = 0, hz = 60, last = 0, skip = 0; const gaps = [];
 // 每秒约 60 帧就够：高刷屏上隔几次刷新画一帧，间隔均匀；窗口不在前面时再减半
 function due(now) {
   const g = now - last; last = now; if (g > 2 && g < 40) { gaps.push(g); if (gaps.length > 40) { gaps.sort((a, b) => a - b); hz = 1000 / gaps[20]; gaps.length = 0; } }
-  if (eco) { // 屏幕刷新一次画一次；跟不上就改成固定隔一次画一次，间隔始终均匀，过一阵再试
+  { // 屏幕刷新一次画一次；跟不上就改成固定隔一次画一次，间隔始终均匀，过一阵再试
     if (g > 2 && g < 200) { late += ((g > 1500 / hz ? 1 : 0) - late) * .02; if (pace === 1 && hz > 85 && late > .22 && now - since > 2500) { pace = 2; since = now; hold = Math.min(hold * 2, 120000); late = 0; } else if (pace === 2 && now - since > hold) { pace = 1; since = now; late = 0; } }
     if (++skip < pace) return false; skip = 0; return true;
   }
-  const every = Math.max(1, Math.round(hz / 60)) * ((touch || document.hasFocus()) && !calm ? 1 : 2); if (++skip < every) return false; skip = 0; return true;
 }
-let pace = 1, late = 0, since = 0, hold = 7500;
+let pace = 1, late = 0, since = 0, hold = 7500; const ft = [];
+function setTier(n) { if (n === tier) return; tier = n; weak = n === 0; eco = n < 2; out.live = n === 1; scaleQ = 1; ft.length = 0; inRoom.drop(); inOut.drop(); out.dirty = 3; resize(); showQ?.(); }
+showQ = menu({ quality: () => ({ want, tier }), pick: (v) => { want = v; try { localStorage.setItem('darkroom-quality', v); } catch { /* 记不住就算了 */ } setTier(v === 'auto' ? guess() : v); } }); out.live = tier === 1;
 function loop(now) {
   requestAnimationFrame(loop); // 先约好下一帧：这一帧就算出错，画面也不会从此停住
-  if (calm && now > rest) { calm = false; slow = 0; frames = 0; }
-  if (!game.manual && due(now)) { const raw = (now - prev) / 1000; prev = now; const dt = clamp(raw, .001, eco ? 1 / 12 : 1 / 24); frame(dt);
+  if (!game.manual && due(now)) { const raw = (now - prev) / 1000; prev = now; const dt = clamp(raw, .001, 1 / 12); frame(dt);
     // 清晰度保持满的。只有长时间连每秒四十帧都跑不到的机器，才把场景分辨率降一点保住流畅
-    if (raw < .2 && document.hasFocus() && !calm && game0.ready > 1) { slow = lerp(slow || raw, raw, .03); frames++;
-      if (eco) { if (weak && frames > 150 && slow > 1 / 46 && scaleQ > .75) { scaleQ = Math.max(.75, scaleQ * .86); frames = 0; resize(); } }
-      else if (frames > 300 && slow > 1 / 40 && scaleQ > floorQ) { if (raised) { raised = false; drops++; } scaleQ = Math.max(floorQ, scaleQ * .88); frames = 0; resize(); }
-      else if (frames > 300 && slow > 1 / 34) { calm = true; rest = now + (nap = Math.min(nap * 2, 240000)); } // 实在太慢就先减半，过一阵再试全速
-      else if (frames > 900 && slow < 1 / 57 && scaleQ < 1 && drops < 1) { raised = true; scaleQ = Math.min(1, scaleQ / .88); frames = 0; resize(); } } }
+    if (raw < .2 && document.hasFocus() && game0.ready > 1) { slow = lerp(slow || raw, raw, .03); ft.push(raw); if (ft.length >= 150) { const m = ft.sort((a, b) => a - b)[75]; ft.length = 0;
+      if (m > 1 / 46) { if (want === 'auto' && tier > 0) setTier(tier - 1); else if (tier === 0 && scaleQ > .75) { scaleQ = Math.max(.75, scaleQ * .86); resize(); } } } } }
 }
 // 接着上次的火：直接摆成已经烧了一阵的样子
 if (g.fire > 0) { const n = [0, 2, 2, 3, 4][g.fire]; for (let i = 0; i < n; i++) { yaw += 1.4; fire.toss(new THREE.Vector3(.1, .5 + i * .2, 0), tmp.set(0, .1, 0), .25, yaw); } for (const L of fire.logs) if (!L.twig) L.T.fill(g.fire > 1 ? .8 : .4); fire.embers = .5; fire.coal = .4; }

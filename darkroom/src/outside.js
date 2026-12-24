@@ -108,7 +108,7 @@ export class Outside {
   }
   focus() {}
   // 省力画法用：哪些每帧都在动；镜头停稳；只留院子里那盏火光，或者只去掉它
-  moving(o) { return o === this.smoke || o === this.snow || o === this.shadeF || this.glows.includes(o.material) || !!o.userData.kind; }
+  moving(o) { return (this.live && (o === this.sky || o === this.trees.mesh)) || o === this.smoke || o === this.snow || o === this.shadeF || this.glows.includes(o.material) || !!o.userData.kind; }
   still(cam) { this.cam = [...this.camT]; this.camera(cam, 0); }
   only(fire) {
     const L = [this.moon, this.hemi, this.spill, ...this.lamps], was = L.map((l) => l.intensity), T = this.TU, c = ['moonC', 'sky', 'gnd', 'fogC'].map((k) => [T[k].value, T[k].value.clone()]), lc = T.lc.value.map((v) => v.clone()), fog = this.scene.fog.color.clone(), s = this.spill;
