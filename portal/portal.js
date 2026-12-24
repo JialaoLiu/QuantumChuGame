@@ -206,7 +206,7 @@
     z.addEventListener('touchend', release); z.addEventListener('touchcancel', release);
   });
 
-  // Keep the other pictures as compressed bytes only (about 1 MB in total); nothing is decoded until it is shown.
+  // Keep the other pictures as compressed bytes only (about 2 MB in total); nothing is decoded until it is shown.
   // Neighbours first, four at a time: a far away server costs a round trip per file.
   function warm() {
     if (conn.saveData || /2g/.test(conn.effectiveType || '') || !window.fetch) return Promise.resolve();
