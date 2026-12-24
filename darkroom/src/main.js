@@ -113,7 +113,7 @@ on('builderStokes', () => { stranger.act = 2.4; toss(new THREE.Vector3(spot.stan
 const mix = new Mix(sound);
 const S = { pan: null, px: 0, igniting: 0, held: null, id: null, moved: false };
 const devUI = dev(); start(PRE[see]); devUI(); mix.start();
-arena = new Arena(time, Q.shadow * 2); arena.resize(innerWidth, innerHeight, r.getPixelRatio()); game0.arena = arena; arena.sound = sound; const flight = game0.flight = new Flight(); flight.resize(innerWidth, innerHeight, r.getPixelRatio()); map = new WorldMap(); const ui = new UI({ thumb }); jQuery.Dispatch('stateUpdate').subscribe(() => { dirty = true; });
+arena = new Arena(time, Q.shadow * 2); arena.resize(innerWidth, innerHeight, r.getPixelRatio()); game0.arena = arena; arena.sound = sound; const flight = game0.flight = new Flight(); flight.resize(innerWidth, innerHeight, r.getPixelRatio()); map = new WorldMap(); if (view === 'world') map.show(true); const ui = new UI({ thumb }); jQuery.Dispatch('stateUpdate').subscribe(() => { dirty = true; });
 function rulesStep(dt) {
   for (let i = queue.length - 1; i >= 0; i--) if (time.value >= queue[i].t) queue.splice(i, 1)[0].fn();
   fire.govern(S.igniting > 0 ? 0 : g.fire, dt); ui.refresh();
