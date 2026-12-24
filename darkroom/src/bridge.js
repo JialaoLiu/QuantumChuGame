@@ -1,5 +1,6 @@
 // 原版游戏（public/adr，MPL-2.0）和画面之间的接线：规则、计时、存档全由原版负责，
 // 这里只把“发生了什么”告诉画面和声音，并把当前状态读出来。
+import { keepTrip, resumeTrip } from './trip.js';
 const handlers = {};
 export const on = (name, fn) => { (handlers[name] ||= []).push(fn); };
 export const emit = (name, ...args) => { for (const fn of handlers[name] || []) fn(...args); };
@@ -68,7 +69,7 @@ const SAVE = 'darkroom-save', OLD = 'darkroom-1';
 export function start(preset) {
   if (preset) { Engine.saveGame = () => {}; Engine.deleteSave = () => location.reload(); Engine.import64 = () => {}; Engine.init({ state: toState(preset) }); return; }
   try { const old = localStorage.getItem(OLD); if (old && !localStorage.getItem(SAVE)) localStorage.setItem(SAVE, JSON.stringify(toState(JSON.parse(old)))); } catch { /* 旧存档读不出来就从头开始 */ }
-  Engine.init();
+  keepTrip(); Engine.init(); resumeTrip();
   // 陌生人倒下到森林出现有 15 秒，原版在这期间刷新就再也等不到森林；补上这一下
   if ($SM.get('game.builder.level') >= 1 && $SM.get('stores.wood') === undefined) Engine.setTimeout(Room.unlockForest, Room._NEED_WOOD_DELAY);
 }
