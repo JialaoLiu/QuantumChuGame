@@ -268,7 +268,7 @@ var Path = {
 
 		if(store.type == 'weapon') {
 			$('<div>').addClass('row_key').text(_('damage')).appendTo(tt);
-			$('<div>').addClass('row_val').text(World.getDamage(key)).appendTo(tt);
+			$('<div>').addClass('row_val').text(World.getDamage(key) === 'stun' ? '眩晕' : World.getDamage(key)).appendTo(tt);
 		} else if(store.type == 'tool' && store.desc != "undefined") {
 			$('<div>').addClass('row_key').text(store.desc).appendTo(tt);
 		}

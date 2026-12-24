@@ -97,7 +97,11 @@ body[data-open]::after{content:"";position:fixed;left:0;right:0;bottom:0;height:
 #outfitting{position:fixed;left:50%;bottom:calc(var(--foot) + 66px);width:min(460px,92vw);margin-left:calc(min(460px,92vw)/-2);max-height:min(62vh,560px);box-sizing:border-box;overflow:hidden auto;scrollbar-width:none;padding:34px 40px 30px;color:#3a2413;text-shadow:none;background:var(--paper,#d8bf8c) center/100% 100%;pointer-events:auto;font-size:16px}
 .location:not(.engine-active) #outfitting{pointer-events:none}
 .outfitRow{display:grid;grid-template-columns:1fr auto;align-items:center;min-height:38px;border-bottom:1px dashed #3a241333;position:relative}.outfitRow>.row_val{text-align:right}#outfitting .outfitRow .row_val:has(.upBtn){grid-column:2}
-.outfitRow .tooltip{display:none;position:absolute;left:7em;top:8px;gap:0 6px;font-size:12px;opacity:.6;pointer-events:none}.outfitRow:hover .tooltip{display:flex}#outfitting :is(.upBtn,.dnBtn,.upManyBtn,.dnManyBtn):hover{color:#8a2a1a}
+/* 说明写在名字下面一行，不和加减按钮抢地方，平板也看得到 */
+.outfitRow>.tooltip{grid-column:1;grid-row:2;font-size:12px;line-height:1.35;letter-spacing:0;opacity:.7;pointer-events:none}.outfitRow>.tooltip>*{display:inline;white-space:nowrap;text-align:left}.outfitRow>.tooltip>.row_val::before{content:"\2060\00a0"}.outfitRow>.tooltip>.row_key:not(:first-child)::before{content:" "}.outfitRow>.tooltip>.row_key:not(:first-child){margin-left:5px}
+#outfitting .outfitRow:has(>.tooltip){padding:2px 0;grid-template-columns:minmax(0,1fr) auto}#outfitting .outfitRow:not(:has(>.tooltip))>.row_val{display:block;text-align:center;width:calc(136px + 2.6em)}.outfitRow>.tooltip>.row_key:empty+.row_key{margin-left:0!important}#outfitting .outfitRow:has(>.tooltip)>.row_key{line-height:1.3}#outfitting .outfitRow:has(>.tooltip)>.row_val{grid-row:1/3}
+@media(max-width:640px){#outfitting{padding:30px 24px 26px}#outfitting .outfitRow>.row_val:has(.upBtn){grid-template-columns:repeat(2,28px) 2em repeat(2,28px)}#outfitting .outfitRow:not(:has(>.tooltip))>.row_val{width:calc(112px + 2em)}}
+#outfitting :is(.upBtn,.dnBtn,.upManyBtn,.dnManyBtn):hover{color:#8a2a1a}
 #bagspace{text-align:right;opacity:.7;font-size:14px;margin-bottom:4px}
 #perks{position:fixed;left:var(--pad);top:calc(70px + env(safe-area-inset-top));max-width:210px}.perkRow{position:relative;opacity:.8}.engine-active .perkRow{pointer-events:auto}.perkRow .tooltip{display:none;font-size:13px;opacity:.7}.perkRow:hover .tooltip{display:block}
 
