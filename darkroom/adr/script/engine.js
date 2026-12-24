@@ -867,7 +867,7 @@
   };
 
   function eventNullifier(e) {
-    return $(e.target).hasClass('menuBtn');
+    return $(e.target).is('.menuBtn, input, textarea, select'); // sliders and text boxes need the mouse too
   }
 
   function eventPassthrough(e) {
