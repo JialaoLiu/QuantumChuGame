@@ -1,9 +1,10 @@
 // 库存变成场景里的实物：少的时候一件是一件，多了按比例堆高；每次增减都有东西落上去或被拿走
 import * as THREE from 'three';
 import { loadActor, snowOn } from './actor.js';
+import { ready } from './prep.js';
 import { flat } from './outside.js';
 const PI = Math.PI, tint = new THREE.Color(), rnd = (i, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7 + 3.3) * 43758.5453; return s - Math.floor(s); };
-const files = {}; const parts = (snow) => files[snow] ||= loadActor('stock').then((f) => { const o = {}; f.scene.traverse((m) => { if (!m.isMesh) return; if (!files.m) files.m = {}; const M = files.m[snow] ||= (() => { const q = m.material.clone(); if (snow) snowOn(q, .10); return q; })(); o[m.name] = { geo: flat(m), mat: M }; }); return o; });
+const files = {}; const parts = (snow, scene) => files[snow] ||= loadActor('stock').then(async (f) => { const o = {}; f.scene.traverse((m) => { if (!m.isMesh) return; if (!files.m) files.m = {}; const M = files.m[snow] ||= (() => { const q = m.material.clone(); if (snow) snowOn(q, .10); return q; })(); o[m.name] = { geo: flat(m), mat: M }; }); const g = Object.values(o)[0], one = new THREE.InstancedMesh(g.geo, g.mat, 1); one.castShadow = one.receiveShadow = true; one.setColorAt(0, white); await ready(one, scene); one.dispose(); return o; });
 // 摆法：给出第 i 件的位置 [x, y, z, 绕x, 绕y, 绕z]，按"从小堆长成大堆"的顺序排好
 const grow = (list, key) => list.map((p, i) => [key(p) + rnd(i) * .01, p]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
 const LAY = {
@@ -29,20 +30,20 @@ export class Stock {
   constructor(scene, spots, { scale = 1, h = () => 0, snow = 0, blocks } = {}) { this.scene = scene; this.spots = spots; this.k = scale; this.h = h; this.snow = snow; this.p = {}; this.o = new THREE.Object3D(); this.o.rotation.order = 'YXZ'; this.root = new THREE.Matrix4(); this.moved = false; this.blocks = blocks; }
   pile(id) {
     const D = PILE[id], q = this.p[id] = { id, D, lay: D.lay().slice(0, this.spots[id][5] || 999), n: 0, v: 0, fly: [], root: new THREE.Matrix4(), ms: [], base: null }; this.seat(q); this.blocks?.(id, this.spots[id]);
-    parts(this.snow).then((P) => { const G = 6, N = D.mesh.length, inst = (g, n) => { const m = new THREE.InstancedMesh(g.geo, g.mat, n); m.castShadow = m.receiveShadow = true; m.setColorAt(0, white); m.count = 0; this.scene.add(m); return m; }; q.ms = D.mesh.map((k) => inst(P[k], Math.ceil(q.lay.length / N) + G)); if (D.base) q.base = inst(P[D.base], (D.bx || 1) * (D.bz || 1)); this.draw(q); this.moved = true; }); return q;
+    parts(this.snow, this.scene).then((P) => { const G = 6, N = D.mesh.length, inst = (g, n) => { const m = new THREE.InstancedMesh(g.geo, g.mat, n); m.castShadow = m.receiveShadow = true; m.setColorAt(0, white); m.count = 0; this.scene.add(m); return m; }; q.ms = D.mesh.map((k) => inst(P[k], Math.ceil(q.lay.length / N) + G)); if (D.base) q.base = inst(P[D.base], (D.bx || 1) * (D.bz || 1)); this.draw(q); this.moved = true; }); return q;
   }
   seat(q) { const [x, z, ry = 0, s = 1] = this.spots[q.id]; this.o.position.set(x, this.h(x, z), z); this.o.rotation.set(0, ry, 0); this.o.scale.setScalar(this.k * s); this.o.updateMatrix(); q.root.copy(this.o.matrix); }
   // 每样东西先各画一件（画在看不见的地方），第一次出现时不卡
-  async warm() { const P = await parts(this.snow), L = []; for (const k in P) { const m = new THREE.InstancedMesh(P[k].geo, P[k].mat, 1); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; m.setColorAt(0, white); m.setMatrixAt(0, new THREE.Matrix4()); this.scene.add(m); L.push(m); } return L; }
+  async warm() { const P = await parts(this.snow, this.scene), L = []; for (const k in P) { const m = new THREE.InstancedMesh(P[k].geo, P[k].mat, 1); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.visible = false; m.setColorAt(0, white); m.setMatrixAt(0, new THREE.Matrix4()); this.scene.add(m); L.push(m); } return L; }
   move(id, spot) { this.spots[id] = spot; const q = this.p[id]; if (q) { this.seat(q); this.draw(q); } }
   set(stores, live) {
     for (const id in this.spots) { const v = Math.floor(stores[id] || 0); let q = this.p[id]; if (!q) { if (v <= 0) continue; q = this.pile(id); } if (v === q.v) continue; const old = q.v, n = shown(q.D, v, q.lay.length), d = n - q.n; q.v = v;
       if (live && document.visibilityState !== 'hidden') { const up = v > old, k = Math.min(6, Math.max(Math.abs(d), Math.min(3, Math.abs(v - old)))); q.fly = q.fly.filter((f) => f.t < 1).slice(0, 0); for (let i = 0; i < k; i++) { const slot = (up ? n : Math.max(n, q.n)) - 1 - i; if (slot >= 0) q.fly.push({ slot, up, t: -i * .11 - (up ? .0 : 0), hide: up ? slot >= q.n : false }); } }
-      q.n = n; this.draw(q); this.moved = true; }
+      q.n = n; this.draw(q); if (!q.fly.length) { q.nb = n; this.moved = true; } }
   }
-  step(dt) { for (const id in this.p) { const q = this.p[id]; if (!q.fly.length) continue; for (const f of q.fly) f.t += dt / (f.up ? .55 : .5); q.fly = q.fly.filter((f) => f.t < 1); this.draw(q); if (!q.fly.length) this.moved = true; } }
+  step(dt) { for (const id in this.p) { const q = this.p[id]; if (!q.fly.length) continue; for (const f of q.fly) f.t += dt / (f.up ? .55 : .5); q.fly = q.fly.filter((f) => f.t < 1); this.draw(q); if (!q.fly.length) { if (q.n === q.nb) this.onrest?.([...q.ms, q.base]); else { q.nb = q.n; this.moved = true; } } } }
   draw(q) {
-    if (!q.ms.length) return; const o = this.o, N = q.ms.length, c = q.ms.map(() => 0), m = new THREE.Matrix4(), hang = q.D.base === 'rack', glow = this.spots[q.id][4] || 1, hide = new Set(q.fly.filter((f) => f.hide).map((f) => f.slot));
+    if (!q.ms.length) return; this.onmove?.([...q.ms, q.base].filter(Boolean)); const o = this.o, N = q.ms.length, c = q.ms.map(() => 0), m = new THREE.Matrix4(), hang = q.D.base === 'rack', glow = this.spots[q.id][4] || 1, hide = new Set(q.fly.filter((f) => f.hide).map((f) => f.slot));
     const put = (i, y, s) => { const L = q.lay[i], w = i % N, M = q.ms[w]; if (c[w] >= M.instanceMatrix.count) return; o.position.set(L[0], L[1] + y, L[2]); o.rotation.set(L[3], L[4], L[5]); o.scale.setScalar(s); o.updateMatrix(); if (glow !== 1) M.setColorAt(c[w], tint.setScalar(glow)); M.setMatrixAt(c[w]++, m.multiplyMatrices(q.root, o.matrix)); };
     for (let i = 0; i < q.n; i++) if (!hide.has(i)) put(i, 0, 1);
     for (const f of q.fly) { if (f.t < 0) { if (!f.up) put(f.slot, 0, 1); continue; } const t = f.t; if (f.up) hang ? put(f.slot, 0, .2 + .8 * (1 - (1 - t) ** 3)) : put(f.slot, .95 * (1 - t * t) + (t > .8 ? 0 : 0), Math.min(1, .5 + t * 2)); else put(f.slot, .75 * t * t, 1 - t * t * .9); }

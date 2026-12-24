@@ -6,8 +6,6 @@
 <meta name="theme-color" content="#000000">
 <title>小黑屋</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./src/style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -16,39 +14,22 @@
   <div id="saveNotify"></div>
   <div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div>
 </div>
-<script>var oldIE = false, State = {};</script>
-<script src="./adr/lib/jquery.min.js"></script>
-<script src="./adr/lib/jquery.color-2.1.2.min.js"></script>
-<script src="./adr/lib/base64.js"></script>
-<script src="./adr/lib/translate.js"></script>
-<script src="./adr/lang/strings.js"></script>
-<script src="./adr/lang/more.js"></script>
-<script src="./adr/script/Button.js"></script>
-<script src="./adr/script/audioLibrary.js"></script>
-<script>AudioLibrary = new Proxy({}, { get: (_, key) => key });</script>
-<script src="./adr/script/audio.js"></script>
-<script src="./adr/script/engine.js"></script>
-<script src="./adr/script/state_manager.js"></script>
-<script src="./adr/script/header.js"></script>
-<script src="./adr/script/notifications.js"></script>
-<script src="./adr/script/events.js"></script>
-<script src="./adr/script/room.js"></script>
-<script src="./adr/script/outside.js"></script>
-<script src="./adr/script/world.js"></script>
-<script src="./adr/script/path.js"></script>
-<script src="./adr/script/ship.js"></script>
-<script src="./adr/script/space.js"></script>
-<script src="./adr/script/fabricator.js"></script>
-<script src="./adr/script/prestige.js"></script>
-<script src="./adr/script/scoring.js"></script>
-<script src="./adr/script/events/global.js"></script>
-<script src="./adr/script/events/room.js"></script>
-<script src="./adr/script/events/outside.js"></script>
-<script src="./adr/script/events/encounters.js"></script>
-<script src="./adr/script/events/setpieces.js"></script>
-<script src="./adr/script/events/marketing.js"></script>
-<script src="./adr/script/events/executioner.js"></script>
-<script src="./adr/script/localization.js"></script>
-<script type="module" src="./src/main.js"></script>
+<script>
+// 先问服务器现在是哪一版（不用缓存），再按每个文件的内容编号去取：更新以后普通刷新就是新版，没变的文件照用缓存
+(async function () {
+  var V, i, say = function (t) { var e = document.createElement('div'); e.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;color:#cbbfb0;font:16px serif;z-index:99'; e.textContent = t; document.body.append(e); };
+  for (i = 0; i < 4 && !V; i++) try { var q = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }); if (q.ok) V = await q.json(); } catch (e) { await new Promise(function (k) { setTimeout(k, 600); }); }
+  if (!V) return say('没连上，刷新再试一次');
+  window.VERSION = V; var url = function (f) { return './' + f + (V.files[f] ? '?v=' + V.files[f] : ''); }, imports = {}, add = function (tag, o) { return new Promise(function (ok, no) { var e = document.createElement(tag); e.onload = ok; e.onerror = function () { no(new Error(o.src || o.href)); }; Object.assign(e, o); document.head.append(e); }); };
+  for (var f in V.files) if (/^(src|vendor)\/.*\.js$/.test(f)) imports['./' + f] = url(f); imports.three = url(V.three);
+  var m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({ imports: imports }); document.head.append(m);
+  try {
+    // 顺序不能乱：放在一起下载，按次序执行，中间的小段脚本等前面的跑完
+    var wait = V.css.map(function (c) { return add('link', { rel: 'stylesheet', href: url(c) }); }), run = [];
+    for (i = 0; i < V.scripts.length; i++) { var s = V.scripts[i]; if (typeof s === 'string') run.push(add('script', { src: url(s), async: false })); else { await Promise.all(run); var e = document.createElement('script'); e.textContent = s.run; document.head.append(e); } }
+    await Promise.all(wait.concat(run)); await add('script', { type: 'module', src: url(V.main) });
+  } catch (e) { say('有文件没下载完，刷新再试一次'); throw e; }
+})();
+</script>
 </body>
 </html>

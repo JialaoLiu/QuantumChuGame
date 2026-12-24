@@ -5,10 +5,13 @@ import { NOISE } from './glsl.js';
 export class Post {
   constructor(r) {
     this.r = r;
-    this.down = new Pass(/* glsl */`uniform sampler2D A; uniform vec2 px; uniform float first; void main(){ vec3 s=vec3(0.); float w=0.;
-      for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec3 c=min(texture(A,uv+g*px).rgb,vec3(40.)); float k=(2.-abs(g.x))*(2.-abs(g.y)); if(first>.5) k/=1.+max(c.r,c.g); s+=c*k; w+=k; } o=vec4(s/w,1.); }`,
-      { A: null, px: new THREE.Vector2(), first: 0 });
-    this.up = new Pass(/* glsl */`uniform sampler2D A; uniform vec2 px; void main(){ vec3 s=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); s+=texture(A,uv+g*px).rgb*(2.-abs(g.x))*(2.-abs(g.y)); } o=vec4(s/16.,1.); }`,
+    // 第一级要逐点压住过亮的点，老实取九次；往下每级正好缩一半，四次线性取样和九次的结果一样
+    this.down = new Pass(/* glsl */`uniform sampler2D A; uniform vec2 px; void main(){ vec3 s=vec3(0.); float w=0.;
+      for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec3 c=min(texture(A,uv+g*px).rgb,vec3(40.)); float k=(2.-abs(g.x))*(2.-abs(g.y)); k/=1.+max(c.r,c.g); s+=c*k; w+=k; } o=vec4(s/w,1.); }`,
+      { A: null, px: new THREE.Vector2() });
+    this.half = new Pass(/* glsl */`uniform sampler2D A; uniform vec2 px; void main(){ vec2 d=px*.75; o=vec4((texture(A,uv+d).rgb+texture(A,uv-d).rgb+texture(A,uv+vec2(d.x,-d.y)).rgb+texture(A,uv+vec2(-d.x,d.y)).rgb)*.25,1.); }`, { A: null, px: new THREE.Vector2() });
+    this.up = new Pass(/* glsl */`uniform sampler2D A; uniform vec2 px; void main(){ vec2 p=uv/px-.5,f=fract(p),i=floor(p)-.5, wa=3.-2.*f, wb=1.+2.*f, a=(i+(2.-f)/wa)*px, b=(i+2.+f/wb)*px;
+      o=vec4((texture(A,a).rgb*wa.x*wa.y+texture(A,vec2(b.x,a.y)).rgb*wb.x*wa.y+texture(A,vec2(a.x,b.y)).rgb*wa.x*wb.y+texture(A,b).rgb*wb.x*wb.y)/16.,1.); }`,
       { A: null, px: new THREE.Vector2() }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
     // 换场景时把上一幕留一张，淡过去
     this.hold = new Pass('uniform sampler2D A,B; uniform float exposure,bloom; void main(){ o=vec4((texture(A,uv).rgb+texture(B,uv).rgb*bloom)*exposure,1.); }', { A: null, B: null, exposure: 1, bloom: .09 }); this.mix = 0;
@@ -43,7 +46,7 @@ export class Post {
   all(exposure, t) {
     let a = this.scene; const { r } = this, px = this.pxs ||= [];
     const at = (i, m) => (px[i] ||= new THREE.Vector2()).set(1 / m.width, 1 / m.height);
-    this.mips.forEach((m, i) => { this.down.run(r, m, { A: a.texture, px: at(i, a), first: i ? 0 : 1 }); a = m; });
+    this.mips.forEach((m, i) => { (i ? this.half : this.down).run(r, m, { A: a.texture, px: at(i, a) }); a = m; });
     for (let i = this.mips.length - 1; i > 0; i--) { const m = this.mips[i]; r.autoClear = false; this.up.run(r, this.mips[i - 1], { A: m.texture, px: at(10 + i, m) }); r.autoClear = true; }
     this.final.run(r, null, { was: this.mix, O: this.old?.texture || null, up: r.domElement.width > this.scene.width + 2 ? 1 : 0, px: at(20, this.scene), A: this.scene.texture, B: this.mips[0].texture, exposure, t, aspect: this.aspect });
   }

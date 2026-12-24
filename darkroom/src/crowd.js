@@ -57,6 +57,6 @@ export class Crowd {
       for (const k in this.props) { const on = w.prop?.includes(k), a = this.props[k].instanceMatrix.array; if (on) { o.matrix.toArray(a, i * 16); cnt[k]++; } else a.fill(0, i * 16, i * 16 + 16); }
     }
     const near = far < 6.5 || !this.lo; this.hi.count = near ? n : 0; if (this.lo) this.lo.count = near ? 0 : n; if (this.fur) { this.fur.count = n; this.fur.geometry.setDrawRange(0, near ? this.fur.count0 : Math.floor(this.fur.count0 * .45 / 6) * 6); } for (const k in this.props) this.props[k].count = cnt[k] ? n : 0;
-    this.A.needsUpdate = this.B.needsUpdate = this.K.needsUpdate = true; for (const m of this.meshes) if (m.count) m.instanceMatrix.needsUpdate = true;
+    const up = (a) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }; if (n) { up(this.A); up(this.B); up(this.K); for (const m of this.meshes) if (m.count) up(m.instanceMatrix); } // 只传在场的这几个人
   }
 }

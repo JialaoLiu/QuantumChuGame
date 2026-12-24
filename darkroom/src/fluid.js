@@ -78,8 +78,8 @@ export class FireLayer {
     this.iter = q.iter;
     this.vpx = new THREE.Vector2(1 / nx, 1 / ny);
     this.spx = new THREE.Vector2(1 / (nx * k), 1 / (ny * k));
-    this.V = new Pair(nx, ny); this.P = new Pair(nx, ny);
-    this.C = target(nx, ny); this.D = target(nx, ny);
+    this.V = new Pair(nx, ny, THREE.RGFormat); this.P = new Pair(nx, ny, THREE.RedFormat); // 只有一两个数的就只存一两个数，少搬数据
+    this.C = target(nx, ny, THREE.RedFormat); this.D = target(nx, ny, THREE.RedFormat);
     this.S = new Pair(nx * k, ny * k);
     this.src = target(nx, ny);
   }

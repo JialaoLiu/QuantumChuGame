@@ -10,11 +10,13 @@ float fb(vec2 p){ float s=0.,k=.5; for(int i=0;i<5;i++){ s+=k*vn(p); p=p*2.03+7.
 float star(vec2 p,float n,float th){ vec2 g=p*n,i=floor(g),f=fract(g)-.5; float h=h21(i); if(h<th) return 0.; vec2 o=(h22(i)-.5)*.7; float b=(h-th)/(1.-th); return smoothstep(.035+.075*b*b,.0,length(f-o))*(.35+b)*(.8+.2*sin(t*3.+h*90.)); }
 void main(){ vec2 p=(q-.5)*vec2(asp,1.); float lo=1.-smoothstep(.0,.34,a), sp=smoothstep(.12,.62,a);
   vec3 c=mix(vec3(.030,.044,.075),vec3(.0022,.0030,.0062),smoothstep(0.,.62,a)); c+=vec3(.03,.05,.09)*(1.-q.y)*(1.-smoothstep(.1,.8,a));
-  vec2 s=p+vec2(0.,run*.010); float st=star(s,26.,.93)+.7*star(s*1.0+vec2(3.1,run*.012),48.,.92)+.45*star(s+vec2(8.7,run*.02),90.,.90); c+=st*sp*vec3(.95,1.,1.12);
-  float neb=fb(p*1.6+vec2(2.,run*.006)); c+=sp*pow(neb,3.)*vec3(.050,.034,.070)*1.6; c+=sp*pow(fb(p*2.3+vec2(9.,run*.009)),4.)*vec3(.10,.050,.030);
-  // 脚下的雪白行星，越飞越小
-  float k=smoothstep(.22,1.,a), R=mix(5.2,1.35,k), top=mix(-.46,-.36,k); vec2 o=vec2(.12*k,top-R); float d=length(p-o)-R; vec3 n=vec3((p-o)/R,0.); n.z=sqrt(max(0.,1.-dot(n.xy,n.xy))); float sun=clamp(dot(n,normalize(vec3(-.62,.58,.42)))*1.25+.06,0.,1.); vec2 g=n.xy*R*1.6+vec2(0.,run*.002); float ld=fb(g*1.3+4.), cl=smoothstep(.46,.72,fb(vec2(g.x*1.4,g.y*3.2)+vec2(run*.004,1.)));
-  vec3 e=mix(vec3(.035,.055,.085),vec3(.42,.49,.60),smoothstep(.40,.58,ld+.10*(fb(g*5.)-.5))); e=mix(e,vec3(.66,.72,.80),cl*.75)*sun*.42; e+=vec3(.05,.11,.22)*pow(1.-n.z,2.5)*sun*2.2; float seen=smoothstep(.20,.34,a)*(1.-deep); c=mix(c,e,smoothstep(.002,-.002,d)*seen); c+=vec3(.16,.34,.70)*exp(-max(d,0.)*mix(9.,26.,k))*step(0.,d)*seen*(.25+.75*clamp(.5-(p.x-o.x)*.55,0.,1.))*.55;
+  // 脚下的雪白行星，越飞越小。看不见的部分不算：没到太空没有星云，被行星挡住的天也不画
+  float k=smoothstep(.22,1.,a), R=mix(5.2,1.35,k), top=mix(-.46,-.36,k), seen=smoothstep(.20,.34,a)*(1.-deep); vec2 o=vec2(.12*k,top-R); float d=length(p-o)-R;
+  if(sp>0.&&!(seen>=1.&&d<=-.002)){ vec2 s=p+vec2(0.,run*.010); float st=star(s,26.,.93)+.7*star(s*1.0+vec2(3.1,run*.012),48.,.92)+.45*star(s+vec2(8.7,run*.02),90.,.90); c+=st*sp*vec3(.95,1.,1.12);
+    float neb=fb(p*1.6+vec2(2.,run*.006)); c+=sp*pow(neb,3.)*vec3(.050,.034,.070)*1.6; c+=sp*pow(fb(p*2.3+vec2(9.,run*.009)),4.)*vec3(.10,.050,.030); }
+  if(seen>0.&&d<.002){ vec3 n=vec3((p-o)/R,0.); n.z=sqrt(max(0.,1.-dot(n.xy,n.xy))); float sun=clamp(dot(n,normalize(vec3(-.62,.58,.42)))*1.25+.06,0.,1.); vec2 g=n.xy*R*1.6+vec2(0.,run*.002); float ld=fb(g*1.3+4.), cl=smoothstep(.46,.72,fb(vec2(g.x*1.4,g.y*3.2)+vec2(run*.004,1.)));
+    vec3 e=mix(vec3(.035,.055,.085),vec3(.42,.49,.60),smoothstep(.40,.58,ld+.10*(fb(g*5.)-.5))); e=mix(e,vec3(.66,.72,.80),cl*.75)*sun*.42; e+=vec3(.05,.11,.22)*pow(1.-n.z,2.5)*sun*2.2; c=mix(c,e,smoothstep(.002,-.002,d)*seen); }
+  c+=vec3(.16,.34,.70)*exp(-max(d,0.)*mix(9.,26.,k))*step(0.,d)*seen*(.25+.75*clamp(.5-(p.x-o.x)*.55,0.,1.))*.55;
   // 起飞时穿过的雪云
   if(lo>.0){ float v=run*.55; float f1=fb(p*vec2(1.5,1.1)+vec2(0.,v)), f2=fb(p*vec2(3.2,2.2)+vec2(5.,v*1.8)); float m=smoothstep(.42,.80,f1*.7+f2*.4)*lo; c=mix(c,vec3(.155,.185,.250)*(.55+f2*.9),m*.92); for(int k=0;k<3;k++){ float z=1.+float(k)*.7; vec2 w=p*vec2(34.,9.)*z+vec2(float(k)*5.3,v*(16.-3.*float(k))); w.y+=h21(vec2(floor(w.x),float(k)))*9.; vec2 j=fract(w)-.5; float h=h21(floor(w)+float(k)*7.); c+=vec3(.55,.61,.72)*step(.80,h)*smoothstep(.10,.0,abs(j.x+(h-.9)*3.))*smoothstep(.42,.0,abs(j.y))*lo*.20/z; } }
   c*=1.-.35*dot(p/asp,p/asp)*2.; gl_FragColor=vec4(c*dim,1.); }`;
