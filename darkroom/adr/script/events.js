@@ -852,11 +852,9 @@ var Events = {
 			// Draw the drop menu
 			Engine.log('drop menu');
 			var dropMenu;
-			if($('#dropMenu').length){
-				dropMenu = $('#dropMenu');
-				$('#dropMenu').empty();
-			} else {
-				dropMenu = $('<div>').attr({'id': 'dropMenu', 'data-legend': _('drop:')});
+			$('#dropMenu').remove();
+			{
+				dropMenu = $('<div>').attr({'id': 'dropMenu', 'data-legend': '背包放不下，先丢掉：'});
 				needsAppend = true;
 			}
 			for(var k in Path.outfit) {
@@ -872,6 +870,7 @@ var Events = {
 							.text(_(k) + ' x' + numToDrop)
 							.data('thing', k)
 							.data('num', numToDrop)
+							.data('target', btn)
 							.click(Events.dropStuff)
 							.mouseenter(function(e){
 								e.stopPropagation();
@@ -881,7 +880,7 @@ var Events = {
 				}
 			}
 			$('<div>').attr('id','no_drop')
-				.text(_('nothing'))
+				.text('不丢了')
 				.mouseenter(function(e){
 					e.stopPropagation();
 				})
@@ -891,11 +890,9 @@ var Events = {
 				})
 				.appendTo(dropMenu);
 			if(needsAppend){
-				dropMenu.appendTo(btn);
+				dropMenu.appendTo(btn.closest('.lootRow'));
 			}
-			btn.one("mouseleave", function() {
-				$('#dropMenu').remove();
-			});
+			dropMenu[0].scrollIntoView({ block: 'nearest' });
 		}
 	},
 
@@ -907,9 +904,6 @@ var Events = {
 			text: _(name) + ' [' + num + ']',
 			click: Events.getLoot
 		}).addClass('lootTake').data('numLeft', num).appendTo(lootRow);
-		take.mouseenter(function(){
-			Events.drawDrop(take);
-		});
 		var takeall = new Button.Button({
 			id: 'all_take_' + id,
 			text: _('take') + ' ',
@@ -1009,7 +1003,7 @@ var Events = {
 	dropStuff: function(e) {
 		e.stopPropagation();
 		var btn = $(this);
-		var target = btn.closest('.button');
+		var target = btn.data('target');
 		var thing = btn.data('thing');
 		var id = 'take_' + thing.replace(/ /g, '-');
 		var num = btn.data('num');
@@ -1027,6 +1021,7 @@ var Events = {
 		}
 		Path.outfit[thing] -= num;
 		Events.getLoot(target);
+		Events.setTakeAll();
 		World.updateSupplies();
 	},
 
@@ -1040,7 +1035,7 @@ var Events = {
 				var num = btn.data('numLeft');
 				num--;
 				btn.data('numLeft', num);
-				// #dropMenu gets removed by this.
+				$('#dropMenu').remove();
 				btn.text(_(name) + ' [' + num + ']');
 				if(num === 0) {
 					Button.setDisabled(btn);
