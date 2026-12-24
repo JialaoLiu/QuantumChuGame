@@ -1,0 +1,152 @@
+/* 底层画面 */
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+body{color:#cbbfb0;font:400 15px/1.65 "Songti SC","Noto Serif SC","SimSun",serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+ --cell:min(128px,calc((100vw - 2*var(--pad) - 6*var(--gap))/7));--bar:46px;--gap:10px;--pad:max(26px,env(safe-area-inset-left));--foot:calc(22px + env(safe-area-inset-bottom));--ink:#cbbfb0;--warm:#e9a45c;--line:#cbbfb038}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .42s}#fade.on{opacity:1}
+
+/* 原版的滑动布局不用，各块自己定位；只有当前页看得见 */
+#wrapper{position:fixed;inset:0;pointer-events:none;z-index:2;text-shadow:0 1px 5px #000,0 0 12px #000a}
+#content,#outerSlider,#main,#locationSlider{position:static!important;width:auto!important;height:auto!important;transform:none!important}
+#saveNotify,#village,.clear{display:none!important}
+.location{visibility:hidden}.location.engine-active{visibility:visible}
+.location.engine-active .button,.location.engine-active .toggle.on,#header .headerButton{pointer-events:auto}
+
+/* 顶上：地点 */
+#header{position:fixed;top:calc(16px + env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;gap:28px;white-space:nowrap}
+.headerButton{padding:8px 4px;letter-spacing:.18em;opacity:.45;cursor:pointer;transition:opacity .3s}.headerButton.selected,.headerButton:hover{opacity:1}.headerButton:only-child{visibility:hidden}
+[data-at=world] #header,[data-at=space] #header{display:none}
+
+/* 底下一排按钮：格子位置固定，新按钮只往右加 */
+#hands,#pathScroller,#shipPanel{position:fixed;left:0;right:0;bottom:var(--foot);display:grid;grid-template-columns:repeat(4,var(--cell));gap:var(--gap);justify-content:center}
+#hands{grid-template-columns:repeat(7,var(--cell));visibility:hidden}:is([data-at=room],[data-at=out]) #hands{visibility:visible}:is([data-at=room],[data-at=out]) #hands>:is(.button,.toggle.on){pointer-events:auto}
+.button,.toggle{position:relative;box-sizing:border-box;width:auto!important;min-height:46px;display:flex;align-items:center;justify-content:center;padding:6px 10px;border:1px solid var(--line);border-radius:3px;background:#0d0a08c4;letter-spacing:.12em;text-align:center;cursor:pointer;transition:background .25s,border-color .25s,color .25s}
+.button:hover,.toggle:hover,.toggle.cur{background:#2b1c10d9;border-color:#e9a45c80;color:#ffe3c0}
+.button.disabled{color:#cbbfb080;cursor:default;background:#0d0a08c4;border-color:#cbbfb022}
+.button>.cooldown{position:absolute;left:0;top:0;bottom:0;width:0;background:#e9a45c52;pointer-events:none;overflow:hidden;border-radius:2px 0 0 2px}
+#lightButton,#stokeButton,#embarkButton,#reinforceButton{grid-column:1;grid-row:1}#gatherButton,#engineButton{grid-column:2;grid-row:1}#trapsButton{grid-column:4;grid-row:1}#liftoffButton{grid-column:3;grid-row:1}
+.toggle{grid-row:1;opacity:0;visibility:hidden}.toggle.on{opacity:1;visibility:inherit}.toggle[data-id=build]{grid-column:3}.toggle[data-id=folk]{grid-column:5}.toggle[data-id=buy]{grid-column:6}.toggle[data-id=craft]{grid-column:7}
+#lightButton>.tooltip,#stokeButton>.tooltip{display:none}
+.button.wait{animation:wait .32s}.button.wait::after{content:attr(data-left);position:absolute;left:0;right:0;bottom:calc(100% + 8px);font-size:13px;letter-spacing:.05em;color:var(--warm);white-space:nowrap}
+@keyframes wait{25%{transform:translateX(-4px)}60%{transform:translateX(3px)}}
+
+/* 左下：发生了什么 */
+#notifications{position:fixed;left:var(--pad);bottom:var(--foot);width:min(300px,calc(50vw - 2*var(--cell) - 40px));min-width:210px;display:flex;flex-direction:column-reverse}
+#notifyGradient{display:none}.notification{margin-top:4px;order:0;color:#cbbfb052;transition:color 1s}.notification:nth-child(1){color:#e6dccd}.notification:nth-child(2){color:#cbbfb0a8}.notification:nth-child(3){color:#cbbfb07a}.notification:nth-child(n+7){display:none}
+
+/* 右上：存货 */
+#storesContainer{position:fixed;right:max(26px,env(safe-area-inset-right))!important;top:calc(24px + env(safe-area-inset-top))!important;min-width:112px;padding-left:54px;max-height:calc(100vh - 150px);overflow:hidden auto;scrollbar-width:none;visibility:visible;pointer-events:auto}
+[data-at=world] #storesContainer,[data-at=space] #storesContainer{visibility:hidden;pointer-events:none}
+#storesContainer:has(.storeRow:hover){overflow:visible}
+#stores,#resources,#special,#weapons{margin:0!important}#special:not(:empty),#weapons:not(:empty){margin-top:10px!important;padding-top:8px;border-top:1px solid #cbbfb022}
+.storeRow{position:relative;display:flex;justify-content:space-between;gap:22px;opacity:.86}.storeRow>.row_val{font-variant-numeric:tabular-nums}
+.storeRow>.tooltip{display:none;position:absolute;right:calc(100% + 14px);top:0;min-width:150px;padding:6px 12px;background:#0d0a08f0;border:1px solid var(--line);z-index:3}.storeRow:hover>.tooltip:not(:empty){display:block}.tooltip .storeRow,.tooltip{font-size:14px}.tooltip .total{border-top:1px solid #cbbfb022}
+
+/* 建造、制造、购买、村民 */
+#buildBtns,#craftBtns,#buyBtns,#workers,#fabricateButtons{position:fixed;left:0;right:0;bottom:calc(var(--foot) + var(--bar));padding:40px 26px 18px;visibility:hidden;background:linear-gradient(#0000,#070504e0 30%,#070504f0);transform:translateY(14px);transition:transform .3s}
+body[data-open]::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--foot) + var(--bar) + 1px);background:#070504f0;z-index:0;pointer-events:none}
+@media(max-width:1640px){body[data-open] #notifications{visibility:hidden}}
+[data-open=build] #buildBtns,[data-open=craft] #craftBtns,[data-open=buy] #buyBtns,[data-open=folk] #workers,[data-at=fabricator] #fabricateButtons{visibility:visible;transform:none;pointer-events:auto}
+[data-open=build] #buildBtns .button,[data-open=craft] #craftBtns .button,[data-open=buy] #buyBtns .button{pointer-events:auto}
+#buildBtns,#craftBtns,#buyBtns,#fabricateButtons{display:flex;gap:10px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#4a3c30 #0000}
+:is(#buildBtns,#craftBtns,#buyBtns,#fabricateButtons)::before,:is(#buildBtns,#craftBtns,#buyBtns,#fabricateButtons)::after{content:"";margin:auto}
+:is(#buildBtns,#craftBtns,#buyBtns,#fabricateButtons) .button{flex:0 0 132px;flex-direction:column;justify-content:flex-start;padding:8px 6px 10px;background:#0000;border-color:#0000;min-height:72px}
+:is(#buildBtns,#craftBtns,#buyBtns,#fabricateButtons) .button:hover{background:#ffb46a17;border-color:#e9a45c40}
+:is(#buildBtns,#craftBtns,#buyBtns) .button img{width:120px;height:84px;display:block}
+:is(#buildBtns,#craftBtns,#buyBtns) .button[data-n]::before{content:attr(data-n);position:absolute;right:8px;top:4px;font-size:13px;opacity:.65}
+:is(#buildBtns,#craftBtns,#buyBtns,#fabricateButtons) .tooltip{display:grid;grid-template-columns:auto auto;gap:0 8px;justify-content:center;font-size:13px;line-height:1.45;letter-spacing:0;opacity:.8}
+.tooltip .row_key{text-align:left}.tooltip .row_val{text-align:right}.row_val.no{color:#e07a5a}
+#workers{max-height:52vh;overflow:hidden auto;display:flex;flex-direction:column;align-items:center}
+.workerRow{display:grid;grid-template-columns:7em 13em auto;align-items:center;min-height:42px;width:min(430px,92vw)}
+.workerRow .tooltip{font-size:13px;line-height:1.35;opacity:.55;display:flex;flex-wrap:wrap;gap:0 10px;grid-column:2;grid-row:1}.workerRow .tooltip .storeRow{gap:5px;font-size:13px}
+.workerRow>.row_val,.outfitRow>.row_val{display:grid;grid-template-columns:repeat(2,34px) 2.6em repeat(2,34px);align-items:center;justify-items:center}.workerRow>.row_val{grid-column:3;grid-row:1}
+.row_val>span{grid-column:3;grid-row:1}.dnManyBtn{grid-column:1}.dnBtn{grid-column:2}.upBtn{grid-column:4}.upManyBtn{grid-column:5}
+.upBtn,.dnBtn,.upManyBtn,.dnManyBtn{grid-row:1;width:34px;height:40px;line-height:40px;text-align:center;cursor:pointer;opacity:.75;pointer-events:auto}:is(.upBtn,.dnBtn,.upManyBtn,.dnManyBtn):hover{opacity:1;color:#ffe3c0}:is(.upBtn,.dnBtn,.upManyBtn,.dnManyBtn).disabled{opacity:.18}
+.upBtn::before{content:"+"}.dnBtn::before{content:"−"}.upManyBtn::before{content:"+10";font-size:12px}.dnManyBtn::before{content:"−10";font-size:12px}
+
+/* 声音、存档、重来 */
+.menu{position:fixed;left:var(--pad);top:calc(20px + env(safe-area-inset-top));z-index:3;display:flex;gap:8px;font-size:13px;opacity:.72;transition:opacity .3s}.menu:hover{opacity:.9}.menuBtn{cursor:pointer;box-sizing:border-box;min-width:40px;height:36px;padding:0 11px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:3px;background:#0d0a0899;white-space:nowrap}.menuBtn.on{color:var(--warm);border-color:#e9a45c80}
+/* 声音：一个喇叭按钮，静音时划一道 */
+.menuBtn.volume{font-size:0;padding:0;width:40px;order:-1}.menuBtn.volume::before{content:'';width:20px;height:20px;background:currentColor;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z' fill='%23000'/%3E%3Cpath d='M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11'/%3E%3C/svg%3E");-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.menuBtn.volume.off{color:#cbbfb099}.menuBtn.volume.off::before{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z' fill='%23000'/%3E%3Cpath d='M16 9.5l5 5M21 9.5l-5 5'/%3E%3C/svg%3E")}
+
+@media(max-width:1640px){#notifications{bottom:calc(var(--foot) + var(--bar) + 16px);width:min(320px,62vw)}}
+@media(max-width:640px){body{--pad:16px;--cell:calc((100vw - 44px)/4);--gap:4px;--bar:96px;font-size:14px}.button,.toggle{padding:6px 2px;letter-spacing:.04em}
+ #header{top:calc(44px + env(safe-area-inset-top));gap:16px;overflow-x:auto;justify-content:safe center;padding:0 12px;pointer-events:auto;scrollbar-width:none}.headerButton{letter-spacing:.06em}
+ #hands{grid-template-columns:repeat(4,var(--cell))}.toggle[data-id=folk]{grid-area:2/1}.toggle[data-id=buy]{grid-area:2/2}.toggle[data-id=craft]{grid-area:2/3}
+ .menu{top:calc(10px + env(safe-area-inset-top))}#storesContainer{right:16px!important;top:calc(88px + env(safe-area-inset-top))!important;font-size:13px;min-width:92px}
+ .workerRow{grid-template-columns:5em 1fr auto}.workerRow .tooltip{flex-direction:column}}
+
+/* 羊皮纸地图 */
+#mapRoot{position:fixed;inset:0;overflow:hidden;background:#120b06 url(../tex/table-1.jpg) center/900px;visibility:hidden;opacity:0;transition:opacity .5s,visibility .5s;touch-action:none;cursor:pointer;z-index:1}
+#mapRoot.on{visibility:visible;opacity:1}#mapRoot::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 46%,#ffb45a1c 0,#0000 34%,#0a0502b8 78%,#050201f0 100%);opacity:var(--glow,1)}
+.sheet{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}.sheet canvas{position:absolute;inset:0;width:100%;height:100%}.sheet .paper{filter:drop-shadow(0 14px 22px #000c)}.sheet canvas:nth-of-type(2){mix-blend-mode:multiply}
+.me{position:absolute;left:0;top:0;width:0;height:0}.dot{position:absolute;left:-9px;top:-26px;width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:radial-gradient(circle at 40% 40%,#d8573a,#8a1f12 70%);box-shadow:-3px 5px 5px #0007}.dot::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#f0dcb4}
+#map{width:1px;height:1px;position:absolute;visibility:hidden}
+#worldOuter{position:fixed;left:0;right:0;bottom:var(--foot);display:flex;justify-content:center;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:0 var(--pad)}
+#bagspace-world{width:auto!important}#bagspace-world>div{display:flex;gap:4px 20px;flex-wrap:wrap;justify-content:center}#healthCounter{order:-1;color:#f0b9a0}#backpackTitle{opacity:.6}#backpackSpace{opacity:.6}
+[data-at=world] #notifications{bottom:calc(var(--foot) + 44px)}
+#worldOuter::before{content:"";position:fixed;left:0;right:0;bottom:0;height:110px;background:linear-gradient(#0000,#080402e0 60%);z-index:-1}
+
+/* 行囊：出门前要带的东西 */
+#outfitting{position:fixed;left:50%;bottom:calc(var(--foot) + 66px);width:min(460px,92vw);margin-left:calc(min(460px,92vw)/-2);max-height:min(62vh,560px);box-sizing:border-box;overflow:hidden auto;scrollbar-width:none;padding:34px 40px 30px;color:#3a2413;text-shadow:none;background:var(--paper,#d8bf8c) center/100% 100%;pointer-events:auto;font-size:16px}
+.location:not(.engine-active) #outfitting{pointer-events:none}
+.outfitRow{display:grid;grid-template-columns:1fr auto;align-items:center;min-height:38px;border-bottom:1px dashed #3a241333;position:relative}.outfitRow>.row_val{text-align:right}#outfitting .outfitRow .row_val:has(.upBtn){grid-column:2}
+.outfitRow .tooltip{display:none;position:absolute;left:7em;top:8px;gap:0 6px;font-size:12px;opacity:.6;pointer-events:none}.outfitRow:hover .tooltip{display:flex}#outfitting :is(.upBtn,.dnBtn,.upManyBtn,.dnManyBtn):hover{color:#8a2a1a}
+#bagspace{text-align:right;opacity:.7;font-size:14px;margin-bottom:4px}
+#perks{position:fixed;left:var(--pad);top:calc(70px + env(safe-area-inset-top));max-width:210px}.perkRow{position:relative;opacity:.8}.engine-active .perkRow{pointer-events:auto}.perkRow .tooltip{display:none;font-size:13px;opacity:.7}.perkRow:hover .tooltip{display:block}
+
+/* 事件：半透明的深色牌子，后面还看得到场景；按钮和村里的一个样 */
+#event{position:fixed;left:50%;bottom:calc(var(--foot) + 64px);transform:translateX(-50%);width:min(560px,92vw)!important;max-height:calc(100vh - 150px);box-sizing:border-box;padding:24px 30px 26px;overflow:hidden auto;scrollbar-width:none;background:#0b0806e8;border:1px solid #cbbfb02e;box-shadow:0 18px 60px #000c;pointer-events:auto;z-index:6;color:#ddd1c1}
+#wrapper:has(#event)::before{content:"";position:fixed;inset:0;background:#05030280;pointer-events:auto;z-index:5}
+.eventTitle{font-size:19px;letter-spacing:.14em;color:#f0dcc0;margin-bottom:12px}#description>div{margin-bottom:6px}#description textarea{width:100%;height:110px;box-sizing:border-box;background:#0006;color:inherit;border:1px solid var(--line);font:inherit;padding:8px}
+#event #buttons{margin-top:18px}#exitButtons,#attackButtons,#healButtons{display:flex;flex-wrap:wrap;gap:10px}#healButtons:not(:empty){margin-top:10px}#event .button{pointer-events:auto;flex:1 1 128px;max-width:260px;z-index:0}
+#event .button>.tooltip{display:none;position:absolute;left:0;bottom:calc(100% + 6px);padding:6px 12px;background:#0d0a08f5;border:1px solid var(--line);white-space:nowrap;z-index:9}#event .button:hover>.tooltip:not(:empty){display:block}
+#lootButtons{margin:12px 0 4px;display:grid;gap:8px}#lootButtons::before{content:attr(data-legend);opacity:.6;font-size:14px}.lootRow{display:grid;grid-template-columns:1fr auto;gap:8px}.lootRow .button{max-width:none!important;justify-content:space-between!important}.lootTakeAll{min-width:96px}
+#dropMenu{position:absolute;left:0;top:100%;min-width:200px;padding:10px;background:#14100df8;border:1px solid var(--line);z-index:12;display:grid;gap:2px}#dropMenu::before{content:attr(data-legend);opacity:.6;font-size:13px}#dropMenu>div{padding:9px 8px;cursor:pointer}#dropMenu>div:hover{background:#ffb46a22}
+@media(max-width:640px){#event{padding:18px 18px 20px;bottom:calc(var(--foot) + 8px)}.lootTakeAll{min-width:72px}}
+/* 雪地上的字垫一层暗，读得清 */
+#notifications::before{content:"";position:absolute;inset:-44px -90px;z-index:-1;background:radial-gradient(closest-side,#050912b0,#05091270 55%,#0000)}
+
+/* 遇敌和探险现场：画面铺满，牌子收到下面 */
+body.arena #mapRoot,body.arena #worldOuter::before{display:none!important}
+body.arena #wrapper:has(#event)::before{background:linear-gradient(#0000 55%,#04050ad0)}
+body.fighting #wrapper:has(#event)::before{z-index:-1}
+body.arena #event{background:linear-gradient(#0a0c12cc,#0a0c12f0);border-color:#a8bfe02a;width:min(620px,94vw)!important;bottom:calc(18px + env(safe-area-inset-bottom));max-height:58vh}
+body.fighting #event{transform:none;left:0;right:0;margin:0 auto;background:none;border:0;box-shadow:none;width:min(860px,96vw)!important;bottom:calc(58px + env(safe-area-inset-bottom));padding:0 8px 0;overflow:visible;text-align:center}
+body.fighting .eventTitle{position:fixed;left:0;right:0;top:calc(20px + env(safe-area-inset-top));margin:0;font-size:22px;text-shadow:0 2px 12px #000}
+body.fighting #description>div:first-child{position:fixed;left:0;right:0;top:calc(54px + env(safe-area-inset-top));opacity:.8;text-shadow:0 1px 8px #000}
+body.fighting #fight{position:static;height:0;margin:0}
+body.fighting .fighter{position:fixed!important;left:var(--x,50%)!important;right:auto!important;top:var(--y,40%)!important;transform:translate(-50%,-100%);width:150px!important;height:auto!important;opacity:1!important;text-align:center;font-size:0;z-index:7}
+body.fighting .fighter .hp{position:relative!important;inset:auto!important;font-size:15px;line-height:1;padding-bottom:12px;color:#f2e6d4;text-shadow:0 1px 6px #000,0 0 2px #000;font-variant-numeric:tabular-nums}
+body.fighting .fighter .hp::before,body.fighting .fighter .hp::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:#0009;box-shadow:0 0 0 1px #0008}
+body.fighting .fighter .hp::after{width:calc(var(--hp,1)*100%);background:linear-gradient(#e0533a,#8e1f14);box-shadow:none;transition:width .18s}body.fighting #wanderer .hp::after{background:linear-gradient(#e8b36a,#a0622a)}
+body.fighting .damageText{white-space:nowrap;position:absolute!important;left:calc(100% + 26px)!important;right:auto!important;transform:translateX(-50%);font-size:28px;font-weight:600;color:#ffd9b0;text-shadow:0 2px 8px #000}
+body.fighting .bullet{display:none}
+body.fighting #event #buttons{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}body.fighting #healButtons{margin:0!important}body.fighting :is(#attackButtons,#healButtons){justify-content:center}body.fighting #event .button{flex:0 1 150px;min-width:132px;background-color:#0b0d13d8}
+body.fighting #event #buttons{align-items:flex-start}body.fighting #event .button{height:auto;align-self:flex-start}
+body.ouch::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 140px #a0140a88}
+
+/* 升空：原版的场地还在算，只是看不见 */
+#spacePanel{position:fixed!important;left:0!important;top:0!important;width:700px;height:700px;visibility:hidden;pointer-events:none}#spacePanel #ship,.asteroid{position:absolute}.asteroid{top:-40px;font:32px/37px "Times New Roman",serif}
+#starsContainer{display:none}
+#hullRemaining{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:8px;font-size:18px;letter-spacing:.08em;text-shadow:0 1px 8px #000}body.flight #hullRemaining{visibility:visible}
+body.flight :is(#notifications,#header,#storesContainer,#mapRoot,#wrapper #locationSlider){visibility:hidden}
+.outroContainer,.centerCont{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:5vh 6vw;box-sizing:border-box;color:#e6e2da;text-shadow:0 2px 14px #000}.centerCont br{display:none}
+.outro{opacity:0;font-size:20px;line-height:1.9;margin-bottom:26px}.endGame{opacity:0;font-size:26px;letter-spacing:.1em}.endGameOption{font-size:22px;margin-top:34px;padding:10px 28px;border:1px solid #cbbfb050;cursor:pointer}.endGameOption:hover{background:#ffb46a22}
+#wait-btn{opacity:0;min-width:140px}
+#shipPanel .button{flex-direction:column;gap:2px;white-space:nowrap}#shipPanel .button .tooltip{white-space:nowrap;font-size:13px}
+#hullRow,#engineRow{position:fixed;left:50%;bottom:calc(var(--foot) + 86px);display:flex;gap:8px;font-size:17px;letter-spacing:.06em;text-shadow:0 1px 8px #000,0 0 3px #000}#hullRow{transform:translateX(calc(-100% - 18px))}#engineRow{transform:translateX(18px)}#shipPanel .clear{display:none}
+/* 库存增减：数字亮一下，左边飘出差额 */
+.storeRow::after{content:attr(data-d);position:absolute;right:calc(100% + 8px);top:0;font-size:13px;opacity:0;pointer-events:none;white-space:nowrap}
+.storeRow.up>.row_val{animation:gain 1.6s ease-out}.storeRow.down>.row_val{animation:loss 1.6s ease-out}.storeRow.up::after{color:#ffc27a;animation:drift 1.6s ease-out}.storeRow.down::after{color:#c98a7c;animation:drift 1.6s ease-out}
+@keyframes gain{0%,25%{color:#ffd59a;text-shadow:0 0 10px #ff9a3caa}100%{color:inherit;text-shadow:none}}@keyframes loss{0%,25%{color:#d98876}100%{color:inherit}}@keyframes drift{0%{opacity:0;transform:translateY(5px)}15%,60%{opacity:.95;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+@media(max-width:640px){[data-at=path] :is(#notifications,#storesContainer){visibility:hidden}}
+/* 打斗时底下那行状态要看得清 */
+body.fighting :is(#bagspace-world,#bagspace-world *,#healthCounter,#backpackTitle,#backpackSpace){color:#e9dccb!important;opacity:1!important;text-shadow:0 1px 4px #000,0 0 10px #000!important}
+/* 结局页上确认重开时，先把得分和按钮收起来 */
+body:has(#event) .centerCont{visibility:hidden}
+/* 存档码的输入框要能选中、粘贴 */
+textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* 事件没结束时不能再开存档和重启，会把事件弄乱；声音开关照常 */
+body:has(#event) .menuBtn:not(.volume){pointer-events:none;opacity:.35}

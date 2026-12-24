@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>小黑屋</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div id="wrapper">
+  <div id="saveNotify"></div>
+  <div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div>
+</div>
+<script>var oldIE = false, State = {};</script>
+<script src="./adr/lib/jquery.min.js"></script>
+<script src="./adr/lib/jquery.color-2.1.2.min.js"></script>
+<script src="./adr/lib/base64.js"></script>
+<script src="./adr/lib/translate.js"></script>
+<script src="./adr/lang/strings.js"></script>
+<script src="./adr/lang/more.js"></script>
+<script src="./adr/script/Button.js"></script>
+<script src="./adr/script/audioLibrary.js"></script>
+<script>AudioLibrary = new Proxy({}, { get: (_, key) => key });</script>
+<script src="./adr/script/audio.js"></script>
+<script src="./adr/script/engine.js"></script>
+<script src="./adr/script/state_manager.js"></script>
+<script src="./adr/script/header.js"></script>
+<script src="./adr/script/notifications.js"></script>
+<script src="./adr/script/events.js"></script>
+<script src="./adr/script/room.js"></script>
+<script src="./adr/script/outside.js"></script>
+<script src="./adr/script/world.js"></script>
+<script src="./adr/script/path.js"></script>
+<script src="./adr/script/ship.js"></script>
+<script src="./adr/script/space.js"></script>
+<script src="./adr/script/fabricator.js"></script>
+<script src="./adr/script/prestige.js"></script>
+<script src="./adr/script/scoring.js"></script>
+<script src="./adr/script/events/global.js"></script>
+<script src="./adr/script/events/room.js"></script>
+<script src="./adr/script/events/outside.js"></script>
+<script src="./adr/script/events/encounters.js"></script>
+<script src="./adr/script/events/setpieces.js"></script>
+<script src="./adr/script/events/marketing.js"></script>
+<script src="./adr/script/events/executioner.js"></script>
+<script src="./adr/script/localization.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

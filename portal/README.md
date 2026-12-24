@@ -10,15 +10,15 @@
 2. 在仓库目录 `git pull`。
 3. 把 `portal/` 里的全部文件放到根路径：`index.html` 对应 `/`，其余对应 `/portal.css`、`/portal.js`、`/projects.js`、`/previews.js`、`/img/…`、`/fonts/…`。
 4. 各项目的路径和服务都不要改，也不用重启：`/stock/` `/cinema/` `/monopoly2/` `/foundry/` `/mindustry/` `/spy/` `/club/` `/files/`。
-   `/pixel/` 和新加的 `/pachinko/` 是纯静态网页：把仓库里的 `pixel/`、`pachinko/` 文件夹放到同名路径就行，不用起服务。`.js` 要返回 `text/javascript`，`/pachinko/` 里的 `.mp4` 要能分段请求（Nginx 默认就行）。
+   `/pixel/`、`/pachinko/` 和新加的 `/darkroom/` 是纯静态网页：把仓库里的 `pixel/`、`pachinko/`、`darkroom/` 文件夹放到同名路径就行，不用起服务。`.js` 要返回 `text/javascript`，`/pachinko/` 里的 `.mp4` 要能分段请求（Nginx 默认就行）。
 5. 响应类型：`.webp` 用 `image/webp`，`.svg` 用 `image/svg+xml`，`.woff2` 用 `font/woff2`。
 6. `index.html`、`.js`、`.css` 返回 `Cache-Control: no-cache`，这样更新后大家刷新就能看到。
-7. 上面 10 个路径和 `/files/cyber_pet/index.html`（赛博拓麻歌子，放在媒体文件库里，不在这个仓库）要能响应 `HEAD` 请求并返回 2xx，否则页面会把图标变暗并写“现在连不上”。
+7. 上面 11 个路径和 `/files/cyber_pet/index.html`（赛博拓麻歌子，放在媒体文件库里，不在这个仓库）要能响应 `HEAD` 请求并返回 2xx，否则页面会把图标变暗并写“现在连不上”。
 
 换好后检查：
 
-- 打开 `/`，标题是“Portal 项目导航”，11 个图标和背景都能显示，控制台没有 404。
-- 11 个项目都能点进去，再返回导航页也正常。
+- 打开 `/`，标题是“Portal 项目导航”，12 个图标和背景都能显示，控制台没有 404。
+- 12 个项目都能点进去，再返回导航页也正常。
 - 手机上左右拨动图标，选中项和背景会跟着切换。
 
 不要在服务器上直接改这里的代码，有问题就反馈，改好后会更新到仓库。
