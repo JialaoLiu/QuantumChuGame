@@ -201,7 +201,7 @@ const Fabricator = {
       let r = $('#' + id);
       if($SM.get(`character.blueprints["${k}"]`) && r.length === 0) {
         r = $('<div>').attr('id', id).addClass('blueprintRow').appendTo(blueprints);
-        $('<div>').addClass('row_key').text(_(k)).appendTo(r);
+        $('<div>').addClass('row_key').text((Fabricator.Craftables[k] || {}).name || _(k)).appendTo(r);
       }
     }
     

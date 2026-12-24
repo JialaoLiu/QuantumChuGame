@@ -30,6 +30,7 @@ export class UI {
   // 每帧问一次，有变化才动
   refresh() {
     if (!this.dirty) return; this.dirty = false;
+    const pack = q('#worldOuter'); if (pack && this.pack !== pack) { this.pack = pack; new ResizeObserver(() => body.style.setProperty('--pack', pack.offsetHeight + 'px')).observe(pack); } // 背包栏有几行，上面的东西就让几行
     const v = q('.menu .volume'), loud = !!$SM.get('config.soundOn'); if (v) { v.classList.toggle('off', !loud); v.setAttribute('role', 'button'); v.setAttribute('aria-label', '声音设置'); }
     // 常用的都在同一排，屋里村里一样点，不用来回切
     for (const id of ['lightButton', 'stokeButton', 'gatherButton', 'trapsButton']) { const b = document.getElementById(id); if (b && b.parentNode !== this.bar) this.bar.append(b); }

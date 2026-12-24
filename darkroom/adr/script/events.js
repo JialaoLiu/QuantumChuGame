@@ -164,7 +164,7 @@ var Events = {
 				const text = s.action(enemy);
 				Events.updateFighterDiv(enemy);
 				if (text) {
-					Events.drawFloatText(text, $('.hp', enemy))
+					Events.drawFloatText(_(text), $('.hp', enemy))
 				}
 			}, 
 			s.delay * 1000
@@ -958,7 +958,7 @@ var Events = {
 			var take = $(this).children('.lootTake').first();
 			var takeAll = $(this).children('.lootTakeAll').first();
 			var numLeft = take.data('numLeft');
-			var num = Math.min(Math.floor(Path.getFreeSpace() / Path.getWeight(name)), numLeft);
+			var num = Math.max(0, Math.min(Math.floor(Path.getFreeSpace() / Path.getWeight(name)), numLeft));
 			takeAll.data('numLeft', num);
 			free -= numLeft * Path.getWeight(name);
 			if(num > 0){
