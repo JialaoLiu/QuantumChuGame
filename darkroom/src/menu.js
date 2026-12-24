@@ -5,7 +5,7 @@ let gone = 0; const say = (t) => { let n = document.getElementById('menuNote'); 
 const drop = (btn, id) => { const box = el('div', 'drop'); box.id = id; box.hidden = true; btn.onclick = () => { box.hidden = !box.hidden; }; document.addEventListener('pointerdown', (e) => { if (!box.contains(e.target) && e.target !== btn) box.hidden = true; }, true); on('view', () => { box.hidden = true; }); document.body.append(box); return box; };
 export function menu({ quality, pick }) {
   const bar = document.querySelector('.menu'), old = [...bar.children].find((b) => b.textContent === _('save.'));
-  const q = el('span', 'menuBtn', '画质'), qb = drop(q, 'quality'), list = [['auto', '自动', '按显卡挑，跑不动会自己降'], [2, '高', '全部动态，四倍抗锯齿'], [1, '中', '树、雪、天空照样动，镜头不晃'], [0, '低', '核显、旧电脑、平板']].map(([v, t, d]) => { const b = el('button', '', t), s = el('span', '', d); b.onclick = () => { pick(v); show(); }; qb.append(b, s); return [v, b]; });
+  const q = el('span', 'menuBtn', '画质'), qb = drop(q, 'quality'), list = [['auto', '自动', '按显卡在中、低里挑'], [2, '高', '全部动态，四倍抗锯齿'], [1, '中', '树、雪、天空照样动，镜头不晃'], [0, '低', '核显、旧电脑、平板']].map(([v, t, d]) => { const b = el('button', '', t), s = el('span', '', d); b.onclick = () => { pick(v); show(); }; qb.append(b, s); return [v, b]; });
   const show = () => { const { want, tier } = quality(); for (const [v, b] of list) b.classList.toggle('on', v === want); q.textContent = '画质 ' + ['低', '中', '高'][tier]; };
   const s = el('span', 'menuBtn', '保存'), f = el('span', 'menuBtn', '导入/导出'), fb = drop(f, 'files'), save = () => { Engine.saveGame(); return localStorage.getItem('darkroom-save'); };
   s.onclick = () => { try { say(save() ? '已保存在这个浏览器里' : '没存上，浏览器不让存'); } catch { say('没存上，浏览器不让存'); } };

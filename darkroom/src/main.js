@@ -34,7 +34,7 @@ canvas.addEventListener('webglcontextrestored', () => { try { bakeTextures(r, te
 r.debug.checkShaderErrors = args.has('debug') && !args.has('fast'); // 正式玩时不逐个查着色程序，省掉等待
 // 画质三档：2 高，什么都实时画，树摇、星闪、云飘、镜头轻晃都在；1 中，房子和地面存成底图，树、雪、天照样实时动；0 低，只画人、雪和火。自动时先掂量显卡再挑
 const heft = weigh(r); let want = args.get('tier') ?? (args.get('eco') === '0' ? '2' : null); if (want === null) try { want = localStorage.getItem('darkroom-quality'); } catch { /* 用自动 */ }
-want = /^[012]$/.test(want) ? +want : 'auto'; const guess = () => (touch || heft > 5 ? 0 : heft > 1.8 ? 1 : 2); let tier = want === 'auto' ? guess() : want, weak = tier === 0, eco = tier < 2;
+want = /^[012]$/.test(want) ? +want : 'auto'; const guess = () => (touch || heft > 5 ? 0 : 1); let tier = want === 'auto' ? guess() : want, weak = tier === 0, eco = tier < 2;
 const Q = QS[/^[012]$/.test(args.get('q')) ? +args.get('q') : weak ? 0 : 1];
 r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
 
