@@ -578,7 +578,8 @@ function remoteAim(){
   const left=small?6:Math.min(388,W*.31),right=W-(small?6:W<=900?220:316)
   const top=small?$('tl').getBoundingClientRect().bottom+48:H<500?57:95
   const bottom=small?H-185:H-(H<500?110:135)
-  const points=[P[pl[my].pos],...remoteMap.entries.map(e=>P[e.r.end])]
+  const points=remoteMap.entries.flatMap(e=>e.cells.map(i=>P[i]))
+  if(!remoteMap.monster)points.push(P[pl[my].pos])
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y)
   const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y
   const z=Math.min(1.65,Math.max(100,right-left-12)/(w+128),Math.max(90,bottom-top-12)/(h+64))
@@ -594,6 +595,10 @@ function alignRemote(){
     const {left,right,top,bottom}=bounds
     const placed=[]
     const columns=Math.floor((right-left)/44),rows=Math.floor((bottom-top)/44)
+    const centres=entries.flatMap(e=>e.cells.map(i=>({
+      x:(P[i].x-aim.x)*innerWidth/aim.w+innerWidth/2,
+      y:(P[i].y-aim.y)*innerWidth/aim.w+innerHeight/2
+    })))
     const dense=entries.length>columns*rows*.47
     for(const e of entries){
       const pt=P[e.r.end],k=innerWidth/aim.w
@@ -604,9 +609,9 @@ function alignRemote(){
         for(let j=0;j<n;j++){
           const snap=(a,origin,count)=>dense?origin+22+44*clamp(Math.round((a-origin-22)/44),0,count-1):a
           const u=snap(clamp(x+radius*Math.cos(j*2*Math.PI/n),left+22,right-22),left,columns)
-          const v=snap(clamp(y+radius*Math.sin(j*2*Math.PI/n),top+22,bottom-22),top,rows)
+          const v=snap(clamp(y-30+radius*Math.sin(j*2*Math.PI/n),top+22,bottom-22),top,rows)
           if(placed.some(p=>Math.abs(p.u-u)<44 && Math.abs(p.v-v)<44))continue
-          const d=Math.hypot(u-x,v-y)
+          const d=Math.hypot(u-x,v-y+30)+(centres.some(c=>Math.abs(c.x-u)<23 && Math.abs(c.y-v)<23)?60:0)
           if(d<best){best=d;e.u=u;e.v=v}
         }
       }
@@ -623,14 +628,22 @@ function alignRemote(){
     e.button.style.transform='translate3d('+(x-22)+'px,'+(y-22)+'px,0)'
   }
 }
-function openRemote(h,reply){
+function openRemote(h,reply,monster=false){
   const layer=$('gFork'),entries=[],start=pl[my].pos
-  remoteMap={entries}
+  // Use the server's deed ID for both halves of a building, never the street name.
+  const targets=new Map()
+  if(monster){
+    for(const [label,key] of h.options){
+      if(Number.isInteger(key) && key>=0)targets.set(key,{key,label,end:key,cells:[]})
+    }
+    snapshot.lots.forEach((lot,i)=>targets.get(lot[6]??i)?.cells.push(i))
+  }
+  remoteMap={entries,monster}
   document.body.classList.add('remoteAim')
-  S('rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#050b20',opacity:.69},layer)
+  S('rect',{x:-6000,y:-6000,width:12000,height:12000,fill:'#050b20',opacity:.45},layer)
   const tiles=S('g',{},layer)
   const line=S('polyline',{fill:'none',stroke:'#ffda71','stroke-linejoin':'round','stroke-linecap':'round','stroke-width':5,'vector-effect':'non-scaling-stroke','pointer-events':'none'},layer)
-  S('polygon',{points:poly(dia()),transform:'translate('+P[start].x+' '+P[start].y+')',class:'homeGlow'},layer)
+  if(!monster)S('polygon',{points:poly(dia()),transform:'translate('+P[start].x+' '+P[start].y+')',class:'homeGlow'},layer)
   let picked,armed,done=false
   function preview(e){
     if(picked===e)return
@@ -638,7 +651,16 @@ function openRemote(h,reply){
     const r=e.r,t=L[r.end]
     for(const a of entries){
       a.button.classList.toggle('selected',e===a)
-      a.tile.setAttribute('fill',e===a?'#ffbb45':'#309ead')
+      for(const tile of a.tiles){
+        tile.setAttribute('fill',e===a?'#ffbb45':'#309ead')
+        tile.setAttribute('stroke',e===a?'#ffdf87':'#aff9ff')
+        tile.setAttribute('stroke-width',e===a?3:1.5)
+      }
+    }
+    if(monster){
+      $('who').textContent=phone?'再点一次拆除':'怪兽 · 拆除建筑'
+      $('what').textContent=r.label
+      return
     }
     line.setAttribute('points',[start,...r.path].map(i=>P[i].x+','+P[i].y).join(' '))
     const info=t.type==='tax'?'缴税 '+money(DATA[r.end][2]*snapshot.index):
@@ -650,25 +672,28 @@ function openRemote(h,reply){
     $('what').textContent=[via,due===t.name?'':due].filter(Boolean).join(phone?'\n':' · ')||'到达'+t.name
   }
   const seen=new Set()
-  for(const r of h.routes){
-    const signature=r.path.join('/')
+  for(const r of monster?targets.values():h.routes){
+    const signature=monster?r.key:r.path.join('/')
     if(seen.has(signature))continue
     seen.add(signature)
     const p=P[r.end]
-    const tile=S('polygon',{points:poly(dia(2)),transform:'translate('+p.x+' '+p.y+')',stroke:'#aff9ff','stroke-width':2,fill:'#309ead'},tiles)
-    const stem=S('line',{x1:p.x,y1:p.y,stroke:'#c2ffff','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none'},tiles)
+    const cells=r.cells||[r.end]
+    const markers=cells.map(i=>S('polygon',{points:poly(dia(1)),transform:'translate('+P[i].x+' '+P[i].y+')',
+      stroke:'#aff9ff','stroke-width':1.5,'vector-effect':'non-scaling-stroke',fill:'#309ead','fill-opacity':.32,'data-lot':i},tiles))
+    const stem=S('line',{x1:p.x,y1:p.y,stroke:'#c2ffff','stroke-width':1.3,'vector-effect':'non-scaling-stroke','pointer-events':'none'},tiles)
     const button=document.createElement('button')
     button.className='stepPin'
     if(isVictorySite(r.end))button.style.outline='2px solid #ffda72'
-    button.setAttribute('aria-label',r.steps+' 步到'+sitePrefix(r.end)+L[r.end].name)
+    button.setAttribute('aria-label',monster?'拆除'+r.label:r.steps+' 步到'+sitePrefix(r.end)+L[r.end].name)
     const dot=document.createElement('b')
-    dot.textContent=r.steps
+    button.dataset.place=L[r.end].name
+    dot.textContent=monster?r.key+1:r.steps
     button.append(dot)
     $('pins').append(button)
-    const e={r,button,tile,stem}
+    const e={r,button,tiles:markers,cells,stem}
     entries.push(e)
     button.onfocus=()=>preview(e)
-    for(const node of [tile,button]){
+    for(const node of [...markers,button]){
       node.onpointerenter=ev=>{if(ev.pointerType==='mouse')preview(e)}
       node.onpointerdown=()=>preview(e)
       node.onclick=ev=>{
