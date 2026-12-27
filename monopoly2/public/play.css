@@ -1135,3 +1135,8 @@ body.phone #shoe :is(#pilot,#evolvedPilot) {padding:0 6px;font-size:12px;min-wid
   white-space:nowrap;background:#ffe098;color:#17223c;border-radius:6px;padding:2px 6px;
   font-size:13px;font-weight:700;pointer-events:none
 }
+#recordKey{position:absolute;right:0;top:calc(100% + 8px);height:34px;padding:0 12px;border-radius:10px;background:linear-gradient(#55401c,#302315);color:#ffe395;font:700 13px var(--disp);box-shadow:inset 0 0 0 1px #edbc56;white-space:nowrap}
+#recordKey[hidden]{display:none}
+#openRecords{order:6;margin-top:10px;flex-shrink:0}
+#exportThis{margin-top:10px}
+body:has(#recordList:not([hidden])) #shoe{z-index:5}

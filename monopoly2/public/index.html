@@ -201,31 +201,31 @@ button.flip:not(:disabled):hover { transform: translateY(-10px); }
 #idleChoices button{background:var(--ink);color:white;border-radius:12px;height:44px;flex:1;font-weight:700}
 #openRooms{order:5;margin:10px 0 0;flex-shrink:0;background:var(--ink);color:var(--moon);box-shadow:none}
 #openRooms span{font:700 15px var(--num);opacity:.8;margin-left:8px}
-#roomList{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));background:#070a14d0}
-#roomList[hidden]{display:none}
-#roomList>section{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:18px;background:var(--moon);color:var(--ink);box-shadow:0 18px 60px #000c;overflow:hidden}
-#roomList header{display:flex;align-items:center;gap:8px;padding:16px 16px 12px 20px}
-#roomList header b{font:700 24px var(--disp);flex:1}
-#roomList header small{font:700 14px var(--disp);opacity:.65;margin-left:8px}
-#roomList header button{height:40px;padding:0 14px;border-radius:10px;box-shadow:inset 0 0 0 2px var(--ink);font:700 15px var(--disp)}
-#roomList header button:disabled{opacity:.4}
-#roomRows{list-style:none;margin:0;padding:0 12px;overflow:auto;flex:1;min-height:90px}
-#roomRows li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:12px;border-radius:12px;margin-bottom:8px;background:#0b10200f}
-#roomRows li.quiet:not(.here){opacity:.62}
-#roomRows li.here{box-shadow:inset 0 0 0 2px var(--ink)}
-#roomRows li.empty{display:block;text-align:center;background:none;font:700 16px var(--disp);opacity:.7;padding:26px 12px}
-#roomRows .name{font:700 19px/1.25 var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#roomRows .meta{grid-column:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:700 13px/1.4 var(--disp)}
-#roomRows .tag{padding:1px 8px;border-radius:99px;background:var(--ink);color:var(--moon)}
-#roomRows .tag.lobby{background:#1f8a4c;color:#fff}
-#roomRows .tag.playing{background:#c2410c;color:#fff}
-#roomRows .tag.paused,#roomRows .tag.ended{background:#5b6478;color:#fff}
-#roomRows .go{grid-column:2;grid-row:1 / span 2;height:44px;min-width:76px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--moon);font:700 16px var(--disp)}
-#roomRows .go:disabled{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);opacity:.55}
-#roomList footer{padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px}
-#roomList footer button{height:50px;border-radius:14px;background:var(--ink);color:var(--moon);font:700 18px var(--disp)}
-#roomList footer small{font-size:12px;line-height:1.4;opacity:.7;text-align:center;min-height:17px}
-#roomRows .lock{font-size:.8em;margin-right:6px}
+:is(#roomList,#recordList){position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));background:#070a14d0}
+:is(#roomList,#recordList)[hidden]{display:none}
+:is(#roomList,#recordList)>section{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:18px;background:var(--moon);color:var(--ink);box-shadow:0 18px 60px #000c;overflow:hidden}
+:is(#roomList,#recordList) header{display:flex;align-items:center;gap:8px;padding:16px 16px 12px 20px}
+:is(#roomList,#recordList) header b{font:700 24px var(--disp);flex:1}
+:is(#roomList,#recordList) header small{font:700 14px var(--disp);opacity:.65;margin-left:8px}
+:is(#roomList,#recordList) header button{height:40px;padding:0 14px;border-radius:10px;box-shadow:inset 0 0 0 2px var(--ink);font:700 15px var(--disp)}
+:is(#roomList,#recordList) header button:disabled{opacity:.4}
+:is(#roomRows,#recordRows){list-style:none;margin:0;padding:0 12px;overflow:auto;flex:1;min-height:90px}
+:is(#roomRows,#recordRows) li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:12px;border-radius:12px;margin-bottom:8px;background:#0b10200f}
+:is(#roomRows,#recordRows) li.quiet:not(.here){opacity:.62}
+:is(#roomRows,#recordRows) li.here{box-shadow:inset 0 0 0 2px var(--ink)}
+:is(#roomRows,#recordRows) li.empty{display:block;text-align:center;background:none;font:700 16px var(--disp);opacity:.7;padding:26px 12px}
+:is(#roomRows,#recordRows) .name{font:700 19px/1.25 var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#roomRows,#recordRows) .meta{grid-column:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:700 13px/1.4 var(--disp)}
+:is(#roomRows,#recordRows) .tag{padding:1px 8px;border-radius:99px;background:var(--ink);color:var(--moon)}
+:is(#roomRows,#recordRows) .tag.lobby{background:#1f8a4c;color:#fff}
+:is(#roomRows,#recordRows) .tag.playing{background:#c2410c;color:#fff}
+:is(#roomRows,#recordRows) .tag.paused,:is(#roomRows,#recordRows) .tag.ended{background:#5b6478;color:#fff}
+:is(#roomRows,#recordRows) .go{grid-column:2;grid-row:1 / span 2;height:44px;min-width:76px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--moon);font:700 16px var(--disp)}
+:is(#roomRows,#recordRows) .go:disabled{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);opacity:.55}
+:is(#roomList,#recordList) footer{padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px}
+:is(#roomList,#recordList) footer button{height:50px;border-radius:14px;background:var(--ink);color:var(--moon);font:700 18px var(--disp)}
+:is(#roomList,#recordList) footer small{font-size:12px;line-height:1.4;opacity:.7;text-align:center;min-height:17px}
+:is(#roomRows,#recordRows) .lock{font-size:.8em;margin-right:6px}
 #createRoom{position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;padding:calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl));background:#070a14d0}
 #createRoom[hidden]{display:none}
 #createRoom form{width:min(440px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:18px;background:var(--moon);color:var(--ink);box-shadow:0 18px 60px #000c}
@@ -507,6 +507,7 @@ body.cinema #btns:empty {min-height:0}
     <div id="growClock" hidden></div><aside id="shoe" hidden>
       <button id="pilot" type="button" aria-pressed="false" hidden>托管</button>
       <button id="evolvedPilot" type="button" aria-pressed="false" hidden>超级托管</button>
+      <button id="recordKey" type="button" class="recordOpen" hidden>对局记录</button>
       <button id="deckKey" aria-expanded="false" aria-label="查看弃牌堆"><i class="pokerBack"></i><b></b></button>
       <div id="discardList" hidden></div>
     </aside>
@@ -572,6 +573,7 @@ body.cinema #btns:empty {min-height:0}
         </form>
         <button type="button" class="alt" id="newTable">开新桌</button>
         <button type="button" class="alt" id="openRooms">房间列表<span></span></button>
+        <button type="button" class="alt recordOpen" id="openRecords" hidden>对局记录</button>
         <div id="room" hidden>
           <div class="modes">
             <button type="button" data-mode="fast"><b>快速</b><svg></svg><small>环球 40 格 · 集齐同组</small></button>
@@ -597,6 +599,13 @@ body.cinema #btns:empty {min-height:0}
         <footer><button type="button" id="roomNew">开新桌</button><small id="roomNote" aria-live="polite"></small></footer>
       </section>
     </div>
+    <div id="recordList" role="dialog" aria-modal="true" aria-labelledby="recordTitle" hidden>
+      <section>
+        <header><b id="recordTitle">对局记录<small id="recordTotal"></small></b><button type="button" id="recordClose">关闭</button></header>
+        <ul id="recordRows"></ul>
+        <footer><small id="recordNote" aria-live="polite">点导出，存成一个文件</small></footer>
+      </section>
+    </div>
     <div id="createRoom" role="dialog" aria-modal="true" aria-labelledby="createRoomTitle" hidden>
       <form id="createRoomForm" autocomplete="off">
         <b id="createRoomTitle">开新桌</b>
@@ -617,6 +626,7 @@ body.cinema #btns:empty {min-height:0}
         <div id="winningSites" hidden></div>
         <button class="cta">再来一局</button>
         <div class="hint"></div>
+        <button type="button" class="alt" id="exportThis" hidden>导出这局记录</button>
       </section>
       <div class="cast solo"></div>
     </div>
@@ -2475,12 +2485,64 @@ body.cinema #btns:empty {min-height:0}
         roomTimer=setInterval(()=>{if(!document.hidden)loadRooms(true)},5000)
       }
       $('openRooms').onclick=()=>showRooms(true)
+      // Match records: only shown in super developer mode.
+      let recordGames=[]
+      const recordMaps={fast:'快速',std:'上海',dubai:'迪拜',venice:'威尼斯'}
+      const recordStamp=t=>{const d=new Date(t),n=x=>String(x).padStart(2,'0');return [d.getFullYear(),n(d.getMonth()+1),n(d.getDate())].join('-')+' '+n(d.getHours())+':'+n(d.getMinutes())}
+      function recordUI(){
+        const on=superEnabled()
+        for(const b of document.querySelectorAll('.recordOpen'))b.hidden=!on
+        $('exportThis').hidden=!on
+        if(!on)$('recordList').hidden=true
+      }
+      function showRecords(on){
+        $('recordList').hidden=!on
+        if(!on)return
+        $('recordNote').textContent='正在读取'
+        send({type:'records'})
+      }
+      function drawRecords(games){
+        recordGames=games
+        $('recordTotal').textContent='共 '+games.length+' 局'
+        $('recordNote').textContent=games.length?'点导出，存成一个文件':''
+        const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+        $('recordRows').replaceChildren(...games.map(g=>{
+          const li=document.createElement('li'), meta=el('div','meta',''), go=el('button','go','导出')
+          meta.append(el('span','tag '+(g.done?'ended':'playing'),g.done?'打完 · 第 '+g.round+' 天':'第 '+g.round+' 天'),
+            el('span','',g.seats.map(s=>s.name).join('、')+(g.winners?.length?' · '+g.winners.join('、')+' 赢':'')))
+          go.type='button'
+          go.onclick=()=>askRecord(g.id)
+          if(!g.ready){go.disabled=true;go.textContent='进行中'}
+          li.append(el('div','name',(recordMaps[g.map]||g.map)+' · '+recordStamp(g.time)),go,meta)
+          return li
+        }))
+        if(!games.length)$('recordRows').append(el('li','empty','还没有记录，打一局就有了'))
+      }
+      function askRecord(id){
+        if(!superEnabled())return
+        $('recordNote').textContent='正在导出'
+        send({type:'record',id:String(id)})
+      }
+      function saveRecord(m){
+        const g=recordGames.find(x=>x.id===m.id)||{map:snapshot?.mode||mode,time:Date.now()}
+        const bytes=Uint8Array.from(atob(m.data),c=>c.charCodeAt(0)),a=document.createElement('a')
+        a.href=URL.createObjectURL(new Blob([bytes],{type:'application/gzip'}))
+        a.download='大富翁-'+(recordMaps[g.map]||g.map)+'-'+recordStamp(g.time).replace(/[ :]/g,'')+'.jsonl.gz'
+        document.body.append(a);a.click();a.remove()
+        setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+        $('recordNote').textContent='已导出 '+a.download
+      }
+      for(const b of document.querySelectorAll('.recordOpen'))b.onclick=()=>showRecords(true)
+      $('recordClose').onclick=()=>showRecords(false)
+      $('recordList').onclick=e=>{if(e.target===$('recordList'))showRecords(false)}
+      $('exportThis').onclick=()=>askRecord(snapshot.matchId)
       $('roomClose').onclick=()=>showRooms(false)
       $('roomRefresh').onclick=()=>loadRooms()
       $('roomList').onclick=e=>{if(e.target===$('roomList'))showRooms(false)}
       addEventListener('keydown',e=>{
         if(e.key!=='Escape')return
         if(!$('createRoom').hidden)showCreate(false)
+        else if(!$('recordList').hidden)showRecords(false)
         else if(!$('roomList').hidden)showRooms(false)
       })
       loadRooms(true)
@@ -2624,6 +2686,7 @@ body.cinema #btns:empty {min-height:0}
         store('night-city/name', name)
         send({ type: 'join', id: tableId, name, look: role })
       }
+      recordUI()
       rolePicker()
       cityLights()
       $('watch').onclick=()=>send({type:'spectate',id:tableId,name:$('nick').value.trim()})
@@ -2747,6 +2810,8 @@ body.cinema #btns:empty {min-height:0}
               if (snapshot.phase.kind === 'end') results(snapshot.phase)
             }
           }
+          if (m.type === 'records') drawRecords(m.games)
+          if (m.type === 'record') saveRecord(m)
           if (m.type === 'state') renderState(m)
         }
       }
@@ -2856,6 +2921,7 @@ body.cinema #btns:empty {min-height:0}
         send({type:'pilotMode',mode:roster[my].evolved?'off':'evolved',matchId:snapshot.matchId})
       }
       function refreshHud() {
+        recordUI()
         const pilot=$('pilot'), evolvedButton=$('evolvedPilot'), active=!!roster[my]?.pilot,
           strategicActive=active&&!!roster[my]?.strategic, evolvedActive=active&&!!roster[my]?.evolved, me=pl[my],
           showPilot=shouldShowPilot({developer:developerState.enabled,activePilot:active,viewing,hasPlayer:!!me,out:!!me?.out,ended:snapshot.phase.kind==='end'})
@@ -2959,6 +3025,7 @@ body.cinema #btns:empty {min-height:0}
         const b = e.querySelector('.cta')
         b.hidden = viewing || owner !== my
         b.onclick = () => send({ type: 'again' })
+        recordUI()
         e.querySelector('.hint').textContent = !viewing && owner === my ? '' : '等 ' + (roster[owner]?.name||'房主') + ' 开下一局'
         look()
       }
@@ -3353,7 +3420,7 @@ body.cinema #btns:empty {min-height:0}
       addEventListener('pointerdown', e=>{
         const h=snapshot?.phase
         rentTap=playing && h?.rentSeats?.includes(my) && e.isPrimary && e.button===0 &&
-          !e.target.closest('button,#chatPanel,#social,#rules,#inspect,#vote,#paused,#roomList,#createRoom,.screen') ?
+          !e.target.closest('button,#chatPanel,#social,#rules,#inspect,#vote,#paused,#roomList,#recordList,#createRoom,.screen') ?
           {id:h.id,x:e.clientX,y:e.clientY}:null
       },true)
       addEventListener('pointercancel',()=>{rentTap=null},true)
