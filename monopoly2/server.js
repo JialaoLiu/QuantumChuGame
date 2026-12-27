@@ -9,11 +9,12 @@ import { pilotChoice } from './pilot.js'
 import { strategicChoice } from './strategy.js'
 import { evolvedChoice, noteChoice } from './ai/evolved.js'
 import { MODES, MAPS } from './board.js'
+import { recorder } from './records.js'
 
 const port = Number(process.env.PORT || 8080)
 const version=randomUUID()
 const directory=process.env.MONOPOLY_SAVE_DIR||fileURLToPath(new URL('../monopoly2-saves/'+port+'/',import.meta.url))
-let saves,stopping=false
+let saves,records,stopping=false
 function save(room){
   if(stopping||rooms.get(room.id)!==room)return
   try{saves.save(room)}catch(e){console.error('Save failed',room.id,e.message)}
@@ -372,15 +373,18 @@ function start(room, saved) {
         return pilotChoice(current, player, options, bot, data, strategy)
       },
       decided: (...args) => {
+        records?.choice(room, ...args)
         try { noteChoice(...args) } catch (error) { console.error('Choice memory failed', room.id, error) }
       },
       checkpoint: () => {
         room.saved=checkpoint(game)
+        records?.turn(room, game, room.saved)
         save(room)
       },
       notice: text => postLine(room,{system:true,text}),
       publish: () => {
         if (hasPilot(room)||room.seats.some((s) => s.ws)) room.active = Date.now()
+        records?.scene(room, game)
         if(game.phase.kind==='end')info(room,true)
         state(room)
       },
@@ -548,6 +552,15 @@ function handle(ws, msg) {
     if(ws.room && r.game?.phase && (msg.refresh || msg.phase!==r.game.phase.id))state(r,ws)
     if(msg.chat!==(r.lastChat||0))history(ws,r)
     return
+  }
+  // The page shows these two only in super developer mode.
+  if(msg.type==='records')return send(ws,{type:'records',games:records?.list()??[]})
+  if(msg.type==='record'){
+    if(Date.now()-(ws.lastRecord||0)<1000)return error(ws,'稍等一下再导出')
+    ws.lastRecord=Date.now()
+    const data=records?.read(msg.id)
+    if(!data)return error(ws,'这局还没打完，或者记录已经不在了')
+    return send(ws,{type:'record',id:msg.id,data:data.toString('base64')})
   }
   if(msg.type==='leave' && ws.room){
     if(ws.seat && ws.room.game && !msg.confirmed && ws.room.game.phase?.kind!=='end')return send(ws,{type:'confirmLeave'})
@@ -770,6 +783,7 @@ function shutdown(){
 }
 server.listen(port, host, () => {
   saves=storage(directory)
+  if(process.env.RECORD_GAMES!=='0')records=recorder(directory)
   saves.load(recover)
   process.once('SIGINT',shutdown)
   process.once('SIGTERM',shutdown)
