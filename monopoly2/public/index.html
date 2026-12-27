@@ -2991,6 +2991,7 @@ body.cinema #btns:empty {min-height:0}
           cards = $('cards'),
           mine = (h.actor??turn) === my && !(h.kind==='ask'&&roster[my]?.pilot),
           ask = h.kind === 'ask',
+          monster = mine && ask && h.text.startsWith('怪兽 ·'),
           start = ask && h.options.some((o) => o[1] === 'roll'),
           left = Math.max(0, h.end - (Date.now() + offset))
 
@@ -3081,7 +3082,7 @@ body.cinema #btns:empty {min-height:0}
             }
             actions.append(use)
           }
-          const available=h.routes?h.options.slice(-1):h.shop?[...h.stock,['离开',0]]:h.options
+          const available=monster?h.options.filter(([,id])=>id===-1):h.routes?h.options.slice(-1):h.shop?[...h.stock,['离开',0]]:h.options
           available.forEach(([label, value, detail, disabled], j) => {
             if(h.portraits && Number.isInteger(value) && value>=0){
               if(redirect)return
@@ -3152,7 +3153,7 @@ body.cinema #btns:empty {min-height:0}
           actions.append(b)
         }
         forkUI(myFork(), reply)
-        if(h.routes && mine)openRemote(h,reply)
+        if((h.routes && mine) || monster)openRemote(h,reply,monster)
         const band = h.kind==='news',
           news = $('news')
         news.classList.toggle('on', band)
@@ -3168,6 +3169,7 @@ body.cinema #btns:empty {min-height:0}
         else if (h.kind === 'auto' && h.text.includes('掷骰子')) say('', p.name + ' 掷骰子')
 
         else if(h.kind==='intro')say(pl[my].name+'，你在这里',h.text)
+        else if(monster)say('怪兽',phone?'点地块预览，再点拆除':'点亮格拆除建筑')
         else if(h.routes && mine)say('遥控骰子',phone?'点格子预览，再点确认':'点亮格选择落点')
         else if (start) say('', mine ? '轮到你了'+(p.allies.length?' · 同盟 '+p.treaties.join('、'):'')+(p.slow?' · 乌龟还剩 '+p.slow+'天':'') : p.name + ' 准备掷骰子')
         else if(mine && ['slow','block','frame'].includes(h.portraits)){

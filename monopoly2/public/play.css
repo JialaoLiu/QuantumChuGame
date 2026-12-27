@@ -1027,7 +1027,7 @@ body:has(#chatPanel:not([hidden])) #pick.on{z-index:18}
   body:not(.lobby) #dock{left:calc(50% + 22px);width:clamp(240px,calc(100vw - 490px),460px)}
 }
 #pins .stepPin{width:44px;height:44px;padding:0;border:0;display:grid;place-items:center;touch-action:manipulation;background:none}
-.stepPin b{display:grid;place-items:center;min-width:28px;height:28px;border-radius:50%;color:white;background:#12475c;box-shadow:0 0 0 2px #98f4ef,0 2px 9px #05142f;font:800 16px var(--num)}
+.stepPin b{display:grid;place-items:center;min-width:28px;height:28px;border-radius:50%;color:white;background:#12475ce0;box-shadow:0 0 0 2px #98f4ef,0 2px 9px #05142f;font:800 16px var(--num)}
 .stepPin.selected b,.stepPin:focus-visible b{background:#ffda71;color:#18223e;box-shadow:0 0 0 3px #fff4c8,0 3px 12px #040d26}
 .remoteAim #board{cursor:default}
 .remoteAim #stage{background:#111e38e8;padding:6px 12px;border-radius:14px}
@@ -1129,3 +1129,9 @@ body.lobby #shoe:not([hidden]),body:has(.screen.on) #shoe:not([hidden]){display:
 #tl .strategicPilot .trustBadge {background:#79dcc1;color:#102824}
 body.phone #shoe:not([hidden]) {gap:4px}
 body.phone #shoe :is(#pilot,#evolvedPilot) {padding:0 6px;font-size:12px;min-width:0}
+.remoteAim .stepPin.selected{z-index:2}
+.remoteAim .stepPin.selected::after{
+  content:attr(data-place);position:absolute;top:-16px;left:50%;transform:translateX(-50%);
+  white-space:nowrap;background:#ffe098;color:#17223c;border-radius:6px;padding:2px 6px;
+  font-size:13px;font-weight:700;pointer-events:none
+}
