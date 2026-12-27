@@ -218,7 +218,9 @@
   function check() {
     list.reduce(function (chain, p, i) {
       return chain.then(function () {
-        return fetch(p.url, { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; })
+        // A project on another port only tells us that it answered, not with which status.
+        var away = new URL(p.url, location.href).origin !== location.origin;
+        return fetch(p.url, { method: 'HEAD', cache: 'no-store', mode: away ? 'no-cors' : 'cors' }).then(function (r) { return away || r.ok; }, function () { return false; })
           .then(function (ok) { state[p.id] = ok; tiles[i].classList.toggle('down', !ok); if (i === cur) meta(); });
       });
     }, Promise.resolve());

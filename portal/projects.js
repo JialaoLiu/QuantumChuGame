@@ -1,9 +1,15 @@
 // 页面上的顺序就是这里的顺序。加一个新项目，就在这里加一条，字段说明见 README.md。
+// 单独开在另一个端口上的项目：用当前网站的地址，只换端口。
+window.atPort = function (port) { return 'http://' + location.hostname + ':' + port + '/'; };
 window.PROJECTS = [
   { id: 'stock', url: '/stock/', name: '模拟炒股',
     go: '开盘', tile: '#138a69' },
   { id: 'cinema', url: '/cinema/', name: '多人放映厅',
     go: '进场', tile: '#c42a3c', eyes: [[.3918,.4496,.0163],[.5505,.4495,.0164]] },
+  { id: 'twinpeaks', url: atPort(8911), name: '3D影院',
+    go: '入座', tile: '#8f1d2c' },
+  { id: 'farms', url: atPort(8912), name: '像素农场',
+    go: '开荒', tile: '#5a9c42', open: false },
   { id: 'monopoly2', url: '/monopoly2/', name: '环球地产棋',
     go: '开一局', tile: '#c8843f' },
   { id: 'foundry', url: '/foundry/', name: '雾都工坊',
